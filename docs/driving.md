@@ -1,0 +1,54 @@
+# Driving guide
+
+[Back to DriveHK](../README.md)
+
+## Vehicles and modes
+
+- Choose the vehicle class, transmission and mode. **Route & parking** opens the local map and switches the practice yard on or off. Mock test starts with the yard by default. **Esc** opens the pause menu, including checkpoint recovery and **End drive & view report**.
+- Class 2 manual and automatic use Hiace reference dimensions at So Kon Po. Class 1 uses an Echo manual or a Prius C automatic in Happy Valley. The model names describe reference vehicles, with approximate physics and illustrations. See the course listings from [Hung Chun](https://www.hungchun.com/私家車/) and [Tak On](https://www.driving.com.hk/primary-vehicles).
+- Guided mode gives situational prompts. Free practice allows retries and omits coaching prompts. Mock test hides coaching, keeps the overhead camera for replay, and stores the assessment at the end. Navigation speech uses installed browser voices, preferring Cantonese. Text remains available without voice support.
+- The browser stores preferences and the last 20 reports locally. IndexedDB holds sampled replays. Clearing site data removes these records. Replays use the current map geometry.
+- Desktop is the primary input target. Touch controls are experimental. For a wheel, use **Controls → Controller** to map axes exposed by the browser. Hardware compatibility and force feedback are not guaranteed.
+
+## Driving
+
+When moving out (駛出) or moving back in (駛入), the simulator now accepts mirror checks within 7 seconds and visible blind-spot checks within 6 seconds before the assessed movement. It allows 0.35 seconds of indicator lead time and remembers a cancelled signal for 1 second. These timings apply only to the simulator’s passing assessment. Moving off and junction turns use separate settings. The simulator measures the return from the actual outward movement, so a partial move around an obstacle can count as one manoeuvre in each direction.
+
+On the return to the test centre, slow down as the remaining distance counts down. When the flag and **Stop here to finish** appear, stop on the road to open the drive report. The finish area starts 10 m before the route endpoint and extends up to 12 m beyond it, limited by the mapped road. To end a drive early, press **Esc** and choose **End drive & view report**.
+
+The [Hiace](hiace-mirrors.jpg), Echo and Prius C have a centred wheel and instruments, equal-sized side mirrors and a live centre mirror. Hold **Q**, **E** or **X**, or press and hold a mirror, to [enlarge the view](left-mirror-mobile.jpg). Selecting **R** changes the live centre mirror to a reversing camera with parking guides.
+
+| Input | Action |
+| --- | --- |
+| W / S, up / down | Accelerate / brake |
+| A / D, left / right | Steer |
+| Shift | Depress the clutch. Release progressively with keyboard smoothing |
+| B + W | Hold the bite point with gentle throttle. Release B and keep W held to pull away |
+| 1–6, N, R, P | Manual gears, neutral, reverse, automatic park. 1 selects Drive on an automatic |
+| Space, I | Handbrake, restart after stalling |
+| Q, E, X | Left, right and centre mirror |
+| Shift + Q / E | Shoulder check. The Hiace has a restricted left shoulder view |
+| Drag the windscreen | Free look |
+| Z, C, V | Left signal, right signal, cancel |
+| H, F | Hazard lights, flash headlights |
+| M, G, Esc | Map, camera in practice, pause |
+
+Manuals start in first with the clutch depressed. The [clutch meter](bite-hold.jpg) marks the simulated bite point. Hold **B** or the on-screen **Bite** button to stay there. Digital clutch release slows through the engagement zone at low speed.
+
+[Clutch assist](manual-setup.jpg) is on by default for practice. It operates the clutch for gear changes and low-speed braking, and marks the drive as assisted. With assist off or during a mock test, hold **Shift** when selecting a gear and before stopping. A calibrated clutch pedal gives direct control. A controller with [analogue triggers](https://developer.mozilla.org/en-US/docs/Web/API/GamepadButton/value) can make throttle and brake pressure easier to adjust. See Controls for mapping and calibration.
+
+The separate launch and release behaviour follows the approach in [BeamNG's manual gearbox documentation](https://docs.beamng.com/modding/vehicle/vehicle_system/controller/main/vehiclecontroller/shiftlogic-manualgearbox/). Bite points and release rates are tuned for the simulator.
+
+## Practise a tight left turn
+
+Select **Private car → Route & parking → Street landmarks → Uphill left · Hawthorn Road → Practise this turn · Guided**. The car starts with the handbrake on, about 27 m before the turn from Holly Road (冬青道) into Hawthorn Road (荷塘道). Check for traffic, use **Z** to signal left, and release the handbrake with **Space**. Use **Esc → Retry this turn** for another attempt. **Tight left · Blue Pool Road** offers the same shortcut. These assisted starts skip the yard and do not qualify for a mock pass.
+
+See the [approach](holly-approach.jpg), [mid-turn position](hawthorn-turn.jpg) and [uphill exit](hawthorn-exit.jpg). The inside kerb is an approximation fitted to the junction. The driving model checks the wheels against the same kerb outlines used to draw the road.
+
+## Check a street before driving
+
+In **Route & parking**, click a point on the elevation chart or choose **Next yellow box** to move to about 12 m before the next crossing on the practice lane. **Driver view** shows a stationary preview with pedestrians. Choose **Next crossing** to move to about 13 m before the next signalised or zebra crossing. This opens a staged view of a pedestrian crossing the street. The preview leaves your driving session untouched. Switch to **Overhead** to see the painted footprint. The same junction can appear twice if the route passes it twice. Compare the [Leighton Road approach](leighton-driver.jpg) and [overhead view](leighton-overhead.jpg).
+
+**Google Street View** opens a [Maps URL](https://developers.google.com/maps/documentation/urls/get-started#street-view-action) in a new tab. During a drive press **M** to use the car’s position and heading. After selecting a different point, choose **My car** to return. Opening Street View sends the simulated location and bearing to Google. The closest panorama may be on another road or from a different year. The simulator keeps the imagery separate and uses its own geometry and materials.
+
+For an optional inline viewer, enable the [Maps Embed API](https://developers.google.com/maps/documentation/embed/embedding-map). Restrict a browser key to that API and your HTTP referrers. Set `VITE_GOOGLE_MAPS_EMBED_KEY` in `.env.local`, then restart Vite or rebuild. This value is visible in the client bundle. The frame loads on request and asks for an outdoor panorama within 20 m. The external link remains available if no panorama loads.

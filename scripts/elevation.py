@@ -2,7 +2,7 @@
 
 Usage: python scripts/elevation.py path/to/cache
 Dependencies: numpy scipy tifffile. Coordinates are HK1980 grid easting/northing.
-Source links and survey dates are recorded in README.md.
+Source links and survey dates are recorded in docs/reference.md.
 """
 import io
 import json
