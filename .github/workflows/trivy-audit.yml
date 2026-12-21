@@ -1,0 +1,93 @@
+# Verify each full commit SHA against the upstream release before updating.
+# Trivy Action v0.36.0 also pins setup-trivy and actions/cache internally.
+name: Trivy Dependency Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - .github/workflows/trivy-audit.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - .github/workflows/trivy-audit.yml
+  schedule:
+    - cron: '0 8 * * 1' # Mondays at 08:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  trivy-scan:
+    name: Trivy npm audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Scan dependencies and fail on medium or higher severity
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.1
+          scan-type: fs
+          scan-ref: .
+          skip-dirs: node_modules,dist,.git,trivy-scan-results
+          scanners: vuln
+          severity: CRITICAL,HIGH,MEDIUM
+          format: table
+          output: trivy-results.txt
+          exit-code: '1'
+
+      - name: Generate SARIF report
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.1
+          skip-setup-trivy: true
+          scan-type: fs
+          scan-ref: .
+          skip-dirs: node_modules,dist,.git,trivy-scan-results
+          scanners: vuln
+          severity: CRITICAL,HIGH,MEDIUM
+          limit-severities-for-sarif: true
+          format: sarif
+          output: trivy-results.sarif
+          exit-code: '0'
+
+      - name: Upload SARIF to GitHub Security
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@95e58e9a2cdfd71adc6e0353d5c52f41a045d225 # v4.35.2
+        with:
+          sarif_file: trivy-results.sarif
+
+      - name: Summarise scan results
+        if: always()
+        run: |
+          {
+            echo '## Trivy scan results'
+            if [ -s trivy-results.txt ]; then
+              echo '```'
+              cat trivy-results.txt
+              echo '```'
+            else
+              echo 'No table was generated. Check the scanner logs.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload scan reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: trivy-scan-results
+          path: |
+            trivy-results.txt
+            trivy-results.sarif
