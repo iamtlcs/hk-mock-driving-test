@@ -1,0 +1,28 @@
+DriveHK terrain and hill scenery
+
+Source data © Government of the Hong Kong Special Administrative Region.
+The Government owns the intellectual property rights in its source data and
+copies of those data. Sources via CSDI and DATA.GOV.HK include:
+
+Geotechnical Engineering Office, Civil Engineering and Development Department
+Registered Man-made Slopes and 2020 Airborne LiDAR
+https://data.gov.hk/en-data/dataset/hk-cedd-csu-cedd-man-made-slopes
+https://data.gov.hk/en-data/dataset/hk-cedd-csu-lidar
+https://www.ginfo.cedd.gov.hk/GEOOpenData/Disclaimer_en.html
+
+Agriculture, Fisheries and Conservation Department
+Territory-wide Terrestrial Habitat Map of Hong Kong
+https://data.gov.hk/en-data/dataset/hk-afcd-afcdlist-habitatmap
+
+Lands Department Digital Terrain Model
+https://data.gov.hk/en-data/dataset/hk-landsd-openmap-5m-grid-dtm
+
+Surface finishes, wall details, woodland trees and the transition between
+walls and slopes are simulated. For driving practice only. The Government
+has not verified this representation.
+
+Poly Haven CC0 texture assets
+Leafy Grass by Charlotte Baglioni https://polyhaven.com/a/leafy_grass
+Mossy Rock by Rob Tuytel https://polyhaven.com/a/mossy_rock
+Concrete Wall 006 by Charlotte Baglioni and Dario Barresi https://polyhaven.com/a/concrete_wall_006
+https://polyhaven.com/license
