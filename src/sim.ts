@@ -1,0 +1,995 @@
+import { Fleet, actor, clearance, type Actor } from './traffic'
+export { actor, clearance, type Actor } from './traffic'
+import { Pedestrians } from './pedestrians'
+import { Drive, idleInput, advance } from './drive'
+import {
+  stadiumPoint,
+  type Config,
+  type Pose,
+  route,
+  dist,
+  forward,
+  lateral,
+  angle,
+  move,
+  phase,
+  stopRequired,
+  lane,
+  half,
+  insideBox,
+  bayTest,
+} from './world'
+export type Grade = 'good' | 'note' | 'minor' | 'serious'
+export type Finding = {
+  time: number
+  street: string
+  grade: Grade
+  item: string
+  text: string
+  fix: string
+}
+export type Frame = {
+  p: Pose
+  s: number
+  time: number
+  speed: number
+  signal: number
+  gear: string
+  actors: Actor[]
+  yard: boolean
+  look: number
+  rpm: number
+  steer: number
+}
+export type Report = {
+  c: Config
+  when: number
+  time: number
+  metres: number
+  done: boolean
+  failed: boolean
+  assisted: boolean
+  events: Finding[]
+  frames: Frame[]
+}
+export type View = 'left' | 'right' | 'back' | 'leftBlind' | 'rightBlind' | 'front'
+// Practice tolerances in seconds. These are simulator settings, not exam rules.
+const standardTiming = { mirror: 5, blind: 4, lead: 0.6, cancel: 0.5 }
+type Evidence = {
+  timing: typeof standardTiming
+  time: number
+  signal: number
+  signalAt: number
+  signalS: number
+  checks: Record<View, number>
+}
+export const signalIssue = (
+  dir: number,
+  on: number,
+  lead: number,
+  misleading: boolean,
+  minimumLead = standardTiming.lead,
+) => {
+  if (dir !== on) return on === 0 ? 'missing' : 'wrong'
+  if (lead < minimumLead) return 'late'
+  if (misleading) return 'early'
+  return 'ok'
+}
+export function boxBlocked(exitSpace: number, length: number, exception: boolean, rail: boolean) {
+  return exitSpace < length + 0.5 && !(exception && !rail)
+}
+export const ruleGuide =
+  'https://www.td.gov.hk/filemanager/en/publication/guide%20to%20private%20car%20and%20light%20goods%20vehicle%20driving%20test_eng_202511.pdf'
+export function result(events: Finding[]) {
+  const scores = new Map<string, number>()
+  for (const e of events) {
+    if (e.grade === 'serious') return true
+    if (e.grade === 'minor') {
+      const n = (scores.get(e.item) ?? 0) + 1
+      scores.set(e.item, n)
+      if (n >= 3) return true
+    }
+  }
+  return false
+}
+export class Session {
+  distance = clearance
+  path
+  drive
+  input = idleInput()
+  pose: Pose
+  progress = 6
+  time = 0
+  metres = 0
+  side = lane
+  events: Finding[] = []
+  frames: Frame[] = []
+  bounds = false
+  assisted = false
+  done = false
+  yard
+  yardStep = 0
+  shifts: number[] = []
+  routeAdvice = ''
+  signal = 0
+  signalAt = -99
+  signalS = 0
+  peak = 0
+  moving = false
+  flash = false
+  view: View = 'front'
+  viewSince = 0
+  look = 0
+  checks: Record<View, number> = {
+    left: -99,
+    right: -99,
+    back: -99,
+    leftBlind: -99,
+    rightBlind: -99,
+    front: 0,
+  }
+  notice = ''
+  noticeEnd = 0
+  actors: Actor[] = []
+  blocked = ''
+  wrong = false
+  lost = 0
+  laneBase = lane
+  lastSteer = 0
+  lastTurn = -1
+  lastStop = -1
+  nextFrame = 0
+  startTime = Date.now()
+  cool = new Map<string, number>()
+  departure = false
+  nextActor = 0
+  fleet = new Fleet()
+  inView?: (a: Actor) => boolean
+  pedestrians = new Pedestrians()
+  trafficTick = 0
+  committed?: Evidence
+  pendingTurn?: { heading: number; index: number; evidence: Evidence }
+  lastIndication = 0
+  lastCancel = -9
+  headwayTime = 0
+  coasting = 0
+  constructor(
+    public c: Config,
+    public practiceStart?: number,
+  ) {
+    this.path = route(c)
+    this.drive = new Drive(c)
+    this.yard = c.yard
+    this.pose = this.yard ? { x: -2, z: -10, a: 0 } : this.path.laneAt(6)
+    if (practiceStart !== undefined) this.reset(practiceStart)
+    else this.traffic()
+  }
+  tr(en: string, zh: string) {
+    return this.c.zh ? zh : en
+  }
+  get km() {
+    return Math.round(Math.abs(this.drive.speed) * 3.6)
+  }
+  get leg() {
+    return this.path.legs.findLastIndex((l) => l.s <= this.progress)
+  }
+  get road() {
+    return this.yard ? this.tr('Practice yard', '練習場') : this.path.name(this.leg, this.c.zh)
+  }
+  get next() {
+    return this.path.legs[this.leg + 1]
+  }
+  get control() {
+    return this.path.controls.find((x) => x.s > this.progress - 2)
+  }
+  get tip() {
+    const T = this.tr.bind(this)
+    if (this.wrong)
+      return (
+        this.routeAdvice ||
+        T('Off route · rejoin the highlighted road safely', '偏離路線，請安全返回標示道路')
+      )
+    if (this.yard)
+      return this.yardStep === 0
+        ? T('Make a three-point turn between the cones', '在雪糕筒之間三手軚掉頭')
+        : this.yardStep === 1
+          ? T('Reverse into the marked bay and stop', '倒後泊入車位並停車')
+          : T('Parking complete · join the road test', '泊車完成，開始路試')
+    if (!this.next) return T('Return to the centre and stop', '返回考試中心並停車')
+    const d = this.next.dir
+    return T(
+      (d === 1 ? 'Turn right' : d === -1 ? 'Turn left' : 'Continue') + ' onto ' + this.next.name,
+      (d === 1 ? '右轉' : d === -1 ? '左轉' : '直駛') + this.next.zh,
+    )
+  }
+  get guide() {
+    const T = this.tr.bind(this),
+      d = this.drive
+    if (!d.running)
+      return T('Stalled · hold Shift and press I to restart', '死火 · 按住 Shift 再按 I 重啟')
+    if (d.hand) return T('Space · release handbrake', '空白鍵 · 放手掣')
+    if (this.noticeEnd > this.time && (this.c.mode !== 'mock' || !d.gear)) return this.notice
+    if (
+      this.c.mode === 'guided' &&
+      this.c.manual &&
+      this.input.digitalClutch &&
+      this.input.biteHold &&
+      !this.input.clutch &&
+      d.speed > 1.4
+    )
+      return T(
+        'Release B to engage the clutch · hold W to accelerate',
+        '放開 B 接合極力子 · 按住 W 加速',
+      )
+    if (!this.moving && this.practiceStart === undefined && this.metres < 1 && this.c.mode !== 'mock')
+      return T(
+        'E mirror · C signal · Shift + E blind spot · W to move',
+        'E 望鏡 · C 打燈 · Shift + E 望盲點 · W 起步',
+      )
+    if (this.c.mode !== 'guided') return ''
+    if (this.yard)
+      return this.yardStep === 1
+        ? T('G overhead · reverse into the white bay', 'G 俯視 · 倒後泊入白線內')
+        : T(
+            'Turn right, reverse left, then drive forward · G overhead',
+            '先右轉、左軚倒車、再向前 · G 俯視',
+          )
+    if (
+      this.actors.some(
+        (a) =>
+          a.crossing !== undefined &&
+          a.v > 0 &&
+          forward(this.pose, a) > 0 &&
+          forward(this.pose, a) < 30 &&
+          Math.abs(lateral(this.pose, a)) < 9,
+      )
+    )
+      return T('Pedestrian crossing · slow down and give way', '行人過路 · 減速讓路')
+    const k = this.control
+    if (k && k.s - this.progress < 40) {
+      return {
+        stop: T('STOP · halt before the line', '停 · 在停車線前停定'),
+        give: T('Give way · check for traffic', '讓路 · 留意來車'),
+        box: T('Leave the yellow box clear', '勿阻塞黃格'),
+        zebra: T('Check for pedestrians', '留意行人'),
+        light: T('Check the traffic signal and exit', '留意燈號及出口'),
+      }[k.kind]
+    }
+    if (
+      this.actors.some(
+        (b) =>
+          b.kind === 'van' &&
+          !b.v &&
+          forward(this.pose, b) > 0 &&
+          forward(this.pose, b) < 35 &&
+          Math.abs(lateral(this.pose, b)) < 4,
+      )
+    )
+      return T('Parked van · check, signal and give way', '前方有停車 · 望鏡、打燈、讓路')
+    if (!this.c.van && !this.wrong && this.signal === -1 && this.next?.dir === -1) {
+      if (this.next.name === 'Hawthorn Road' && this.next.s - this.progress < 9)
+        return T('Uphill left · look through the turn', '上斜左轉 · 望向出口')
+      if (this.next.name === 'Blue Pool Road' && this.next.s - this.progress < 24)
+        return T('Tight left · keep the exit clear', '急左彎 · 保持出口暢通')
+    }
+    if (this.next && this.next.s - this.progress < 55 && this.next.dir && this.signal !== this.next.dir)
+      return this.next.dir < 0
+        ? T('Check mirrors · Z left indicator', '望鏡 · Z 打左燈')
+        : T('Check mirrors · C right indicator', '望鏡 · C 打右燈')
+    return ''
+  }
+  tell(t: string) {
+    this.notice = t
+    this.noticeEnd = this.time + 3
+  }
+  record(item: string, grade: Grade, text: string, fix = '', gap = 3) {
+    if ((this.cool.get(item) ?? -100) + gap > this.time) return
+    this.cool.set(item, this.time)
+    this.events.push({ item, time: this.time, street: this.road, text, fix, grade })
+    if (grade !== 'good') this.tell(text)
+  }
+  indicate(s: number) {
+    if (this.signal) {
+      this.lastIndication = this.signal
+      this.lastCancel = this.time
+    }
+    this.signal = this.signal === s ? 0 : s
+    // Keep the original onset during the cancellation grace period.
+    if (this.signal) {
+      this.signalAt = this.time
+      this.signalS = this.progress
+    }
+    this.peak = 0
+  }
+  setView(v: View) {
+    if (v !== this.view) {
+      this.viewSince = this.time
+      this.view = v
+    }
+  }
+  change(n: number, digitalPress = false) {
+    const d = this.drive
+    if (!d.change(n, digitalPress)) {
+      this.tell(this.tr('Check speed and depress clutch before shifting', '轉波前請檢查車速和踩極力子'))
+      return
+    }
+  }
+  evidence(timing = standardTiming): Evidence {
+    const { time, signalAt, signalS } = this
+    return {
+      timing,
+      time,
+      signalAt,
+      signalS,
+      signal:
+        this.signal === 0 && time - this.lastCancel < timing.cancel ? this.lastIndication : this.signal,
+      checks: { ...this.checks },
+    }
+  }
+  check(dir: number, what: string, needBlind = true, ev = this.evidence()) {
+    const T = this.tr.bind(this),
+      when = ev.time
+    const issue =
+      ev.signal === 0 && this.signal === dir && this.signalAt > when
+        ? 'late'
+        : signalIssue(
+            dir,
+            ev.signal,
+            when - ev.signalAt,
+            this.path.legs.some((l) => l.s > ev.signalS + 3 && l.s < this.progress - 10),
+            ev.timing.lead,
+          )
+    const reason = {
+      missing: T('Missing indicator', '沒有打燈'),
+      wrong: T('Incorrect indicator', '方向燈錯誤'),
+      late: T('Late signal', '太遲打燈'),
+      early: T('Potentially misleading signal', '過早打燈'),
+      ok: T('Correct signal', '方向燈正確'),
+    }[issue]
+    this.record(
+      'indicator',
+      issue === 'ok' ? 'good' : issue === 'early' ? 'note' : 'minor',
+      what + ' · ' + reason,
+      issue === 'ok'
+        ? ''
+        : T(
+            'Indicate before changing course. Avoid signalling for an earlier junction.',
+            '改變行車方向前打燈，避免誤導其他駕駛者。',
+          ),
+      0.8,
+    )
+    const side = dir > 0 ? 'right' : 'left',
+      blind = dir > 0 ? 'rightBlind' : 'leftBlind'
+    if (
+      when - ev.checks[side] > ev.timing.mirror ||
+      (needBlind && !(dir < 0 && this.c.van) && when - ev.checks[blind] > ev.timing.blind)
+    )
+      this.record(
+        'observation',
+        'minor',
+        what + ' · ' + T('Check not recorded', '未有記錄觀察動作'),
+        T('Check the mirror and visible blind spot before steering.', '轉向前望鏡及檢查可見盲點。'),
+        1,
+      )
+  }
+  traffic() {
+    const a: Actor[] = [],
+      path = this.path
+    if (this.yard) {
+      for (const x of [-5.2, 5.2])
+        for (let z = -15; z < 16; z += 3)
+          if (x > 0 || z < 0 || z > 10) a.push(actor('cone', { x, z, a: 0 }))
+    } else {
+      // Allow room to pull back in before the solid lines on Blue Pool and Link.
+      const parked = path.van ? [51, 245, 472, 917, 1260, 1440] : [51, 245, 440, 917, 1260, 1496, 1690]
+      const elapsed = this.time - this.trafficTick
+      this.trafficTick = this.time
+      for (const s of parked)
+        if (
+          s < path.length - 75 &&
+          !path.controls.some((c) => Math.abs(c.s - s) < 18) &&
+          !path.crossings.some((c) => Math.abs(c.s - s) < 12)
+        )
+          a.push(actor('van', path.laneAt(s, -path.widthAt(s, -1) + 1.12)))
+      if (path.van) {
+        // Keep the turning van beyond the assessed finish, leaving the
+        // through lanes clear. All three vans take part in collision checks.
+        a.push(
+          { ...actor('van', stadiumPoint(path, -5.25, -1.15, Math.PI / 2)), style: 2 },
+          { ...actor('van', stadiumPoint(path, 18.6, 6.8, -2.077)), style: 1 },
+          { ...actor('van', stadiumPoint(path, 20.6, -5.62)), style: 3 },
+          actor('cone', stadiumPoint(path, 21.47, 5.53)),
+          { ...actor('walker', stadiumPoint(path, 8.16, -8.84, 1.35)), style: 2, lift: 0.126 },
+        )
+      }
+      const people = this.pedestrians.step(
+        path,
+        this.pose,
+        this.drive.speed,
+        this.time,
+        elapsed,
+        this.actors,
+      )
+      this.fleet.advance(
+        path,
+        this.pose,
+        this.drive.speed,
+        this.drive.v.width,
+        this.progress,
+        this.time,
+        elapsed,
+        a,
+        people,
+        this.inView,
+      )
+    }
+    this.actors = a
+  }
+  intervene(t: string) {
+    if (this.blocked) return
+    this.blocked = t
+    this.drive.speed = 0
+    this.record(
+      'danger',
+      'serious',
+      t,
+      this.tr('Reduce speed and leave room to stop.', '減速並預留停車距離。'),
+      0,
+    )
+  }
+  reset(s?: number) {
+    this.progress = this.yard ? 6 : (s ?? Math.max(6, this.progress - 18))
+    this.pose = this.yard ? { x: -2, z: -10, a: 0 } : this.path.laneAt(this.progress)
+    this.drive = new Drive(this.c)
+    this.drive.hand = true
+    this.assisted = true
+    this.input = idleInput()
+    this.blocked = ''
+    this.wrong = false
+    this.signal = 0
+    this.laneBase = lane
+    this.shifts = []
+    this.moving = false
+    this.departure = this.practiceStart !== undefined && !this.yard
+    this.lastTurn = -1
+    this.lastStop = -1
+    this.lost = 0
+    this.committed = undefined
+    this.headwayTime = 0
+    this.pedestrians = new Pedestrians()
+    this.nextActor = this.time
+    this.trafficTick = this.time
+    this.fleet = new Fleet()
+    this.pendingTurn = undefined
+    this.lastCancel = -9
+    this.checks = { left: -99, right: -99, back: -99, leftBlind: -99, rightBlind: -99, front: 0 }
+    this.traffic()
+    // A checkpoint 18 m back can land inside the van the learner just passed.
+    // Check the reset traffic before placing the learner, leaving room to pull out.
+    if (!this.yard && s === undefined) {
+      const { width, length } = this.drive.v
+      while (
+        this.progress > 6 &&
+        this.actors.some(
+          (a) => dist(a, this.pose) < 12 && clearance(this.pose, width, length + 4, a) < 0.25,
+        )
+      ) {
+        this.progress = Math.max(6, this.progress - 1)
+        this.pose = this.path.laneAt(this.progress)
+      }
+    }
+  }
+  roadStart() {
+    const helped = this.assisted
+    this.practiceStart = undefined
+    this.yard = false
+    this.reset(6)
+    this.assisted = helped
+  }
+
+  assessMotion(prior: number, previousPose?: Pose) {
+    const p = this.path,
+      v = this.drive.v,
+      T = this.tr.bind(this),
+      s = this.progress
+    if (!this.departure && this.drive.speed > 0.38) {
+      this.departure = true
+      this.check(1, T('Moving off', '開車'))
+    }
+    const k = p.nearest(this.pose, this.pose.a, s),
+      all = p.nearest(this.pose, undefined, undefined, true)
+    const width = all.seg.link ? half : p.widthAt(all.s, all.side)
+    this.wrong = k.d > p.widthAt(k.s, k.side) + 0.6 || Math.abs(angle(this.pose.a - k.seg.a)) > 2.23
+    if (
+      all.seg.oneWay &&
+      Math.cos(this.pose.a - all.seg.a) < -0.63 &&
+      this.km > 3 &&
+      Math.abs(all.d) < half &&
+      this.lost > 0.8
+    )
+      this.record(
+        'oneway',
+        'serious',
+        T('Against one-way traffic', '逆線行車'),
+        T('Check the direction of the arrows.', '留意地面箭嘴。'),
+        20,
+      )
+    if (all.d > width + 1.6 && !p.onRoad(this.pose)) {
+      const atEnd =
+        (all.seg.link && dist(this.pose, p.detours[all.seg.leg].end) < 9) || s > p.length - 10 || s < 10
+      if (atEnd) {
+        this.blocked = T('End of modelled road', '模擬道路終點')
+        this.drive.speed = 0
+        this.record('boundary', 'note', this.blocked)
+      } else this.intervene(T('Pavement or road boundary reached', '駛上行人路或超出路面'))
+    }
+    if (this.wrong) {
+      this.committed = undefined
+      this.lost += 1 / 120
+      if (this.lost > 0.6) this.pendingTurn = undefined
+      this.routeAdvice = ''
+      if (all.seg.link) {
+        const link = p.detours[all.seg.leg],
+          turn = link.turns.find((t) => t.index >= link.segments.indexOf(all.seg))
+        const left = Math.round(dist(this.pose, turn?.p ?? link.end))
+        if (turn && left < 50)
+          this.routeAdvice =
+            (turn.dir < 0 ? T('Turn left', '左轉') : T('Turn right', '右轉')) + ' · ' + left + ' m'
+        else if (link.landing !== undefined)
+          this.routeAdvice = T('Continue to rejoin', '沿路返回') + ' · ' + left + ' m'
+        else if (left < 60)
+          this.routeAdvice = T('Practice boundary ahead · pause to retry', '即將到達邊界 · 暫停重試')
+        if (Math.cos(this.pose.a - all.seg.a) < -0.7 && this.lost > 2 && this.km > 3)
+          this.record(
+            'orientation',
+            'note',
+            T('Check direction of travel', '檢查行車方向'),
+            T('Return to the marked route when safe.', '安全時返回原定路線。'),
+            45,
+          )
+      }
+      if (this.lost > 1) this.record('route', 'note', T('Off route', '離開路線'), this.tip, 60)
+      if (
+        this.lost > 1.2 &&
+        p.nearest(this.pose, this.pose.a).d < half &&
+        Math.abs(angle(p.nearest(this.pose, this.pose.a).seg.a - this.pose.a)) < 1
+      ) {
+        const u = p.nearest(this.pose, this.pose.a).s
+        this.progress = u
+        this.lost = 0
+        this.laneBase = lane
+        if (u > s + 25) this.assisted = true
+      }
+    } else {
+      this.lost = 0
+      this.progress = k.s
+      this.side = k.side
+    }
+    if (!this.wrong) {
+      const turn = p.legs.findIndex(
+        (l, i) => i > 0 && l.dir && this.progress > l.s - 3 && prior <= l.s - 3,
+      )
+      if (turn >= 0 && turn !== this.lastTurn) {
+        this.lastTurn = turn
+        this.pendingTurn = {
+          heading: p.at(p.legs[turn].s - 13).a,
+          index: turn,
+          evidence: this.evidence(),
+        }
+        this.laneBase = lane
+      }
+      if (this.pendingTurn) {
+        const { index, evidence, heading } = this.pendingTurn,
+          l = p.legs[index],
+          turnAngle = angle(this.pose.a - heading)
+        if (this.progress > l.s + 5 || Math.abs(turnAngle) > 0.65) {
+          // Assess a turn only after observing the path actually taken.
+          if (Math.abs(turnAngle) > 0.2 || this.progress > l.s + 5)
+            this.check(
+              Math.abs(turnAngle) > 0.35 ? Math.sign(turnAngle) : l.dir,
+              T('Junction', '路口'),
+              false,
+              evidence,
+            )
+          this.pendingTurn = undefined
+        }
+      }
+      const nearTurn = p.legs.some((l) => Math.abs(l.s - s) < 15)
+      // The left slip narrows to one lane. Its centre is not a lane change.
+      const slip = this.c.van && s > 478 && s < 535
+      const out = this.laneBase === lane
+      const departure = out ? this.side - lane : -this.side
+      if (nearTurn || slip || departure < 0.22) this.committed = undefined
+      else if (departure >= 0.22 && this.km > 1) {
+        this.committed ??= this.evidence()
+        const returned = this.side < -0.95
+        if (out ? departure >= 0.85 : returned) {
+          this.check(
+            out ? 1 : -1,
+            out ? T('Moving out', '駛出') : T('Moving back', '駛入'),
+            true,
+            this.committed,
+          )
+          this.committed = undefined
+          this.laneBase = out ? 0 : lane
+        }
+      }
+      if (
+        this.km > 1 &&
+        this.side > lane + 0.12 &&
+        [-1, 1].some((i) =>
+          p.touchesMark(move(this.pose, (i * v.wheelbase) / 2, v.width / 2), 1001, 0.19),
+        )
+      )
+        this.record(
+          'solid',
+          'serious',
+          T('Double white line crossed', '越過雙白線'),
+          T('Keep left of the solid line.', '保持在實線左邊。'),
+          10,
+        )
+      if (
+        !k.seg.oneWay &&
+        this.side > 0 &&
+        !nearTurn &&
+        !this.actors.some((a) => !a.v && dist(a, this.pose) < 18) &&
+        this.km > 4
+      )
+        this.record(
+          'lane',
+          'minor',
+          T('Check lane position', '留意行車位置'),
+          T('Keep left when clear.', '路面暢通時靠左。'),
+          12,
+        )
+      // Check the actual wheel tracks, even when the nearest centreline
+      // belongs to a different leg of the junction.
+      if (
+        this.km > 1 &&
+        [-1, 1].some((axle) =>
+          [-1, 1].some(
+            (side) => !p.onRoad(move(this.pose, (axle * v.wheelbase) / 2, side * (v.width / 2 - 0.12))),
+          ),
+        )
+      )
+        this.record(
+          'kerb',
+          'minor',
+          T('Too close to kerb', '太貼路邊'),
+          T('Allow space for the wheels and mirrors.', '車輪和車鏡要預留空間。'),
+          12,
+        )
+      if (
+        this.drive.hand &&
+        this.km === 0 &&
+        this.side < 0 &&
+        p.touchesMark(move(this.pose, 0, -v.width / 2), 1040, 0.9) &&
+        this.progress < p.length - 12 &&
+        !nearTurn &&
+        !p.controls.some((c) => dist(this.pose, c) < 25) &&
+        !this.actors.some((a) => dist(this.pose, a) < 18) &&
+        this.moving
+      )
+        this.record(
+          'stopping',
+          'serious',
+          T('Stopped on double yellow lines', '在雙黃線停車'),
+          T('Choose a permitted place to pull over.', '在准許停車的位置靠左。'),
+          30,
+        )
+      if (
+        this.progress >= p.length - 10 &&
+        this.km === 0 &&
+        this.metres > (p.length - (this.practiceStart ?? 0)) * 0.82
+      )
+        this.done = true
+    }
+    const nose = move(this.pose, v.length / 2)
+    const back = previousPose ? move(previousPose, v.length / 2) : move(nose, -this.drive.speed / 120)
+    const checkExit = (exit: Pose) => {
+      const gaps = this.actors
+        .filter(
+          (a) => a.v < 1 && Math.abs(lateral(exit, a)) < (v.width + a.w) / 2 && forward(exit, a) > 0,
+        )
+        .map((a) => forward(exit, a) - a.l / 2)
+      if (boxBlocked(Math.min(...gaps), v.length, false, false))
+        this.record(
+          'box',
+          'serious',
+          T('Yellow box exit blocked', '黃格出口受阻'),
+          T('Wait for the entire vehicle to clear.', '確保有足夠空間駛離黃格。'),
+        )
+    }
+    // Off the itinerary, estimate the exit along the entering vehicle's
+    // heading. The normal practice slip stays outside the Leighton box.
+    for (const { outline } of p.sideBoxes) {
+      if (this.drive.speed <= 0 || !insideBox(nose, outline) || insideBox(back, outline)) continue
+      let distance = 0
+      while (distance < 40 && insideBox(move(nose, distance), outline)) distance += 0.05
+      checkExit(move(nose, distance))
+    }
+    for (const c of p.physicalControls) {
+      if (
+        dist(this.pose, c) > 17 ||
+        Math.cos(c.a - this.pose.a) < 0.5 ||
+        (!c.line && Math.abs(lateral(c, nose)) > p.widthAt(c.s, lateral(c, nose)))
+      )
+        continue
+      if (c.box) {
+        // Enter when the front bumper crosses the painted polygon, including
+        // skewed edges. Measure queue space along this traversal's exit lane.
+        if (
+          this.drive.speed > 0 &&
+          Math.abs(this.progress - c.s) < 22 &&
+          insideBox(nose, c.box.outline) &&
+          !insideBox(back, c.box.outline)
+        )
+          checkExit(p.at(c.box.exit, lane))
+        continue
+      }
+      const crossing = p.crossings.find((x) => x.stop === c.s && x.kind <= 31)
+      if (
+        crossing &&
+        this.km === 0 &&
+        Math.abs(lateral(crossing.center, this.pose)) < 1.55 + v.length / 2 &&
+        Math.abs(forward(crossing.center, this.pose)) < crossing.span / 2 + v.width / 2
+      )
+        this.record(
+          'crossing',
+          'serious',
+          T('Crossing obstructed', '阻塞行人過路處'),
+          T('Stop before the crossing.', '在行人過路處前停車。'),
+          30,
+        )
+      let u = forward(c, nose),
+        prev = u - (this.drive.speed / 120) * Math.cos(this.pose.a - c.a)
+      // At the fork the other lane has its own stop bar. Score the
+      // swept bumper against the finite, angled line visible to the driver.
+      if (c.line) {
+        const [[x, z], [ex, ez]] = c.line.ends
+        const line = { x, z, a: Math.atan2(ex - x, ez - z) }
+        const d = forward(line, nose)
+        if (d < -v.width / 2 || d > Math.hypot(ex - x, ez - z) + v.width / 2) continue
+        const approach = Math.sign(Math.sin(c.a - line.a))
+        u = approach * lateral(line, nose)
+        prev = approach * lateral(line, back)
+      }
+      if (c.kind === 'stop' && u <= 0.08 && u > -4 && Math.abs(this.drive.speed) < 0.04)
+        this.lastStop = c.s
+      if (u >= 0 && prev < 0 && this.drive.speed > 0) {
+        if (c.kind === 'stop') {
+          const ok = this.lastStop === c.s
+          this.record(
+            'stop',
+            ok ? 'good' : 'serious',
+            ok ? T('Full stop', '停定') : T('Missed STOP line', '未在停車線前停定'),
+            ok ? '' : T('Stop completely behind the line.', '在停車線前完全停定。'),
+          )
+        }
+        if (
+          c.kind === 'give' &&
+          this.actors.some((a) => {
+            if (a.v <= 2) return false
+            if (!c.line) {
+              return (
+                forward(c, a) > 2 &&
+                forward(c, a) < 16 &&
+                Math.abs(lateral(c, a)) < 2 &&
+                Math.abs(Math.cos(c.a - a.a)) < 0.55
+              )
+            }
+            // The two Caroline Hill merges meet moving traffic obliquely.
+            // Look for converging footprints over the next two seconds.
+            if (dist(nose, a) > 40 || Math.cos(this.pose.a - a.a) > 0.99) return false
+            for (let step = 1; step <= 20; step++) {
+              const t = step / 10
+              const other = { ...a, ...move(a, a.v * t) }
+              if (clearance(move(this.pose, this.drive.speed * t), v.width, v.length, other) < 0.3)
+                return true
+            }
+            return false
+          })
+        )
+          this.record(
+            'give',
+            'serious',
+            T('Failed to yield', '未有讓路'),
+            T('Wait for conflicting traffic to clear.', '待其他車輛駛過才開車。'),
+          )
+        if (c.kind === 'light' && stopRequired(phase(c.signalKey ?? c.s, this.time)))
+          this.record(
+            'red',
+            'serious',
+            T('Red light crossed', '衝紅燈'),
+            T('Stop behind the signal line.', '在燈位停車線前停車。'),
+          )
+        if (
+          c.kind === 'zebra' &&
+          this.actors.some((a) => crossing && a.crossing === crossing.id && a.v > 0)
+        )
+          this.record(
+            'zebra',
+            'serious',
+            T('Failed to yield at crossing', '未在斑馬線讓路'),
+            T('Give way to pedestrians.', '讓行人先過。'),
+          )
+      }
+    }
+  }
+
+  step() {
+    if (this.blocked || this.done) return
+    const h = 1 / 120,
+      d = this.drive,
+      T = this.tr.bind(this)
+    this.time += h
+    if (this.view !== 'front' && this.time - this.viewSince >= 0.22) this.checks[this.view] = this.time
+    const grade = this.yard ? 0 : this.path.grade(this.pose, d.v.wheelbase)
+    if (
+      this.input.digitalClutch &&
+      d.assistAvailable &&
+      (d.launched || this.input.throttle > 0 || this.input.brake > 0)
+    )
+      this.assisted = true
+    const running = d.running,
+      rate = d.step(this.input, grade, h)
+    if (running && !d.running)
+      this.record(
+        'stall',
+        'minor',
+        T('Engine stalled', '死火'),
+        T('Hold the clutch and restart.', '踩下極力子重新啟動。'),
+      )
+    const previousPose = this.pose
+    // Wheel speed measures distance along the slope. Map coordinates are horizontal.
+    const dt = h / Math.hypot(1, grade)
+    this.pose = advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
+    this.metres += Math.abs(d.speed) * h
+    if (Math.abs(d.speed) > 0.3) this.moving = true
+    if (this.signal && this.signal !== 2) {
+      this.peak = Math.max(this.peak, this.signal * d.steer)
+      if (this.peak > 0.38 && this.signal * d.steer < 0.06 && this.km > 1) {
+        this.lastIndication = this.signal
+        this.lastCancel = this.time
+        this.signal = 0
+      } else if (this.time - this.signalAt > 12 && Math.abs(this.progress - this.signalS) > 65)
+        this.record(
+          'cancel',
+          'minor',
+          T('Check your indicator', '請檢查方向燈'),
+          T('Cancel after completing the manoeuvre.', '完成動作後關掉方向燈。'),
+          30,
+        )
+    }
+    if (this.time >= this.nextActor) {
+      this.traffic()
+      this.nextActor = this.time + 0.05
+    }
+    if (!this.yard) this.assessMotion(this.progress, previousPose)
+    else {
+      if (Math.abs(this.pose.x) > 12 || Math.abs(this.pose.z) > 17)
+        this.intervene(T('Yard boundary', '超出練習場'))
+      if (Math.abs(d.speed) > 0.15) {
+        const sign = Math.sign(d.speed)
+        if (this.shifts.at(-1) !== sign) this.shifts.push(sign)
+      }
+      if (
+        !this.yardStep &&
+        this.shifts.slice(-3).join(',') === '1,-1,1' &&
+        Math.cos(this.pose.a) < -0.8
+      ) {
+        this.yardStep = 1
+        this.record('turn', 'good', T('Three-point turn complete', '三手軚完成'))
+      }
+      if (
+        this.yardStep === 1 &&
+        this.shifts.at(-1) === -1 &&
+        Math.abs(d.speed) < 0.05 &&
+        bayTest(this.pose, this.c)
+      ) {
+        this.yardStep = 2
+        this.record('park', 'good', T('Parked inside bay', '泊位完成'))
+      }
+    }
+    if (this.km > 50)
+      this.record(
+        'speed',
+        'serious',
+        T('Over 50 km/h', '超過時速 50 公里'),
+        T('Observe the practice speed limit.', '留意練習路段車速限制。'),
+        12,
+      )
+    if (d.speed < -0.35 && d.gear >= 0)
+      this.record(
+        'rollback',
+        'minor',
+        T('Rolling backwards', '溜後'),
+        T('Use the handbrake on a slope.', '斜路使用手掣。'),
+        6,
+      )
+    for (const b of this.actors) {
+      if (dist(b, this.pose) > 22) continue
+      const gap = this.distance(this.pose, d.v.width, d.v.length, b)
+      if (gap < -0.02) {
+        this.intervene(T('Contact · examiner intervened', '碰撞 · 考官介入'))
+        break
+      }
+      if (
+        this.km > 4 &&
+        gap < (b.kind === 'cart' || (b.kind === 'walker' && (b.lift ?? 0) < 0.11) ? 1.1 : 0.3) &&
+        b.kind !== 'cone'
+      )
+        this.record(
+          'clearance',
+          'minor',
+          T('Close pass', '距離過近') + ' · ' + gap.toFixed(2) + ' m',
+          T('Slow down and allow more room.', '減速及保持安全距離。'),
+          7,
+        )
+    }
+    const tailgating =
+      d.speed > 4 &&
+      this.actors.some(
+        (b) =>
+          b.kind !== 'cart' &&
+          b.kind !== 'walker' &&
+          b.v > 0 &&
+          Math.cos(b.a - this.pose.a) > 0.9 &&
+          forward(this.pose, b) > 0 &&
+          Math.abs(lateral(this.pose, b)) < 1.7 &&
+          forward(this.pose, b) - (b.l + d.v.length) * 0.5 < 2 * d.speed,
+      )
+    this.headwayTime = tailgating ? this.headwayTime + h : 0
+    if (this.headwayTime > 1.1)
+      this.record(
+        'following',
+        'minor',
+        T('Following too closely', '跟車太貼'),
+        T('Allow a two-second gap in good conditions.', '良好環境下保持兩秒距離。'),
+        18,
+      )
+    this.coasting =
+      this.c.manual && d.speed > 5 && (d.gear === 0 || d.clutch > 0.8) ? this.coasting + h : 0
+    if (this.coasting > 3)
+      this.record(
+        'coasting',
+        'minor',
+        T('Coasting', '空波滑行'),
+        T('Keep a suitable gear engaged.', '選用適當波檔。'),
+        15,
+      )
+
+    if (this.time >= this.nextFrame || this.blocked || this.done) {
+      this.frames.push(this.frame())
+      this.nextFrame = this.time + 0.2
+    }
+  }
+  frame(): Frame {
+    return {
+      time: this.time,
+      p: { ...this.pose },
+      s: this.progress,
+      speed: this.km,
+      signal: this.signal,
+      gear: this.drive.display,
+      actors: this.actors,
+      yard: this.yard,
+      look: this.look,
+      rpm: this.drive.rpm,
+      steer: this.drive.steer,
+    }
+  }
+  report(): Report {
+    return {
+      c: this.c,
+      when: this.startTime,
+      time: this.time,
+      metres: this.metres,
+      done: this.done,
+      assisted: this.assisted,
+      failed: result(this.events),
+      frames: this.frames,
+      events: this.events,
+    }
+  }
+}
