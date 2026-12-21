@@ -506,8 +506,50 @@ export const phase = (s: number, time: number) => {
   return t < 14 ? 'green' : t < 17 ? 'amber' : t < 27 ? 'red' : 'ready'
 }
 export const stopRequired = (f: ReturnType<typeof phase>) => f === 'red' || f === 'ready'
-export const yardBay = (van: boolean) =>
-  van ? { x: -9, z: 4, a: Math.PI / 2, w: 3.5, l: 6.8 } : { x: -4, z: 6, a: 0, w: 2.7, l: 7 }
+// Local practice coordinates in metres. Both centre layouts are estimates.
+// Outbound is +z. On return the left-hand parking opening is on +x.
+export const yardLayout = (van: boolean) => {
+  const half = van ? 5.65 : 4.65
+  const depth = van ? 6.6 : 2.85
+  const opening = van ? 3.65 : 7.6
+  const z = van ? -5 : -6
+  return {
+    half,
+    depth,
+    opening,
+    z,
+    turnStart: 0,
+    end: 16,
+    start: { x: van ? -3.55 : -2.8, z: -12, a: 0 },
+    parkingStart: { x: van ? 1.55 : 2.3, z: 3, a: Math.PI },
+    bay: {
+      x: half + depth / 2,
+      z,
+      a: van ? -Math.PI / 2 : Math.PI,
+      w: van ? opening : depth,
+      l: van ? depth : opening,
+    },
+  }
+}
+export const yardBay = (van: boolean) => yardLayout(van).bay
+
+// Check the entire footprint, including where an edge crosses the bay mouth.
+export function insideYard(p: Pose, c: Config, turnOnly: boolean) {
+  const y = yardLayout(c.van),
+    v = vehicle(c)
+  const l = v.length / 2,
+    w = v.width / 2
+  const corners = [move(p, l, w), move(p, -l, w), move(p, -l, -w), move(p, l, -w)]
+  const inOpening = (z: number) => Math.abs(z - y.z) < y.opening / 2
+  return corners.every((q, i) => {
+    if (Math.abs(q.z) >= y.end || q.x <= -y.half) return false
+    if (q.x < y.half) return true
+    if (turnOnly || q.x >= y.half + y.depth || !inOpening(q.z)) return false
+    return [corners[(i + 1) % 4], corners[(i + 3) % 4]].every(
+      (r) => r.x >= y.half || inOpening(q.z + ((r.z - q.z) * (q.x - y.half)) / (q.x - r.x)),
+    )
+  })
+}
 export function bayTest(p: Pose, c: Config) {
   const b = yardBay(c.van),
     v = vehicle(c),
@@ -518,9 +560,9 @@ export function bayTest(p: Pose, c: Config) {
   const tail = (Math.cos(t) * v.length) / 2
   return (
     Math.cos(t) > 0.95 &&
-    dx + ext < b.w / 2 &&
+    dx + ext < b.w / 2 - 0.06 &&
     (c.van
       ? Math.abs(dz - tail + b.l / 2 - 0.5) + (Math.abs(Math.sin(t)) * v.width) / 2 <= 0.5
-      : Math.abs(dz) + tail + (Math.abs(Math.sin(t)) * v.width) / 2 < b.l / 2)
+      : Math.abs(dz) + tail + (Math.abs(Math.sin(t)) * v.width) / 2 < b.l / 2 - 0.06)
   )
 }

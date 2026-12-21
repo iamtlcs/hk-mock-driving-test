@@ -570,3 +570,18 @@
     font-size: 13px;
   }
 }
+
+.mini.yardMap {
+  width: clamp(148px, 17vw, 256px);
+  aspect-ratio: 36 / 22;
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .mini.yardMap {
+    width: 110px;
+  }
+}
+.yardMap svg {
+  width: 100%;
+  height: 100%;
+}

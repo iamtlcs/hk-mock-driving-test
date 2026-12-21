@@ -21,12 +21,80 @@ import {
   X,
 } from 'lucide-react'
 import { Session, type View, type Frame, type Report } from './sim'
-import { type Config, clamp, vehicle, area } from './world'
+import { type Config, clamp, vehicle, area, yardLayout } from './world'
 import { createScene } from './scene'
 import { proximity } from './proximity'
 import { Controls, Modal, ElevationMap, RouteMap, readMap, clock } from './main'
 
 import './drive.css'
+
+function YardMap({ s }: { s: Session }) {
+  const { half, end, depth, opening, z, turnStart } = yardLayout(s.c.van)
+  const v = s.drive.v,
+    p = s.pose
+  const active = '#297867'
+  return (
+    <div className="mini yardMap">
+      <svg
+        width="100%"
+        viewBox="-18 -8 36 22"
+        role="img"
+        aria-label={s.tr('Practice yard layout', '練習場平面圖')}
+      >
+        <rect
+          x={-end}
+          y={-half}
+          width={end * 2}
+          height={half * 2}
+          fill="#303a45"
+          stroke="#a4adb9"
+          strokeWidth=".22"
+        />
+        <rect
+          x={turnStart}
+          y={-half}
+          width={end - turnStart}
+          height={half * 2}
+          fill={s.yardStep === 0 ? active : 'none'}
+        />
+        <path
+          d={`M${turnStart} ${-half}v${2 * half}`}
+          stroke="white"
+          strokeWidth=".2"
+          strokeDasharray="1 .75"
+        />
+        <rect
+          x={z - opening / 2}
+          y={half}
+          width={opening}
+          height={depth}
+          fill={s.yardStep ? active : '#303a45'}
+          stroke="white"
+          strokeWidth=".22"
+        />
+        {s.c.van && (
+          <rect x={z - opening / 2} y={half + depth - 1} width={opening} height="1" fill="#ffc448" />
+        )}
+        {s.actors.map((a, i) => (
+          <circle key={i} cx={a.z} cy={a.x} r=".32" fill="#ff9256" />
+        ))}
+        <g transform={`translate(${p.z} ${p.x}) rotate(${(p.a * 180) / Math.PI})`}>
+          <rect
+            x={-v.length / 2}
+            y={-v.width / 2}
+            width={v.length}
+            height={v.width}
+            rx=".35"
+            fill="#ff453a"
+            stroke="white"
+            strokeWidth=".2"
+          />
+          <path d="M0 -.64L1.45 0 0 .64Z" fill="white" />
+        </g>
+      </svg>
+    </div>
+  )
+}
 
 function AudioFX() {
   const ctx = new AudioContext(),
@@ -505,6 +573,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               <Pause />
             </button>
           </div>
+          {s.yard && c.mode !== 'mock' && <YardMap s={s} />}
           {!s.yard && (
             <button className="mini" aria-label="Map" onClick={() => setOverlay('map')}>
               <RouteMap c={c} p={s.pose} zoom />
@@ -692,10 +761,32 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                       }}
                     >
                       <RotateCcw />
-                      {s.practiceStart !== undefined && !s.yard
-                        ? T('Retry this turn', '重試此彎位')
-                        : T('Retry checkpoint · assisted', '重試 · 輔助練習')}
+                      {s.yard
+                        ? s.yardStep
+                          ? T('Retry parking · assisted', '重試泊位 · 輔助練習')
+                          : T('Retry three-point turn · assisted', '重試三手軚 · 輔助練習')
+                        : s.practiceStart !== undefined
+                          ? T('Retry this turn', '重試此彎位')
+                          : T('Retry checkpoint · assisted', '重試 · 輔助練習')}
                     </button>
+                    {c.mode !== 'mock' && (
+                      <button
+                        onClick={() => {
+                          s.yardStep = s.yard && s.yardStep ? 0 : 1
+                          s.yard = true
+                          s.reset()
+                          setOverlay('')
+                          refresh()
+                        }}
+                      >
+                        <CarFront />
+                        {s.yard && s.yardStep
+                          ? T('Restart three-point turn', '重新練習三手軚')
+                          : c.van
+                            ? T('Practise left L-parking', '練習左 L 位')
+                            : T('Practise S-parking', '練習 S 位')}
+                      </button>
+                    )}
                     {!s.yard && c.mode !== 'mock' && (
                       <button
                         onClick={() => {

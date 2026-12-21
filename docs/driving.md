@@ -10,6 +10,20 @@
 - The browser stores preferences and the last 20 reports locally. IndexedDB holds sampled replays. Clearing site data removes these records. Replays use the current map geometry.
 - Desktop is the primary input target. Touch controls are experimental. For a wheel, use **Controls → Controller** to map axes exposed by the browser. Hardware compatibility and force feedback are not guaranteed.
 
+## Practise the test centre manoeuvres
+
+Select **Guided practice → Route & parking** and tick the centre’s three-point turn and parking option. Confirm the route and start driving. The practice map highlights the active area in green. Press **G** for an overhead view. Mock tests hide both aids.
+
+1. Drive past the dashed line into the cone lane. Turn right, reverse with left steering, then drive forward to straighten on the return side. Stay inside the kerbs. The prompt changes to parking when the simulator recognises the turn.
+2. Drive past the opening on your left and reverse into the designated bay. You can pause while reversing. Driving forward again ends the attempt.
+   - **Happy Valley · private car** — reverse parallel to the lane into the S-bay. Stop with the whole car inside the white lines.
+   - **So Kon Po · light goods** — reverse into the perpendicular left L-bay. Keep both sides inside the lines and the entire rear edge in the one-metre yellow strip.
+3. Stop to complete parking and select **Start road test**. For separate parking practice, press **Esc** in guided or free practice and select the parking exercise. **Retry parking** resets just that exercise and marks the run assisted.
+
+The [Transport Department guide, pages 10–11](https://www.td.gov.hk/filemanager/en/publication/guide%20to%20private%20car%20and%20light%20goods%20vehicle%20driving%20test_eng_202511.pdf#page=10) describes the manoeuvres and stopping criteria. [Fai Sir’s chapters 80 and 81](https://www.hkfaisir665.com/members/video?ecbc848c_page=4) identify the S and L exercises. [Tak On Driving School](https://www.driving.com.hk/exam-routes-hongkong) describes the So Kon Po sequence.
+
+The practice yards are separate, level reconstructions. The bay positions, widths, cone spacing and approach distances are estimates. The simulator does not assess every observation, steering movement or the So Kon Po slope start in the yard.
+
 ## Driving
 
 When moving out (駛出) or moving back in (駛入), the simulator now accepts mirror checks within 7 seconds and visible blind-spot checks within 6 seconds before the assessed movement. It allows 0.35 seconds of indicator lead time and remembers a cancelled signal for 1 second. These timings apply only to the simulator’s passing assessment. Moving off and junction turns use separate settings. The simulator measures the return from the actual outward movement, so a partial move around an obstacle can count as one manoeuvre in each direction.

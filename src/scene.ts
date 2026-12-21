@@ -29,7 +29,7 @@ import {
   phase,
   route,
   dist,
-  yardBay,
+  yardLayout,
   forward,
   lateral,
   insideBox,
@@ -1001,6 +1001,23 @@ export function createScene(c: Config, screens: Cameras) {
     return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]
   })
   const start = path.at(0)
+  function drawTree(b: Batch, p: Pose, y: number, size: number) {
+    const tint = ['efefdd', 'c4d8d4', 'e2edff', 'fff6cf'][Math.floor(rand() * 4)]
+    for (let j = 0; j < 2; j++) {
+      const a = { ...p, a: p.a + 0.15 + (j * Math.PI) / 2 }
+      const left = move(a, 0, -size * 0.51),
+        right = move(a, 0, size * 0.51)
+      b.quad(
+        [left.x, y, left.z],
+        [right.x, y, right.z],
+        [right.x, y + size, right.z],
+        [left.x, y + size, left.z],
+        tint,
+        30,
+        1 - j * 0.05,
+      )
+    }
+  }
   const plant = (p: Pose, size: number, mapped = false, forest = false) => {
     if (
       (c.van &&
@@ -1043,21 +1060,7 @@ export function createScene(c: Config, screens: Cameras) {
     planted.push(p)
     const b = batch(p),
       y = (forest ? forestFloor(p, c.van, path.height) : path.height(p)) - 0.92
-    const tint = ['efefdd', 'c4d8d4', 'e2edff', 'fff6cf'][Math.floor(rand() * 4)]
-    for (let j = 0; j < 2; j++) {
-      const a = { ...p, a: p.a + 0.15 + (j * Math.PI) / 2 }
-      const left = move(a, 0, -size * 0.51),
-        right = move(a, 0, size * 0.51)
-      b.quad(
-        [left.x, y, left.z],
-        [right.x, y, right.z],
-        [right.x, y + size, right.z],
-        [left.x, y + size, left.z],
-        tint,
-        30,
-        1 - j * 0.05,
-      )
-    }
+    drawTree(b, p, y, size)
     if (!forest) sunlight.tree(p, size, rand)
   }
   if (c.van) stadiumEnd(path, batch)
@@ -1714,15 +1717,83 @@ export function createScene(c: Config, screens: Cameras) {
   const yard = new Batch(),
     origin = { x: 0, z: 0, a: 0 }
   yard.plane(origin, 0, 46, 52, 'ffffff', 25)
-  for (let i = -24; i < 25; i += 6) {
-    yard.box({ x: i, z: 23, a: 0 }, 0, 5.98, 15, 5, 'ffffff', 3)
-    yard.box({ x: i, z: -23, a: 0 }, 0, 5.98, 10, 5, 'ffffff', 1)
+  // Local practice scenery. Keep the fence clear of the widest van bay.
+  yard.plane(origin, -0.06, 180, 180, '536242')
+  for (let side = 0; side < 4; side++) {
+    const facing = { ...origin, a: (side * Math.PI) / 2 }
+    const span = side % 2 ? 19 : 15
+    const fence = move(facing, side % 2 ? 15 : 19)
+    yard.box(fence, 0, span * 2, 0.32, 0.24, 'b9bbb5', 29)
+    yard.box(fence, 0.32, span * 2, 0.065, 0.26, 'bfbdb4')
+    for (const height of [0.4, 1.24, 1.36]) yard.box(fence, height, span * 2, 0.05, 0.055, '36574f')
+    for (let i = -span; i < span; i += 0.16) {
+      yard.box(move(fence, 0, i), 0.4, 0.022, 0.86, 0.022, '45605a')
+    }
+    const count = Math.round((span * 2) / 2.5)
+    for (let i = 0; i <= count; i++) {
+      const post = move(fence, 0, span * ((2 * i) / count - 1))
+      yard.box(post, 0.35, 0.075, 1.1, 0.075, '35564d')
+    }
+    // Layer low planting, tree canopies and distant residential blocks.
+    yard.box(move(fence, 5), -0.1, span * 2 + 10, 0.22, 9.6, '52643c')
+    for (let i = -span; i < span; i += 1.2 + rand()) {
+      drawTree(yard, move(fence, 1 + rand(), i), -0.58, 1.8 + rand() * 1.6)
+    }
+    for (let row = 0; row < 2; row++) {
+      for (let x = -27; x < 28; x += 4 + rand() * 6) {
+        const p = move(fence, 5 + row * 12 + rand() * 5, x)
+        p.a += rand() * 0.6
+        drawTree(yard, p, -1, 5 + rand() * 8 + row * (c.van ? 3 : 7))
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const tower = move(facing, 82 + rand() * 48, (i - 1.5) * 34 + rand() * 12)
+      tower.a += rand() * 0.65 - 0.32
+      const h = 18 + rand() * (c.van ? 32 : 55)
+      yard.box(tower, -1, 15, h, 13, 'ebe9dd', 1 + ((side + i) % 4))
+      yard.box(tower, h - 1, 15.5, 0.8, 13.5, 'aca99f')
+      yard.box(tower, h - 0.2, 7, 2, 6, 'c6c2b9')
+    }
   }
-  for (const i of [-1, 1]) yard.box({ x: i * 15, z: 0, a: 0 }, 0, 1, 1.3, 43, 'ccc4b5')
-  const bay = yardBay(c.van)
-  for (const i of [-1, 1]) yard.plane(move(bay, 0, (i * bay.w) / 2), 0.02, 0.13, bay.l, 'ffffff')
-  yard.plane(move(bay, -bay.l / 2), 0.02, bay.w, 0.13, 'ffffff')
-  yard.plane(move(bay, -bay.l / 2 + 0.5), 0.01, bay.w, 1, 'e2b441')
+  const { half: edge, end, opening, depth, z: bayZ, turnStart, bay } = yardLayout(c.van)
+  const atYard = (x: number, z: number, a = 0) => ({ x, z, a })
+  const kerb = (x: number, z: number, w: number, l: number) => {
+    yard.box(atYard(x, z), 0, w, 0.14, l, 'c2bbaa')
+  }
+  // Raised edges frame the turn lane and leave one entrance to the bay.
+  kerb(-edge - 0.14, 0, 0.28, end * 2)
+  for (const sign of [-1, 1]) {
+    const lip = bayZ + (sign * opening) / 2
+    const span = Math.abs(sign * end - lip)
+    kerb(edge + 0.14, lip + (sign * span) / 2, 0.28, span)
+    kerb(edge + depth / 2, lip + sign * 0.14, depth, 0.28)
+    kerb(0, sign * (end + 0.14), edge * 2, 0.28)
+    yard.plane(
+      atYard(sign * (edge - 0.08), (end + turnStart) / 2),
+      0.015,
+      0.12,
+      end - turnStart,
+      'ffffff',
+    )
+    // Striped end rails and the two marker posts at the entrance.
+    for (let x = -edge; x < edge; x += 1.5) {
+      yard.box(atYard(x, sign * (end + 0.24)), 0, 0.08, 0.9, 0.08, '676d6a')
+      yard.box(atYard(x, sign * (end + 0.24)), 0.7, 1.5, 0.18, 0.09, 'ece9dc')
+      yard.box(atYard(x, sign * (end + 0.24)), 0.7, 0.58, 0.18, 0.1, 'bd432d')
+    }
+    yard.box(atYard(edge + 0.32, lip + sign * 0.24), 0, 0.1, 1.2, 0.1, 'ffffff')
+    for (const h of [0.28, 0.68, 1.08])
+      yard.box(atYard(edge + 0.32, lip + sign * 0.24), h, 0.11, 0.12, 0.11, 'd53726')
+  }
+  kerb(edge + depth + 0.14, bayZ, 0.28, opening)
+  for (let x = -edge + 0.6; x < edge; x += 1.2)
+    yard.plane(atYard(x, turnStart), 0.02, 0.67, 0.13, 'ffffff')
+  for (const i of [-1, 1]) {
+    yard.plane(atYard(edge + depth / 2, bayZ + (i * opening) / 2), 0.022, depth, 0.12, 'ffffff')
+  }
+  yard.plane(atYard(edge + depth, bayZ), 0.022, 0.12, opening, 'ffffff')
+  if (c.van) yard.plane(move(bay, -bay.l / 2 + 0.5), 0.01, bay.w, 1, 'e2b441')
+  else yard.plane(atYard(edge, bayZ), 0.022, 0.12, opening, 'ffffff')
   const yardMesh = yard.mesh(scene, mat)
   const carMeshes = new Map<string, Mesh[]>()
   const ctxs = Object.values(screens).map((s) => s.getContext('2d')!)

@@ -923,12 +923,14 @@ function App() {
                   checked={c.yard}
                   onChange={(e) => change({ yard: e.target.checked })}
                 />
-                {T('Begin with three-point turn and reverse parking', '先練習三手軚及倒後泊位')}
+                {van
+                  ? T('So Kon Po · three-point turn and left L-parking', '掃桿埔 · 三手軚及左 L 位')
+                  : T('Happy Valley · three-point turn and S-parking', '跑馬地 · 三手軚及 S 位')}
               </label>
               <p>
                 {T(
-                  'Training geometry and simulated traffic. The examiner may vary the real route.',
-                  '道路與交通為練習模擬，考官可按實際情況更改路線。',
+                  'Practice layouts are approximate. The examiner may vary the route.',
+                  '練習場佈局為模擬估算，考官可按實際情況更改路線。',
                 )}
               </p>
               <button className="cta full" onClick={() => open('')}>

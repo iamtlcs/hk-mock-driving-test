@@ -18,6 +18,8 @@ import {
   half,
   insideBox,
   bayTest,
+  yardLayout,
+  insideYard,
 } from './world'
 export type Grade = 'good' | 'note' | 'minor' | 'serious'
 export type Finding = {
@@ -161,7 +163,7 @@ export class Session {
     this.path = route(c)
     this.drive = new Drive(c)
     this.yard = c.yard
-    this.pose = this.yard ? { x: -2, z: -10, a: 0 } : this.path.laneAt(6)
+    this.pose = this.yard ? yardLayout(c.van).start : this.path.laneAt(6)
     if (practiceStart !== undefined) this.reset(practiceStart)
     else this.traffic()
   }
@@ -175,7 +177,12 @@ export class Session {
     return this.path.legs.findLastIndex((l) => l.s <= this.progress)
   }
   get road() {
-    return this.yard ? this.tr('Practice yard', '練習場') : this.path.name(this.leg, this.c.zh)
+    return this.yard
+      ? this.tr(
+          'Practice yard · ' + (this.c.van ? 'So Kon Po' : 'Happy Valley'),
+          this.c.van ? '掃桿埔練習場' : '跑馬地練習場',
+        )
+      : this.path.name(this.leg, this.c.zh)
   }
   get next() {
     return this.path.legs[this.leg + 1]
@@ -201,9 +208,11 @@ export class Session {
       )
     if (this.yard)
       return this.yardStep === 0
-        ? T('Make a three-point turn between the cones', '在雪糕筒之間三手軚掉頭')
+        ? T('1 · Three-point turn beyond the dashed line', '1 · 虛線後三手軚掉頭')
         : this.yardStep === 1
-          ? T('Reverse into the marked bay and stop', '倒後泊入車位並停車')
+          ? this.c.van
+            ? T('2 · Reverse into the left L-bay', '2 · 倒後泊入左邊 L 位')
+            : T('2 · Parallel park on the left', '2 · 倒後泊入左邊 S 位')
           : T('Parking complete · join the road test', '泊車完成，開始路試')
     if (this.canFinish) return T('Stop here to finish', '在此停車完成路試')
     if (!this.next) return T('Return to the centre and stop', '返回考試中心並停車')
@@ -238,13 +247,26 @@ export class Session {
         'E 望鏡 · C 打燈 · Shift + E 望盲點 · W 起步',
       )
     if (this.c.mode !== 'guided') return ''
+    if (this.yard && this.yardStep === 1 && this.shifts.at(-1) !== -1 && d.gear >= 0)
+      return T('Pull past the left bay before reversing · G overhead', '駛過左邊車位後倒車 · G 俯視')
     if (this.yard)
       return this.yardStep === 1
-        ? T('G overhead · reverse into the white bay', 'G 俯視 · 倒後泊入白線內')
-        : T(
-            'Turn right, reverse left, then drive forward · G overhead',
-            '先右轉、左軚倒車、再向前 · G 俯視',
-          )
+        ? this.c.van
+          ? T(
+              'Stop with the entire rear in the yellow strip · G overhead',
+              '車尾全部停在黃格內 · G 俯視',
+            )
+          : T('Keep the whole car inside the white lines · G overhead', '全車泊在白線內 · G 俯視')
+        : this.shifts.length === 2 && d.gear < 0
+          ? T('Reverse with left lock · watch the kerb', '左軚倒車 · 留意路壆')
+          : this.shifts.length >= 2
+            ? T('Drive forward to straighten on the return side', '向前駛回左方並回正')
+            : this.pose.z < 2 && this.shifts.length < 2
+              ? T('Drive into the cone lane · G overhead', '駛入雪糕筒之間 · G 俯視')
+              : T(
+                  'Turn right, reverse left, then drive forward · G overhead',
+                  '先右轉、左軚倒車、再向前 · G 俯視',
+                )
     if (
       this.actors.some(
         (a) =>
@@ -387,9 +409,11 @@ export class Session {
     const a: Actor[] = [],
       path = this.path
     if (this.yard) {
-      for (const x of [-5.2, 5.2])
-        for (let z = -15; z < 16; z += 3)
-          if (x > 0 || z < 0 || z > 10) a.push(actor('cone', { x, z, a: 0 }))
+      const y = yardLayout(this.c.van)
+      for (const x of [-y.half - 0.15, y.half + 0.15])
+        for (let z = y.turnStart; z <= y.end; z += 2) a.push(actor('cone', { x, z, a: 0 }))
+      for (const side of [-1, 1])
+        a.push(actor('cone', { x: y.half + 0.18, z: y.z + side * (y.opening / 2 + 0.18), a: 0 }))
     } else {
       // Allow room to pull back in before the solid lines on Blue Pool and Link.
       const parked = path.van ? [51, 245, 472, 917, 1260, 1440] : [51, 245, 440, 917, 1260, 1496, 1690]
@@ -450,7 +474,11 @@ export class Session {
   }
   reset(s?: number) {
     this.progress = this.yard ? 6 : (s ?? Math.max(6, this.progress - 18))
-    this.pose = this.yard ? { x: -2, z: -10, a: 0 } : this.path.laneAt(this.progress)
+    if (this.yard) {
+      const y = yardLayout(this.c.van)
+      if (this.yardStep === 2) this.yardStep = 1
+      this.pose = this.yardStep === 1 ? y.parkingStart : y.start
+    } else this.pose = this.path.laneAt(this.progress)
     this.drive = new Drive(this.c)
     this.drive.hand = true
     this.assisted = true
@@ -496,6 +524,47 @@ export class Session {
     this.yard = false
     this.reset(6)
     this.assisted = helped
+  }
+
+  assessYard() {
+    const y = yardLayout(this.c.van),
+      p = this.pose,
+      d = this.drive,
+      T = this.tr.bind(this)
+    if (this.blocked || this.yardStep === 2) return
+    if (!insideYard(p, this.c, this.yardStep === 0)) {
+      this.intervene(T('Outside the practice lane or bay', '超出練習車道或泊位'))
+      return
+    }
+    const sign = Math.sign(d.speed)
+    if (Math.abs(d.speed) > 0.05 && sign !== this.shifts.at(-1)) {
+      if (this.yardStep === 0) {
+        if (sign === -1 && Math.sin(p.a) < 0.5) {
+          this.intervene(T('Turn right across the lane before reversing', '先右轉橫過車道再倒車'))
+          return
+        }
+        if (sign !== [1, -1, 1][this.shifts.length] || (this.shifts.length > 0 && p.z < y.turnStart)) {
+          this.intervene(T('Use forward, reverse, forward in the cone lane', '在雪糕筒之間兩前一後掉頭'))
+          return
+        }
+      } else if (this.shifts.at(-1) === -1) {
+        this.intervene(T('Reverse into the bay in one attempt', '須一次過倒後泊入車位'))
+        return
+      }
+      this.shifts.push(sign)
+    }
+    if (this.yardStep === 0) {
+      if (this.shifts.length >= 2 && p.z < y.turnStart) {
+        this.intervene(T('Finish the turn before leaving the cones', '離開雪糕筒前完成掉頭'))
+      } else if (this.shifts.length === 3 && p.x > 0 && Math.cos(p.a) < -0.96) {
+        this.yardStep = 1
+        this.shifts = []
+        this.record('turn', 'good', T('Three-point turn complete', '三手軚完成'))
+      }
+    } else if (this.shifts.at(-1) === -1 && Math.abs(d.speed) < 0.05 && bayTest(p, this.c)) {
+      this.yardStep = 2
+      this.record('park', 'good', T('Parked inside bay', '泊位完成'))
+    }
   }
 
   assessMotion(prior: number, previousPose?: Pose) {
@@ -885,31 +954,7 @@ export class Session {
       this.nextActor = this.time + 0.05
     }
     if (!this.yard) this.assessMotion(this.progress, previousPose)
-    else {
-      if (Math.abs(this.pose.x) > 12 || Math.abs(this.pose.z) > 17)
-        this.intervene(T('Yard boundary', '超出練習場'))
-      if (Math.abs(d.speed) > 0.15) {
-        const sign = Math.sign(d.speed)
-        if (this.shifts.at(-1) !== sign) this.shifts.push(sign)
-      }
-      if (
-        !this.yardStep &&
-        this.shifts.slice(-3).join(',') === '1,-1,1' &&
-        Math.cos(this.pose.a) < -0.8
-      ) {
-        this.yardStep = 1
-        this.record('turn', 'good', T('Three-point turn complete', '三手軚完成'))
-      }
-      if (
-        this.yardStep === 1 &&
-        this.shifts.at(-1) === -1 &&
-        Math.abs(d.speed) < 0.05 &&
-        bayTest(this.pose, this.c)
-      ) {
-        this.yardStep = 2
-        this.record('park', 'good', T('Parked inside bay', '泊位完成'))
-      }
-    }
+    else this.assessYard()
     if (this.km > 50)
       this.record(
         'speed',
