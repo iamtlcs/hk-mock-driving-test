@@ -74,7 +74,7 @@ function AudioFX() {
       }
       if (
         s.c.mode !== 'free' &&
-        (s.yard || s.wrong || (s.next && s.next.s - s.progress < 70)) &&
+        (s.yard || s.wrong || (s.next?.s ?? s.path.length) - s.progress < 70) &&
         said !== s.tip &&
         window.speechSynthesis
       ) {
@@ -451,7 +451,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
             <div className="direction">
               {s.wrong ? (
                 <MapIcon />
-              ) : s.yard ? (
+              ) : s.yard || s.canFinish ? (
                 <Flag />
               ) : s.next?.dir === 1 ? (
                 <CornerUpRight />
@@ -466,6 +466,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                 {s.road}{' '}
                 {!s.yard &&
                   !s.wrong &&
+                  !s.canFinish &&
                   ' · ' + Math.max(0, Math.ceil((s.next?.s ?? s.path.length) - s.progress)) + ' m'}
               </small>
               <b>{s.tip}</b>

@@ -182,6 +182,15 @@ export class Session {
   get control() {
     return this.path.controls.find((x) => x.s > this.progress - 2)
   }
+  get canFinish() {
+    return (
+      !this.yard &&
+      !this.wrong &&
+      !this.blocked &&
+      this.progress >= this.path.length - 10 &&
+      this.metres > (this.path.length - (this.practiceStart ?? 0)) * 0.82
+    )
+  }
   get tip() {
     const T = this.tr.bind(this)
     if (this.wrong)
@@ -195,6 +204,7 @@ export class Session {
         : this.yardStep === 1
           ? T('Reverse into the marked bay and stop', '倒後泊入車位並停車')
           : T('Parking complete · join the road test', '泊車完成，開始路試')
+    if (this.canFinish) return T('Stop here to finish', '在此停車完成路試')
     if (!this.next) return T('Return to the centre and stop', '返回考試中心並停車')
     const d = this.next.dir
     return T(
@@ -499,7 +509,17 @@ export class Session {
     const k = p.nearest(this.pose, this.pose.a, s),
       all = p.nearest(this.pose, undefined, undefined, true)
     const width = all.seg.link ? half : p.widthAt(all.s, all.side)
-    this.wrong = k.d > p.widthAt(k.s, k.side) + 0.6 || Math.abs(angle(this.pose.a - k.seg.a)) > 2.23
+    // At the end of the polyline, k.d includes the distance travelled beyond
+    // the marker. Allow braking room along the remaining mapped carriageway.
+    const headingError = Math.abs(angle(this.pose.a - k.seg.a))
+    const routeWidth = p.widthAt(k.s, k.side) + 0.6
+    this.wrong =
+      k.s === p.length
+        ? Math.abs(k.side) > routeWidth ||
+          headingError >= Math.PI / 3 ||
+          forward(k.seg, this.pose) - k.seg.len > 12 ||
+          !p.onRoad(this.pose)
+        : k.d > routeWidth || headingError > 2.23
     if (
       all.seg.oneWay &&
       Math.cos(this.pose.a - all.seg.a) < -0.63 &&
@@ -677,12 +697,7 @@ export class Session {
           T('Choose a permitted place to pull over.', '在准許停車的位置靠左。'),
           30,
         )
-      if (
-        this.progress >= p.length - 10 &&
-        this.km === 0 &&
-        this.metres > (p.length - (this.practiceStart ?? 0)) * 0.82
-      )
-        this.done = true
+      if (this.canFinish && this.km === 0) this.done = true
     }
     const nose = move(this.pose, v.length / 2)
     const back = previousPose ? move(previousPose, v.length / 2) : move(nose, -this.drive.speed / 120)

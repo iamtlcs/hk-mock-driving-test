@@ -240,6 +240,51 @@ test('both prescribed paths can reach the end and require a stop', () => {
     assert.ok(s.done)
   }
 })
+test('Hawthorn Road accepts a stop after braking beyond the finish marker', () => {
+  for (const [along, side] of [
+    [4.4, -1.6],
+    [9.8, -1.7],
+  ]) {
+    const s = new Session({ ...defaults, van: false, manual: false })
+    const end = s.path.length
+    s.metres = end
+    s.progress = end - 2
+    s.drive.speed = 3
+    s.pose = move(s.path.at(end), along, side)
+    s.assessMotion(s.progress)
+    assert.equal(s.wrong, false)
+    assert.equal(s.progress, end)
+    assert.equal(s.tip, 'Stop here to finish')
+    assert.equal(s.done, false)
+    s.input.brake = 1
+    for (let i = 0; i < 120 && !s.done; i++) s.step()
+    assert.equal(s.km, 0)
+    assert.equal(s.blocked, '')
+    assert.equal(s.report().done, true)
+  }
+})
+test('the finish extension requires a return on the mapped road in the correct direction', () => {
+  for (const van of [false, true]) {
+    const s = new Session({ ...defaults, van })
+    const end = s.path.length
+    const marker = s.path.at(end)
+    s.progress = end
+    s.pose = move(marker, 5, lane)
+    s.assessMotion(s.progress)
+    assert.equal(s.done, false, 'insufficient distance')
+    s.metres = end
+    for (const pose of [
+      move(marker, van ? 10 : 13, lane),
+      move(marker, 5, -6),
+      { ...move(marker, 5, lane), a: marker.a + Math.PI },
+    ]) {
+      s.pose = pose
+      s.assessMotion(end)
+      assert.equal(s.wrong, true)
+      assert.equal(s.done, false)
+    }
+  }
+})
 test('tip follows a mapped wrong turn without an automatic fail', () => {
   const s = new Session(defaults)
   const detour = s.path.detours[0]

@@ -92,6 +92,8 @@ Compare [Broadwood Road before](docs/broadwood-before.jpg) and [after](docs/broa
 
 ## Driving
 
+On the return to the test centre, slow down as the remaining distance counts down. When the flag and **Stop here to finish** appear, stop on the road to open the drive report. The finish area starts 10 m before the route endpoint and extends up to 12 m beyond it, limited by the mapped road. To end a drive early, press **Esc** and choose **End drive & view report**.
+
 The [Hiace](docs/hiace-mirrors.jpg), Echo and Prius C have a centred wheel and instruments, equal-sized side mirrors and a live centre mirror. Hold **Q**, **E** or **X**, or press and hold a mirror, to [enlarge the view](docs/left-mirror-mobile.jpg). Selecting **R** changes the live centre mirror to a reversing camera with parking guides.
 
 | Input | Action |
