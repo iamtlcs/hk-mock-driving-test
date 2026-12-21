@@ -460,6 +460,21 @@ dialog::backdrop {
   background: #050912b8;
   backdrop-filter: blur(7px);
 }
+.practiceDisclaimer strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #ffada6;
+}
+.practiceDisclaimer p {
+  color: #d4dae4;
+  font-size: 15px;
+}
+.practiceDisclaimer time {
+  white-space: nowrap;
+  color: white;
+  font-weight: 700;
+}
 article {
   padding: 25px 28px;
 }

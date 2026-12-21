@@ -2,6 +2,8 @@
 
 DriveHK is a desktop browser prototype for rehearsing Hong Kong driving tests. It runs locally with no account, server-side simulation or API keys. It has two practice loops and four vehicle profiles. No Transport Department endorsement or instructor validation is implied.
 
+**For familiarisation only.** This version uses only road data and rules available to us when we made it on 21 December 2026. Some source material is older. Routes and test requirements may change. DriveHK is not an official guide, and simulated results cannot predict or guarantee a pass. Check current Transport Department guidance before your test. The same notice appears before each new drive and in **About DriveHK**.
+
 ## Run
 
 Use Node 24 and npm. Run `npm ci` and `npm run dev`, then open the local URL printed by Vite. The cockpit requires WebGL 2 and is best with hardware acceleration. To host the release, run `npm run build` and serve `dist` at the web root over HTTPS. Serve `.wasm` as `application/wasm`. The build packages the route data and graphics locally.

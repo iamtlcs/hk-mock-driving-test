@@ -438,6 +438,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -605,6 +606,35 @@ function Status({ r, zh }: { r: Report; zh: boolean }) {
           : ['Completed', '已完成']
   return <b className={r.failed ? 'red' : ''}>{t[+zh]}</b>
 }
+// This is a fixed content cutoff. Change it only when updating the source
+// data and rule references. Rebuilding or opening the app does not refresh them.
+const contentCutoff = '2026-12-21'
+function PracticeDisclaimer({ zh }: { zh: boolean }) {
+  const date = new Date(contentCutoff).toLocaleDateString(zh ? 'zh-HK' : 'en-GB', {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  })
+  return (
+    <div className="practiceDisclaimer">
+      <strong>
+        <Info aria-hidden="true" />
+        {zh ? '只供熟習路線及駕駛操作' : 'For familiarisation only'}
+      </strong>
+      <p>
+        {zh
+          ? 'DriveHK 只供你熟習香港路試路線及駕駛操作，並非官方應試指南。模擬評分只供參考，不能預測或保證你在實際路試中合格。'
+          : 'Use DriveHK to get familiar with Hong Kong driving test routes and manoeuvres. This is not an official exam guide. A simulated score cannot predict or guarantee a pass.'}
+      </p>
+      <p>
+        {zh ? '本版本於 ' : 'We built this version on '}
+        <time dateTime={contentCutoff}>{date}</time>
+        {zh
+          ? ' 製作，只採用當時可取得的道路資料和規則。部分資料可能較舊，路況及考試要求亦可能已更改。應考前請查閱運輸署最新指引。'
+          : ' using only the road data and rules available to us at the time. Some sources are older. Check the latest Transport Department guidance before your test.'}
+      </p>
+    </div>
+  )
+}
 function App() {
   const [c, setC] = useState(() => ({ ...defaults, ...getSaved<Partial<Config>>('prefs', {}) }))
   const { zh, manual, van, sound } = c,
@@ -635,8 +665,13 @@ function App() {
     info: T('About DriveHK', '關於 DriveHK'),
   }
   const [practiceStart, setPracticeStart] = useState<number>()
-  const start = (distance?: number) => {
-    setPracticeStart(distance)
+  const [pendingStart, setPendingStart] = useState<{ distance?: number; retry?: Config }>()
+  const start = (distance?: number) => setPendingStart({ distance })
+  const confirmStart = () => {
+    if (!pendingStart) return
+    if (pendingStart.retry) change({ ...pendingStart.retry, sound, zh })
+    setPracticeStart(pendingStart.distance)
+    setPendingStart(undefined)
     open('')
     setWarning('')
     setReplay(undefined)
@@ -1005,12 +1040,7 @@ function App() {
                   <History />
                   {T('History', '紀錄')}
                 </button>
-                <button
-                  onClick={() => {
-                    change({ ...report.c, sound, zh })
-                    start()
-                  }}
-                >
+                <button onClick={() => setPendingStart({ retry: report.c })}>
                   <RotateCcw />
                   {T('Retry', '再試')}
                 </button>
@@ -1020,6 +1050,7 @@ function App() {
           {modal === 'info' && (
             <>
               <h2>DriveHK</h2>
+              <PracticeDisclaimer zh={zh} />
               <p>
                 {T(
                   'Independent practice simulator. Street layouts are simplified. Route instructions, timing, dimensions and assessment are estimates. Use a qualified driving instructor for training.',
@@ -1099,6 +1130,15 @@ function App() {
               </p>
             </>
           )}
+        </Modal>
+      )}
+      {pendingStart && (
+        <Modal title={T('Before you drive', '開始駕駛前')} close={() => setPendingStart(undefined)}>
+          <PracticeDisclaimer zh={zh} />
+          <button className="cta full" onClick={confirmStart}>
+            {T('I understand · Start driving', '我明白，開始駕駛')}
+            <ArrowRight />
+          </button>
         </Modal>
       )}
     </main>
