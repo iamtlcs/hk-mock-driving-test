@@ -201,6 +201,14 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   const audio = useRef<ReturnType<typeof AudioFX> | null>(null)
   const current = () =>
     replay?.frames.findLast((f) => f.time <= flags.at) ?? replay?.frames[0] ?? s.frame()
+  // Capture taps at input time, even if released before the next frame.
+  const observeKey = (k: string) => {
+    if (overlay || replay || s.blocked) return
+    const shift = keys.has('ShiftLeft') || keys.has('ShiftRight')
+    if (k === 'KeyQ') s.observe(shift ? 'leftBlind' : 'left')
+    if (k === 'KeyE') s.observe(shift ? 'rightBlind' : 'right')
+    if (k === 'KeyX') s.observe('back')
+  }
   const act = (k: string) => {
     if (k === 'Escape') {
       if (replay) {
@@ -248,6 +256,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
       if (!e.repeat) {
         void audio.current?.resume()
+        observeKey(e.code)
         act(e.code)
       }
       keys.add(e.code)
@@ -373,7 +382,8 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       }[view]
       if (view === 'front' && Math.abs(yaw) > 0.53)
         view = yaw > 0 ? (yaw > 1.5 ? 'rightBlind' : 'right') : yaw < -1.5 ? 'leftBlind' : 'left'
-      s.setView(view)
+      s.observe(initialView)
+      s.view = view
       s.look = yaw
     }
     function render(now: number) {
@@ -436,6 +446,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     onPointerDown: (e: React.PointerEvent) => {
       e.currentTarget.setPointerCapture(e.pointerId)
       void audio.current?.resume()
+      observeKey(k)
       keys.add(k)
     },
     onLostPointerCapture: () => keys.delete(k),
@@ -459,7 +470,8 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       {name}
     </button>
   )
-  const hint = s.guide
+  const touch = window.matchMedia('(pointer: coarse), (max-width: 900px)').matches
+  const hint = s.guide(touch)
   return (
     <div
       ref={ref}
@@ -499,7 +511,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           className={'mirror m' + v}
         >
           <canvas className={v} />
-          <small>{v === 'back' ? (f.gear === 'R' ? 'R · CAM' : 'X') : v === 'left' ? 'Q' : 'E'}</small>
+          {(!touch || (v === 'back' && f.gear === 'R')) && (
+            <small>{v === 'back' ? (f.gear === 'R' ? 'R · CAM' : 'X') : v === 'left' ? 'Q' : 'E'}</small>
+          )}
         </div>
       ))}
       {s.flash && <div className="beam" />}
@@ -607,7 +621,8 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               className={blink && [-1, 2].includes(s.signal) ? 'lit' : ''}
               onClick={() => act('KeyZ')}
             >
-              <ArrowLeft />Z
+              <ArrowLeft />
+              {!touch && 'Z'}
             </button>
             <button
               aria-label="Hazards"
@@ -621,7 +636,8 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               className={blink && [1, 2].includes(s.signal) ? 'lit' : ''}
               onClick={() => act('KeyC')}
             >
-              C<ArrowRight />
+              {!touch && 'C'}
+              <ArrowRight />
             </button>
           </div>
           <div className="gearbox">
@@ -640,6 +656,23 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               </>
             )}
           </div>
+          {(['left', 'right'] as const).map((side) => {
+            const left = side === 'left'
+            return (
+              <div key={side} className={'checkButtons ' + side}>
+                {flags.overhead && (
+                  <button onClick={() => s.observe(side)}>
+                    {left ? T('L mirror', '左鏡') : T('R mirror', '右鏡')}
+                  </button>
+                )}
+                {(!left || !c.van) && (
+                  <button onClick={() => s.observe(left ? 'leftBlind' : 'rightBlind')}>
+                    {left ? T('L blind spot', '左盲點') : T('R blind spot', '右盲點')}
+                  </button>
+                )}
+              </div>
+            )
+          })}
           <div className="touch">
             <button {...hold('KeyA')}>
               <ChevronsLeft />
@@ -695,7 +728,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                     ? T('Bite hold', '半聯動')
                     : d.assistAvailable
                       ? T('Assist', '輔助')
-                      : T('B · Bite', 'B 半聯動'))}
+                      : touch
+                        ? T('Bite', '半聯動')
+                        : T('B · Bite', 'B 半聯動'))}
               </div>
             )}
           </div>

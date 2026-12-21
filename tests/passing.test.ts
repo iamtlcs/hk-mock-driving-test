@@ -58,7 +58,7 @@ test('a recently cancelled signal counts for passing and still expires', () => {
   }
 })
 
-test('late signals and stale checks still count, and moving off retains the original timing', () => {
+test('short signal taps count but stale observations still expire', () => {
   const { session: s, moveAcross } = passing()
   s.time = 9.9
   s.indicate(1)
@@ -66,7 +66,7 @@ test('late signals and stale checks still count, and moving off retains the orig
   s.checks.rightBlind = 3.9
   moveAcross(10, lane + 0.36)
   moveAcross(10.8, lane + 1)
-  assert.ok(s.events.some((e) => e.text.includes('太遲打燈')))
+  assert.ok(s.events.some((e) => e.item === 'indicator' && e.grade === 'good'))
   assert.ok(s.events.some((e) => e.item === 'observation'))
   const start = new Session({ ...defaults, van: false })
   start.time = 9.6
@@ -74,7 +74,35 @@ test('late signals and stale checks still count, and moving off retains the orig
   start.checks.right = 4
   start.checks.rightBlind = 5
   start.time = 10
-  start.check(1, 'Moving off')
-  assert.ok(start.events.some((e) => e.text.includes('Late signal')))
+  start.drive.speed = 1
+  start.assessMotion(start.progress)
+  assert.ok(start.events.some((e) => e.item === 'indicator' && e.grade === 'good'))
   assert.ok(start.events.some((e) => e.item === 'observation'))
+})
+
+test('instant taps in any order count without changing camera on departure and both passing directions', () => {
+  for (const order of ['mbs', 'msb', 'bms', 'bsm', 'smb', 'sbm']) {
+    const { session: s, moveAcross } = passing()
+    const tap = (right: boolean) => {
+      for (const key of order) {
+        if (key === 'm') s.observe(right ? 'right' : 'left')
+        if (key === 'b') s.observe(right ? 'rightBlind' : 'leftBlind')
+        if (key === 's') s.indicate(right ? 1 : -1)
+      }
+      assert.equal(s.view, 'front')
+      assert.equal(s.look, 0)
+    }
+    s.departure = false
+    tap(true)
+    moveAcross(0, lane)
+    s.indicate(0)
+    moveAcross(10, lane + 0.4)
+    tap(true)
+    moveAcross(10.1, lane + 1)
+    moveAcross(12, lane + 0.6)
+    tap(false)
+    moveAcross(12.1, lane)
+    assert.equal(s.events.filter((e) => e.item === 'indicator' && e.grade === 'good').length, 3)
+    assert.ok(!s.events.some((e) => e.item === 'observation'))
+  }
 })

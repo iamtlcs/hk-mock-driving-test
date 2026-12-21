@@ -57,7 +57,7 @@ export type Report = {
 export type View = 'left' | 'right' | 'back' | 'leftBlind' | 'rightBlind' | 'front'
 // Practice tolerances in seconds. These are simulator settings, not exam rules.
 const standardTiming = { mirror: 5, blind: 4, lead: 0.6, cancel: 0.5 }
-const passingTiming = { mirror: 7, blind: 6, lead: 0.35, cancel: 1 }
+const passingTiming = { mirror: 7, blind: 6, lead: 0, cancel: 1 }
 type Evidence = {
   timing: typeof standardTiming
   time: number
@@ -121,7 +121,6 @@ export class Session {
   moving = false
   flash = false
   view: View = 'front'
-  viewSince = 0
   look = 0
   checks: Record<View, number> = {
     left: -99,
@@ -222,11 +221,19 @@ export class Session {
       (d === 1 ? '右轉' : d === -1 ? '左轉' : '直駛') + this.next.zh,
     )
   }
-  get guide() {
+  guide(touch = false) {
     const T = this.tr.bind(this),
       d = this.drive
+    const yardHint = (en: string, zh: string) =>
+      T(en, zh) + (touch ? '' : T(' · G overhead', ' · G 俯視'))
+    if (!d.running && touch) return T('Hold Clutch and tap Restart engine', '按住極力子，再點按重啟引擎')
     if (!d.running)
       return T('Stalled · hold Shift and press I to restart', '死火 · 按住 Shift 再按 I 重啟')
+    if (d.hand && touch)
+      return T(
+        'Tap the circled P by the speedometer to release the handbrake',
+        '點按車速旁的圓圈 P 放手掣',
+      )
     if (d.hand) return T('Space · release handbrake', '空白鍵 · 放手掣')
     if (this.noticeEnd > this.time && (this.c.mode !== 'mock' || !d.gear)) return this.notice
     if (
@@ -237,36 +244,26 @@ export class Session {
       !this.input.clutch &&
       d.speed > 1.4
     )
-      return T(
-        'Release B to engage the clutch · hold W to accelerate',
-        '放開 B 接合極力子 · 按住 W 加速',
-      )
+      return touch
+        ? T('Release Bite and hold Gas', '放開半聯動，按住油門')
+        : T('Release B to engage the clutch · hold W to accelerate', '放開 B 接合極力子 · 按住 W 加速')
     if (!this.moving && this.practiceStart === undefined && this.metres < 1 && this.c.mode !== 'mock')
-      return T(
-        'E mirror · C signal · Shift + E blind spot · W to move',
-        'E 望鏡 · C 打燈 · Shift + E 望盲點 · W 起步',
-      )
+      return T('Right mirror, blind spot and signal · any order', '右鏡、右盲點、右燈 · 不限次序')
     if (this.c.mode !== 'guided') return ''
     if (this.yard && this.yardStep === 1 && this.shifts.at(-1) !== -1 && d.gear >= 0)
-      return T('Pull past the left bay before reversing · G overhead', '駛過左邊車位後倒車 · G 俯視')
+      return yardHint('Pull past the left bay before reversing', '駛過左邊車位後倒車')
     if (this.yard)
       return this.yardStep === 1
         ? this.c.van
-          ? T(
-              'Stop with the entire rear in the yellow strip · G overhead',
-              '車尾全部停在黃格內 · G 俯視',
-            )
-          : T('Keep the whole car inside the white lines · G overhead', '全車泊在白線內 · G 俯視')
+          ? yardHint('Stop with the entire rear in the yellow strip', '車尾全部停在黃格內')
+          : yardHint('Keep the whole car inside the white lines', '全車泊在白線內')
         : this.shifts.length === 2 && d.gear < 0
           ? T('Reverse with left lock · watch the kerb', '左軚倒車 · 留意路壆')
           : this.shifts.length >= 2
             ? T('Drive forward to straighten on the return side', '向前駛回左方並回正')
             : this.pose.z < 2 && this.shifts.length < 2
-              ? T('Drive into the cone lane · G overhead', '駛入雪糕筒之間 · G 俯視')
-              : T(
-                  'Turn right, reverse left, then drive forward · G overhead',
-                  '先右轉、左軚倒車、再向前 · G 俯視',
-                )
+              ? yardHint('Drive into the cone lane', '駛入雪糕筒之間')
+              : yardHint('Turn right, reverse left, then drive forward', '先右轉、左軚倒車、再向前')
     if (
       this.actors.some(
         (a) =>
@@ -306,9 +303,13 @@ export class Session {
         return T('Tight left · keep the exit clear', '急左彎 · 保持出口暢通')
     }
     if (this.next && this.next.s - this.progress < 55 && this.next.dir && this.signal !== this.next.dir)
-      return this.next.dir < 0
-        ? T('Check mirrors · Z left indicator', '望鏡 · Z 打左燈')
-        : T('Check mirrors · C right indicator', '望鏡 · C 打右燈')
+      return touch
+        ? this.next.dir < 0
+          ? T('Check mirrors · tap ← to signal left', '望鏡 · 點按 ← 打左燈')
+          : T('Check mirrors · tap → to signal right', '望鏡 · 點按 → 打右燈')
+        : this.next.dir < 0
+          ? T('Check mirrors · Z left indicator', '望鏡 · Z 打左燈')
+          : T('Check mirrors · C right indicator', '望鏡 · C 打右燈')
     return ''
   }
   tell(t: string) {
@@ -334,11 +335,8 @@ export class Session {
     }
     this.peak = 0
   }
-  setView(v: View) {
-    if (v !== this.view) {
-      this.viewSince = this.time
-      this.view = v
-    }
+  observe(v: View) {
+    if (v !== 'front') this.checks[v] = this.time
   }
   change(n: number, digitalPress = false) {
     const d = this.drive
@@ -359,7 +357,7 @@ export class Session {
       checks: { ...this.checks },
     }
   }
-  check(dir: number, what: string, needBlind = true, ev = this.evidence()) {
+  check(dir: number, what: string, needBlind = true, ev = this.evidence(), observationTime = ev.time) {
     const T = this.tr.bind(this),
       when = ev.time
     const issue =
@@ -394,8 +392,8 @@ export class Session {
     const side = dir > 0 ? 'right' : 'left',
       blind = dir > 0 ? 'rightBlind' : 'leftBlind'
     if (
-      when - ev.checks[side] > ev.timing.mirror ||
-      (needBlind && !(dir < 0 && this.c.van) && when - ev.checks[blind] > ev.timing.blind)
+      observationTime - ev.checks[side] > ev.timing.mirror ||
+      (needBlind && !(dir < 0 && this.c.van) && observationTime - ev.checks[blind] > ev.timing.blind)
     )
       this.record(
         'observation',
@@ -456,6 +454,7 @@ export class Session {
         a,
         people,
         this.inView,
+        this.drive.v.length,
       )
     }
     this.actors = a
@@ -574,7 +573,7 @@ export class Session {
       s = this.progress
     if (!this.departure && this.drive.speed > 0.38) {
       this.departure = true
-      this.check(1, T('Moving off', '開車'))
+      this.check(1, T('Moving off', '開車'), true, this.evidence({ ...standardTiming, lead: 0 }))
     }
     const k = p.nearest(this.pose, this.pose.a, s),
       all = p.nearest(this.pose, undefined, undefined, true)
@@ -697,11 +696,17 @@ export class Session {
         this.committed ??= this.evidence(passingTiming)
         const returned = this.side < -0.95 && (departure >= 0.85 || this.side <= lane + 0.35)
         if (out ? departure >= 0.85 : returned) {
+          // Keep checks made before steering and accept taps until the
+          // movement is scored. A newer indicator replaces the earlier one.
+          const first = this.committed
+          const latest = this.evidence(passingTiming)
+          const ev = latest.signal || latest.signalAt > first.signalAt ? latest : first
           this.check(
             out ? 1 : -1,
             out ? T('Moving out', '駛出') : T('Moving back', '駛入'),
             true,
-            this.committed,
+            { ...ev, checks: latest.checks },
+            first.time,
           )
           this.committed = undefined
           this.laneBase = out ? Math.min(0, this.side) : lane
@@ -911,7 +916,6 @@ export class Session {
       d = this.drive,
       T = this.tr.bind(this)
     this.time += h
-    if (this.view !== 'front' && this.time - this.viewSince >= 0.22) this.checks[this.view] = this.time
     const grade = this.yard ? 0 : this.path.grade(this.pose, d.v.wheelbase)
     if (
       this.input.digitalClutch &&

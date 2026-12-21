@@ -26,7 +26,9 @@ The practice yards are separate, level reconstructions. The bay positions, width
 
 ## Driving
 
-When moving out (駛出) or moving back in (駛入), the simulator now accepts mirror checks within 7 seconds and visible blind-spot checks within 6 seconds before the assessed movement. It allows 0.35 seconds of indicator lead time and remembers a cancelled signal for 1 second. These timings apply only to the simulator’s passing assessment. Moving off and junction turns use separate settings. The simulator measures the return from the actual outward movement, so a partial move around an obstacle can count as one manoeuvre in each direction.
+For moving off (開車), moving out (駛出) and moving back in (駛入), tap the side mirror, visible blind spot and indicator in any order. Use the right side for starting and moving out, and the left for moving back. The van omits the restricted left blind spot. There is no minimum hold or signal lead time for these three checks. You can stay in overhead view. On touchscreens, tap the mirror and use the blind-spot button. In overhead view, use the mirror buttons.
+
+Complete the taps before the simulator scores the movement. Mirror and blind-spot checks remain valid for 5 and 4 seconds when starting, or 7 and 6 seconds when passing. Passing also accepts taps during the initial lateral movement. Junction turns have separate timing rules. These are simulator settings.
 
 On the return to the test centre, slow down as the remaining distance counts down. When the flag and **Stop here to finish** appear, stop on the road to open the drive report. The finish area starts 10 m before the route endpoint and extends up to 12 m beyond it, limited by the mapped road. To end a drive early, press **Esc** and choose **End drive & view report**.
 

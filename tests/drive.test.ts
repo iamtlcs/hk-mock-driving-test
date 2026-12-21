@@ -138,7 +138,7 @@ test('blind spot must be intentional, fresh and possible for the vehicle', () =>
   for (const van of [true, false]) {
     const s = new Session({ ...defaults, van })
     s.indicate(-1)
-    s.setView('left')
+    s.observe('left')
     for (let i = 0; i < 120; i++) s.step()
     s.check(-1, 'moving back')
     assert.equal(
@@ -150,10 +150,10 @@ test('blind spot must be intentional, fresh and possible for the vehicle', () =>
     assert.equal(s.events.at(-1)?.item, 'observation')
   }
   const s = new Session(defaults)
-  s.setView('right')
+  s.observe('right')
   s.step()
-  s.setView('front')
-  assert.ok(s.checks.right < 0)
+  s.observe('front')
+  assert.equal(s.checks.right, 0)
 })
 test('an obstruction alone does not mandate a signal, moving out does', () => {
   const s = new Session(defaults)
@@ -198,7 +198,7 @@ test('collision intervenes once, retains evidence and assists retries', () => {
   assert.ok(s.report().failed && s.assisted)
 })
 
-test('a check made after committing cannot repair the recorded approach', () => {
+test('taps during a move count before the scoring threshold', () => {
   const s = new Session(defaults)
   s.departure = true
   s.progress = 27
@@ -212,8 +212,8 @@ test('a check made after committing cannot repair the recorded approach', () => 
   s.checks.rightBlind = 1
   s.pose = s.path.at(28, lane + 1)
   s.assessMotion(27)
-  assert.ok(s.events.some((e) => e.item === 'indicator' && e.text.includes('Late signal')))
-  assert.ok(s.events.some((e) => e.item === 'observation'))
+  assert.ok(s.events.some((e) => e.item === 'indicator' && e.grade === 'good'))
+  assert.ok(!s.events.some((e) => e.item === 'observation'))
 })
 test('opening the blind spot view cannot start an automatic car', () => {
   const d = new Drive({ ...defaults, manual: false })
@@ -297,3 +297,23 @@ test('tip follows a mapped wrong turn without an automatic fail', () => {
   assert.ok(s.tip.length)
   assert.equal(s.report().failed, false)
 })
+
+for (const zh of [false, true]) {
+  test('Touch hints use pedal and dashboard labels, zh=' + zh, () => {
+    const s = new Session({ ...defaults, zh, manual: true, yard: true })
+    s.drive.hand = true
+    assert.match(s.guide(true), zh ? /圓圈 P/ : /circled P/)
+    assert.match(s.guide(), zh ? /空白鍵/ : /Space/)
+    s.drive.running = false
+    assert.match(s.guide(true), zh ? /重啟引擎/ : /Restart engine/)
+    s.drive.running = true
+    s.drive.hand = false
+    s.moving = true
+    assert.match(s.guide(), / · G /)
+    assert.equal(s.guide(true), s.guide().split(' · G ')[0])
+    s.input.digitalClutch = s.input.biteHold = true
+    s.input.clutch = 0
+    s.drive.speed = 2
+    assert.match(s.guide(true), zh ? /半聯動.*油門/ : /Bite.*Gas/)
+  })
+}
