@@ -1,0 +1,1097 @@
+import { streetView } from './streetView'
+import React, { useState, useEffect, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowRight,
+  ChevronRight,
+  ChevronDown,
+  Volume2,
+  VolumeX,
+  Globe,
+  History,
+  Keyboard,
+  CarFront,
+  MapPin,
+  ExternalLink,
+  Grid2X2,
+  ScanEye,
+  GraduationCap,
+  ClipboardCheck,
+  Compass,
+  Check,
+  Clock3,
+  X,
+  Flag,
+  Play,
+  RotateCcw,
+  Gamepad2,
+  Info,
+  Milestone,
+} from 'lucide-react'
+import '@fontsource-variable/inter/wght.css'
+import '@fontsource/barlow-condensed/latin-700-italic.css'
+import '@fontsource/barlow-condensed/latin-800-italic.css'
+import { junctionViews, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
+import { ruleGuide, type Report, type Frame } from './sim'
+import './style.css'
+const Approach = React.lazy(() => import('./Approach'))
+const DriveScreen = React.lazy(() => import('./DriveScreen'))
+export const clock = (t: number) =>
+  Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+function getSaved<T>(name: string, fallback: T): T {
+  try {
+    return JSON.parse(localStorage.getItem(name) ?? 'null') ?? fallback
+  } catch {
+    return fallback
+  }
+}
+function save(name: string, v: unknown) {
+  try {
+    localStorage.setItem(name, JSON.stringify(v))
+  } catch {
+    return false
+  }
+  return true
+}
+const db = new Promise<IDBDatabase>((res, rej) => {
+  const req = indexedDB.open('drivehk', 1)
+  req.onupgradeneeded = () => req.result.createObjectStore('replays')
+  req.onsuccess = () => res(req.result)
+  req.onerror = () => rej(req.error)
+}).catch(() => null)
+async function replayStore(key: number, frames?: Frame[], remove = false) {
+  const database = await db
+  if (!database) return
+  const obj = database.transaction('replays', 'readwrite').objectStore('replays')
+  if (remove) return void obj.delete(key)
+  if (frames) return void obj.put(frames, key)
+  return new Promise<Frame[]>((resolve, reject) => {
+    const req = obj.get(key)
+    req.onsuccess = () => resolve(req.result || [])
+    req.onerror = () => reject(req.error)
+  })
+}
+export function RouteMap({
+  c,
+  p,
+  zoom = false,
+  sample,
+}: {
+  c: Config
+  p?: Pose
+  zoom?: boolean
+  sample?: Pose
+}) {
+  const r = route(c),
+    pts = r.segs,
+    all = pts.map((k) => [k.x, k.z])
+  const xs = pts.map((k) => k.x),
+    ys = pts.map((k) => k.z)
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2,
+    z = (Math.min(...ys) + Math.max(...ys)) / 2
+  const w = zoom
+    ? 220
+    : Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.22
+  const scale = w / 190
+  const line = (a: number[][]) => a.map(([x, y]) => [x, -y].join(',')).join(' ')
+  return (
+    <svg
+      className="map"
+      viewBox={[(zoom ? p!.x : x) - w / 2, -(zoom ? p!.z : z) - w / 2, w, w].join(' ')}
+    >
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {r.links.map((l, i) => (
+          <polyline key={i} stroke="#546075" strokeWidth={3 * scale} points={line(l.points)} />
+        ))}
+        <polyline stroke="#090e15" strokeWidth={8 * scale} points={line(all)} />
+        <polyline stroke="#ff534a" strokeWidth={4 * scale} points={line(all)} />
+      </g>
+      {!zoom &&
+        r.legs.map((l, i) => (
+          <circle key={i} cx={l.points[0][0]} cy={-l.points[0][1]} r={scale * 3} fill="#fff" />
+        ))}
+      <circle
+        cx={pts[0].x}
+        cy={-pts[0].z}
+        r={scale * 6}
+        fill="#fff"
+        stroke="#ec3d36"
+        strokeWidth={scale * 3}
+      />
+      {sample && (
+        <circle
+          cx={sample.x}
+          cy={-sample.z}
+          r={6 * scale}
+          stroke="#111923"
+          strokeWidth={scale * 2}
+          fill="#71e2ce"
+        />
+      )}
+      {p && (
+        <path
+          transform={
+            'translate(' +
+            p.x +
+            ' ' +
+            -p.z +
+            ') rotate(' +
+            (p.a * 180) / Math.PI +
+            ') scale(' +
+            scale +
+            ')'
+          }
+          fill="#fff"
+          stroke="#12151c"
+          strokeWidth="2"
+          d="M0 -13 L9 9 0 5 -9 9Z"
+        />
+      )}
+    </svg>
+  )
+}
+export function ElevationMap({
+  c,
+  position,
+  progress,
+  children,
+  onPractise,
+}: {
+  onPractise?: (start: number) => void
+  c: Config
+  position?: Pose
+  progress?: number
+  children?: React.ReactNode
+}) {
+  const path = route(c)
+  const [selected, selectDistance] = useState<number>()
+  const [highlight, setHighlight] = useState<number>()
+  const select = (distance?: number) => {
+    setHighlight(undefined)
+    selectDistance(distance)
+  }
+  // Preview distance, bilingual label, optional look angle and guided start.
+  const locations: [number, string, string, number?, number?][] = c.van
+    ? [
+        [399, 'Caroline Hill Road → Link Road junction', '加路連山道 → 連道路口', 0, 375],
+        [490, 'Left slip · Leighton Road', '左轉支路 · 禮頓道', 0, 484],
+        [1560, 'Link Road → Caroline Hill Road', '連道 → 加路連山道', 0, 1544],
+        [488, 'Leighton Road · signal fork', '禮頓道 · 燈位分岔口', 0, 484],
+        [1567, 'Link Road · works entrance', '連道 · 地盤入口', 0, 1544],
+        [623, 'Leighton Road crossing', '禮頓道過路處'],
+        [1284, 'St Margaret’s Church', '聖瑪加利大堂', -0.44],
+        [1318, 'Broadwood Road hillside', '樂活道斜坡', 0.18],
+        [1980, 'Hong Kong Stadium', '香港大球場'],
+        [2064, 'Stadium Path · road end', '大球場徑 · 路盡頭', 0, 2036],
+      ]
+    : [
+        [6, 'Hawthorn Road', '荷塘道'],
+        [255, 'Tight left · Blue Pool Road', '急左彎 · 藍塘道', 0, 224],
+        [1771, 'Uphill left · Hawthorn Road', '上斜左轉 · 荷塘道', 0, 1758],
+        [933, 'Blue Pool Road crossing', '藍塘道過路處'],
+      ]
+  for (const control of path.controls) {
+    if (control.kind !== 'give' || control.line) continue
+    const leg = path.legs.findLastIndex((l) => l.s <= control.s)
+    locations.push([
+      Math.round(control.s - 11),
+      'Give Way · ' + path.name(leg, false),
+      '讓路 · ' + path.name(leg, true),
+    ])
+  }
+  locations.sort((a, b) => a[0] - b[0])
+  const landmark = locations.find((l) => l[0] === highlight)
+  const practiseFrom = landmark?.[4]
+  const [pinned, pin] = useState(false)
+  const [preview, showPreview] = useState(false)
+  const [streetOpen, showStreet] = useState(false)
+  const profile = React.useMemo(() => {
+    const count = Math.ceil(path.length / 4)
+    const samples = Array.from({ length: count + 1 }, (_, i) =>
+      path.height(path.at((i / count) * path.length, lane)),
+    )
+    const ceiling = Math.ceil(Math.max(...samples) / 10) * 10
+    const line = samples.map((y, i) => [(i / count) * 500, 65 - (60 * y) / ceiling].join(',')).join(' ')
+    return { line, ceiling }
+  }, [path])
+  const d = Math.min(path.length, selected ?? progress ?? 0)
+  const p = path.laneAt(d),
+    h = path.height(p)
+  const grade = 100 * path.grade(p, vehicle(c).wheelbase)
+  const leg = path.legs.findLastIndex((l) => l.s <= d)
+  const title = c.zh ? '路線海拔' : 'Route elevation'
+  const reference = c.van && highlight !== undefined ? junctionViews.get(highlight) : undefined
+  const sample =
+    reference ??
+    (selected === undefined && position ? position : { ...p, a: p.a + (landmark?.[3] ?? 0) })
+  const { external, embed } = streetView(sample, import.meta.env.VITE_GOOGLE_MAPS_EMBED_KEY)
+  const viewTitle = c.zh ? 'Google 街景' : 'Google Street View'
+  const boxDistances = path.controls.filter((c) => c.box).map((c) => Math.max(0, Math.round(c.s - 12)))
+  const crossingDistances = path.crossings
+    .filter((c) => c.kind <= 31)
+    .map((c) => Math.max(0, Math.round(c.s - 13)))
+  const jump = () => {
+    select(boxDistances.find((x) => x > d + 1) ?? boxDistances[0])
+    pin(true)
+  }
+  const label = path.name(leg, c.zh) + ' · ' + Math.round(d) + ' m'
+  const detail =
+    h.toFixed(1) +
+    ' m  ·  ' +
+    (grade >= 0.05 ? '+' : '') +
+    (Math.abs(grade) < 0.05 ? 0 : grade).toFixed(1) +
+    '%'
+  const link = (
+    <a href={external} target="_blank" rel="noopener noreferrer">
+      <ExternalLink size={14} />
+      {viewTitle}
+    </a>
+  )
+  if (streetOpen && embed)
+    return (
+      <section className="streetPanel">
+        <div className="referenceTools">
+          <button onClick={() => showStreet(false)}>{c.zh ? '返回路線' : 'Back to route'}</button>
+          {link}
+        </div>
+        <iframe
+          title={viewTitle}
+          src={embed}
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
+        />
+        <small>
+          {c.zh ? '附近街景可能與所選路段不同。' : 'The nearest panorama may be on a different street.'}
+        </small>
+      </section>
+    )
+  return (
+    <>
+      {preview ? (
+        <React.Suspense fallback={<div className="approach" />}>
+          <Approach c={c} distance={d} landmark={highlight} look={landmark?.[3]} />
+        </React.Suspense>
+      ) : (
+        <div className={children ? 'preview' : 'driveMap'}>
+          <RouteMap c={c} p={position} sample={selected !== undefined || !position ? p : undefined} />
+          {children}
+        </div>
+      )}
+      <section className="profile">
+        <div>
+          <b>{title}</b>
+          {children ? (
+            <select
+              className="streetStops"
+              aria-label={c.zh ? '沿途地標' : 'Street landmarks'}
+              value={highlight ?? ''}
+              onChange={(event) => {
+                const s = Number(event.currentTarget.value)
+                setHighlight(s)
+                selectDistance(s)
+                pin(true)
+                showPreview(true)
+              }}
+            >
+              <option disabled value="">
+                {c.zh ? '查看沿途地標' : 'Street landmarks'}
+              </option>
+              {locations.map(([s, en, zh]) => (
+                <option key={s} value={s}>
+                  {c.zh ? zh : en}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span>{c.zh ? '模擬坡度' : 'Simulated grade'}</span>
+          )}
+        </div>
+        <div className="terrainChart">
+          <svg viewBox="0 0 500 68" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 5H500 M0 35H500 M0 65H500" stroke="#ffffff20" strokeDasharray="4 4" />
+            <polygon points={'0,65 ' + profile.line + ' 500,65'} fill="#71e2ce20" />
+            <polyline
+              points={profile.line}
+              stroke="#71e2ce"
+              strokeWidth="2"
+              fill="none"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path d={'M' + (500 * d) / path.length + ' 0V68'} stroke="#fff" strokeWidth="1.5" />
+          </svg>
+          <i
+            style={{
+              left: (100 * d) / path.length + '%',
+              top: ((65 - (60 * h) / profile.ceiling) / 68) * 100 + '%',
+            }}
+          />
+          <input
+            type="range"
+            min={0}
+            max={Math.round(path.length)}
+            step={1}
+            value={d}
+            aria-label={title}
+            aria-valuetext={label + ' · ' + detail}
+            onPointerDown={() => pin(true)}
+            onChange={(event) => {
+              pin(true)
+              select(event.currentTarget.valueAsNumber)
+            }}
+            onPointerMove={(event) => {
+              if (!pinned && event.pointerType === 'mouse') {
+                const box = event.currentTarget.getBoundingClientRect()
+                select(
+                  Math.round(
+                    path.length * Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)),
+                  ),
+                )
+              }
+            }}
+          />
+        </div>
+        <div>
+          <span>{label}</span>
+          <strong>{detail}</strong>
+        </div>
+        <div className="referenceTools">
+          {boxDistances.length > 0 && (
+            <button onClick={jump}>
+              <Grid2X2 size={14} />
+              {c.zh ? '下一個黃格' : 'Next yellow box'}
+            </button>
+          )}
+          {children && crossingDistances.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                select(crossingDistances.find((x) => x > d + 1) ?? crossingDistances[0])
+                pin(true)
+                showPreview(true)
+              }}
+            >
+              {c.zh ? '下一個過路處' : 'Next crossing'}
+            </button>
+          )}
+          {children && (
+            <button type="button" onClick={() => showPreview(!preview)}>
+              {preview ? (c.zh ? '路線圖' : 'Route map') : c.zh ? '駕駛視角' : 'Driver view'}
+            </button>
+          )}
+          {position && selected !== undefined && (
+            <button
+              onClick={() => {
+                select(undefined)
+                pin(false)
+              }}
+            >
+              {c.zh ? '回到車輛' : 'My car'}
+            </button>
+          )}
+          {embed ? (
+            <button onClick={() => showStreet(true)}>
+              <ScanEye size={14} />
+              {viewTitle}
+            </button>
+          ) : (
+            link
+          )}
+        </div>
+        {onPractise && practiseFrom !== undefined && (
+          <button
+            type="button"
+            className="turnPractice secondary"
+            onClick={() => onPractise(practiseFrom)}
+          >
+            {c.zh ? '練習此彎位 · 引導模式' : 'Practise this turn · Guided'} <ArrowRight size={16} />
+          </button>
+        )}
+      </section>
+    </>
+  )
+}
+export function Modal({
+  title,
+  close,
+  children,
+}: {
+  title: string
+  close: () => void
+  children: React.ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <article>
+        <header>
+          <h2>{title}</h2>
+          <button className="icon" aria-label="Close" onClick={close}>
+            <X />
+          </button>
+        </header>
+        {children}
+      </article>
+    </dialog>
+  )
+}
+export const bindings = [
+  ['W ↑ / S ↓', 'Accelerate / brake', '油門 / 腳掣'],
+  ['A ← / D →', 'Steer left / right', '左轉 / 右轉'],
+  ['Space', 'Toggle handbrake', '手掣'],
+  ['Z / C / V', 'Signal left / right / cancel', '左燈 / 右燈 / 取消'],
+  ['Q / E / X', 'Left / right / rear mirror', '左 / 右 / 中鏡'],
+  ['Shift + Q / E', 'Shoulder check', '望左 / 右盲點'],
+  ['Shift', 'Clutch (hold to disengage)', '極力子（按住分離）'],
+  ['B + W', 'Hold the bite point with gentle throttle', '半聯動並輕踩油門'],
+  ['1 – 6 / N / R', 'Manual gear / neutral / reverse', '手波 / 空波 / 後波'],
+  ['1 / N / R / P', 'Auto drive / neutral / reverse / park', '自動波前進 / 空波 / 後波 / 泊車'],
+  ['I', 'Restart engine after a stall', '死火後重新啟動'],
+  ['F / H', 'Flash headlights / hazards', '閃高燈 / 危險警告燈'],
+  ['G', 'Overhead / cockpit', '俯視 / 駕駛座'],
+  ['M / Esc', 'Map / pause', '地圖 / 暫停'],
+]
+export function Controls({ zh }: { zh: boolean }) {
+  const [pad, setPad] = useState(false)
+  return (
+    <>
+      <div className="tabs">
+        <button className={!pad ? 'chosen' : ''} onClick={() => setPad(false)}>
+          <Keyboard />
+          {zh ? '鍵盤' : 'Keyboard'}
+        </button>
+        <button className={pad ? 'chosen' : ''} onClick={() => setPad(true)}>
+          <Gamepad2 />
+          {zh ? '控制器' : 'Controller'}
+        </button>
+      </div>
+      {!pad ? (
+        <>
+          <div className="keygrid">
+            {bindings.map(([key, en, tc]) => (
+              <div key={key}>
+                <kbd>{key}</kbd>
+                <span>{zh ? tc : en}</span>
+              </div>
+            ))}
+          </div>
+          <p>
+            {zh
+              ? '手波以一波及踩下極力子開始。按住 B 及 W 緩慢起步，放開 B 接合極力子。開啟輔助時，可直接按數字鍵轉波。關閉輔助或模擬路試時，轉波及停車前按住 Shift。'
+              : 'Manuals start in first with the clutch down. Hold B + W for a gentle start, then release B. With clutch assist, press a number to shift. Without it, hold Shift to change gear and before stopping. Mock tests always use manual clutch control.'}
+          </p>
+        </>
+      ) : (
+        <PadSettings zh={zh} />
+      )}
+    </>
+  )
+}
+export type Mapping = Record<string, { axis: number; min: number; max: number }>
+export const readMap = () => getSaved<Mapping>('axes', {})
+function PadSettings({ zh }: { zh: boolean }) {
+  const [m, setM] = useState(readMap),
+    [pad, setPad] = useState<Gamepad | null>(null)
+  useEffect(() => {
+    const i = setInterval(() => setPad(navigator.getGamepads?.().find((x) => x?.connected) ?? null), 120)
+    return () => clearInterval(i)
+  }, [])
+  return (
+    <>
+      <p>
+        {zh
+          ? '標準控制器用左搖桿轉向，RT 油門，LT 腳掣，LB 極力子，A / B 轉波。設定極力子踏板軸後，踏板會直接控制極力子。'
+          : 'Standard pad uses left stick to steer, RT for throttle, LT for brake, LB for clutch and A / B to shift. For a wheel, assign axes and record both endpoints. A mapped clutch pedal takes over from the keyboard assist.'}
+      </p>
+      <p>
+        {pad?.id ??
+          (zh ? '請連接控制器及按鍵' : 'Connect a controller and press a button to detect it.')}
+      </p>
+      {['steer', 'throttle', 'brake', 'clutch'].map((k, i) => {
+        const a = m[k] ?? { axis: -1, min: -1, max: 1 }
+        const val = pad?.axes[a.axis] ?? 0
+        const update = (v: Partial<typeof a>) => {
+          const b = { ...m, [k]: { ...a, ...v } }
+          setM(b)
+          save('axes', b)
+        }
+        return (
+          <div className="axis" key={k}>
+            <strong>{zh ? ['轉向', '油門', '腳掣', '極力子'][i] : k}</strong>
+            <select value={a.axis} onChange={(e) => update({ axis: +e.target.value })}>
+              <option value="-1">{zh ? '預設' : 'Default'}</option>
+              {pad?.axes.map((x, j) => (
+                <option value={j} key={j}>
+                  {j} · {x.toFixed(2)}
+                </option>
+              ))}
+            </select>
+            <button disabled={a.axis < 0} onClick={() => update({ min: val })}>
+              {zh ? (i ? '放開' : '最左') : i ? 'Rest' : 'Left'} {a.min.toFixed(1)}
+            </button>
+            <button disabled={a.axis < 0} onClick={() => update({ max: val })}>
+              {zh ? (i ? '踩盡' : '最右') : i ? 'Full' : 'Right'} {a.max.toFixed(1)}
+            </button>
+          </div>
+        )
+      })}
+    </>
+  )
+}
+const modes = ['free', 'guided', 'mock'] as const
+const modeText = [
+  ['Free practice', 'Guided practice', 'Mock test'],
+  ['自由練習', '指導練習', '模擬路試'],
+]
+function Gear({ manual }: { manual: boolean }) {
+  return manual ? (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M5 6V18 M12 6V18 M19 6V12H5" />
+      {[
+        [5, 5],
+        [12, 5],
+        [19, 5],
+        [5, 19],
+        [12, 19],
+      ].map(([x, y]) => (
+        <circle key={x + y * 10} cx={x} cy={y} r="1.6" fill="currentColor" />
+      ))}
+    </svg>
+  ) : (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 8a9 9 0 1 1 0 8M1 7l3 2 3-3M9 16l3-8 3 8m-5-3h4" />
+    </svg>
+  )
+}
+function Status({ r, zh }: { r: Report; zh: boolean }) {
+  const t = r.failed
+    ? ['Failed', '未通過']
+    : !r.done
+      ? ['Incomplete', '未完成']
+      : r.assisted
+        ? ['Assisted', '輔助完成']
+        : r.c.mode === 'mock'
+          ? ['Passed', '合格']
+          : ['Completed', '已完成']
+  return <b className={r.failed ? 'red' : ''}>{t[+zh]}</b>
+}
+function App() {
+  const [c, setC] = useState(() => ({ ...defaults, ...getSaved<Partial<Config>>('prefs', {}) }))
+  const { zh, manual, van, sound } = c,
+    T = (a: string, b: string) => (zh ? b : a),
+    v = vehicle(c),
+    r = route(c),
+    place = area(van)
+  const [modal, open] = useState(''),
+    [driving, setDriving] = useState(false),
+    [report, setReport] = useState<Report>(),
+    [replay, setReplay] = useState<number>()
+  const [history, setHistory] = useState(() => getSaved<Report[]>('history', []))
+  const [filter, setFilter] = useState(''),
+    [warning, setWarning] = useState('')
+  function change(x: Partial<Config>) {
+    const b = { ...c, ...x }
+    setC(b)
+    save('prefs', b)
+  }
+  useEffect(() => {
+    document.documentElement.lang = zh ? 'zh-HK' : 'en'
+  }, [zh])
+  const titles: Record<string, string> = {
+    history: T('Drive history', '駕駛紀錄'),
+    controls: T('Controls', '操作指南'),
+    route: T('Route preview', '路線預覽'),
+    report: T('Drive report', '駕駛報告'),
+    info: T('About DriveHK', '關於 DriveHK'),
+  }
+  const [practiceStart, setPracticeStart] = useState<number>()
+  const start = (distance?: number) => {
+    setPracticeStart(distance)
+    open('')
+    setWarning('')
+    setReplay(undefined)
+    setDriving(true)
+  }
+  function finish(data: Report) {
+    setDriving(false)
+    setReport(data)
+    open('report')
+    const updated = [{ ...data, frames: [] }, ...history].slice(0, 20)
+    if (!save('history', updated))
+      setWarning(T('Storage full. Report available this session only.', '儲存空間不足。'))
+    setHistory(updated)
+    replayStore(data.when, data.frames).catch(() =>
+      setWarning(T('Replay could not be saved.', '未能儲存重播。')),
+    )
+    for (const item of history.slice(19)) void replayStore(item.when, undefined, true)
+  }
+  if (driving || replay !== undefined)
+    return (
+      <React.Suspense fallback={<div className="loading">{T('Loading streets…', '載入街道中…')}</div>}>
+        <DriveScreen
+          c={
+            replay !== undefined
+              ? { ...report!.c, zh, sound }
+              : practiceStart !== undefined
+                ? { ...c, mode: 'guided', yard: false }
+                : c
+          }
+          practiceStart={replay === undefined ? practiceStart : undefined}
+          finish={finish}
+          exit={() => {
+            setDriving(false)
+            setReplay(undefined)
+          }}
+          replay={replay === undefined ? undefined : { frames: report!.frames, at: replay }}
+          change={change}
+        />
+      </React.Suspense>
+    )
+  const desc = T('Class ', '類別 ') + v.licence
+  const loc = place[+zh],
+    road = place[2 + +zh],
+    km = (r.length / 1000).toFixed(2) + ' km'
+  return (
+    <main className="home">
+      <div className="hero">
+        <header className="nav wrap">
+          <div className="brand">
+            <img src="/mark.svg" alt="" />
+            Drive<span>HK</span>
+          </div>
+          <nav>
+            <button className="active" aria-current="page" onClick={() => open('')}>
+              <CarFront />
+              {T('Simulator', '模擬駕駛')}
+            </button>
+            <button onClick={() => open('history')}>
+              <History />
+              {T('History', '紀錄')}
+            </button>
+            <button onClick={() => open('controls')}>
+              <Keyboard />
+              {T('Controls', '操作')}
+            </button>
+          </nav>
+          <div className="options">
+            <button
+              className="icon"
+              aria-label={sound ? 'Mute' : 'Unmute'}
+              onClick={() => change({ sound: !sound })}
+            >
+              {sound ? <Volume2 /> : <VolumeX />}
+            </button>
+            <i />
+            <button onClick={() => change({ zh: !zh })}>
+              <Globe />
+              {zh ? 'EN' : '繁中'}
+            </button>
+          </div>
+        </header>
+        <div className="heroText wrap">
+          <div className="heroRoute" aria-hidden="true">
+            <RouteMap c={c} />
+          </div>
+          <div className="eyebrow">
+            <i />
+            {zh ? 'HONG KONG DRIVING TEST' : '香港模擬駕駛考試'}
+          </div>
+          <h1 className={zh ? 'traditional' : ''}>
+            {T('Hong Kong', '香港模擬')}
+            <br />
+            {T('Driving Test', '駕駛考試')}
+            <span>.</span>
+          </h1>
+          <button className="heroLink" onClick={() => open('route')}>
+            <MapPin />
+            {loc} <span>/</span> {road}
+            <ChevronRight />
+          </button>
+        </div>
+      </div>
+      <section className="setup wrap">
+        <div>
+          <h3>
+            <em>01</em>
+            {T('Vehicle class', '車輛類別')}
+          </h3>
+          <div className="vehicleCards">
+            {[false, true].map((b, i) => {
+              const model = vehicle({ ...c, van: b })
+              return (
+                <button key={i} aria-pressed={b === van} onClick={() => change({ van: b })}>
+                  <small>
+                    {T('Class ', '類別 ')}
+                    {i + 1}
+                  </small>
+                  <b>{i ? T('Light goods', '輕型貨車') : T('Private car', '私家車')}</b>
+                  <img src={'/' + model.asset + '.webp'} alt={model.model} />
+                  {van === b && (
+                    <span className="tick">
+                      <Check strokeWidth={3} />
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div>
+          <h3>
+            <em>02</em>
+            {T('Transmission', '波箱')}
+          </h3>
+          <div className="trans gridOptions">
+            {[true, false].map((m, i) => (
+              <button key={i} onClick={() => change({ manual: m })} aria-pressed={manual === m}>
+                <Gear manual={m} />
+                {m ? T('Manual', '棍波') : T('Automatic', '自動波')}
+                <i />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <h3>
+            <em>03</em>
+            {T('Driving mode', '駕駛模式')}
+          </h3>
+          <div className="mode gridOptions">
+            {modes.map((m, i) => {
+              const Icon = [Compass, GraduationCap, ClipboardCheck][i]
+              return (
+                <button
+                  key={m}
+                  aria-pressed={m === c.mode}
+                  onClick={() => change({ mode: m, yard: m === 'mock' })}
+                >
+                  <Icon />
+                  {modeText[+zh][i]}
+                  <i />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        {manual && (
+          <div className="manualHelp">
+            {c.mode === 'mock' ? (
+              <strong>
+                {T('Mock test · Hold Shift to shift and stop', '模擬路試 · 轉波及停車時按住 Shift')}
+              </strong>
+            ) : (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!c.clutchAssist}
+                  onChange={(e) => change({ clutchAssist: e.target.checked })}
+                />
+                {T('Clutch assist', '極力子輔助')}
+              </label>
+            )}
+            <span>
+              {T(
+                'Hold B + W for a gentle start. A controller with analogue triggers may make speed easier to control.',
+                '按住 B + W 緩慢起步。使用有類比扳機的控制器或會較易控制車速。',
+              )}
+            </span>
+            <button onClick={() => open('controls')}>
+              <Gamepad2 />
+              {T('Controls', '操作指南')}
+            </button>
+          </div>
+        )}
+        <footer>
+          <div className="summary">
+            <button
+              className="mapBtn"
+              aria-label={titles.route}
+              onClick={() => open('route')}
+              title={titles.route}
+            >
+              <RouteMap c={c} />
+            </button>
+            <div>
+              <b>
+                {v.model} <span>·</span> {desc}
+              </b>
+              <button onClick={() => open('route')}>
+                {c.yard ? T('Practice yard + ', '練習場 + ') : ''}
+                {loc} {T('practice route', '模擬路線')} <span>•</span> {km} <ChevronDown />
+              </button>
+            </div>
+          </div>
+          <button className="yardBtn" onClick={() => open('route')}>
+            <Flag />
+            {T('Route & parking', '路線及泊位')}
+          </button>
+          <button className="info icon" aria-label="About" onClick={() => open('info')}>
+            <Info />
+          </button>
+          <button className="cta" onClick={() => start()}>
+            {T('Start driving', '開始駕駛')}
+            <ArrowRight />
+          </button>
+        </footer>
+      </section>
+      {modal && (
+        <Modal title={titles[modal]} close={() => open('')}>
+          {modal === 'controls' && <Controls zh={zh} />}
+          {modal === 'route' && (
+            <>
+              <ElevationMap c={c} key={String(c.van)} onPractise={start}>
+                <div>
+                  <small>{T('Practice reconstruction', '練習用重建路線')}</small>
+                  <h2>{loc}</h2>
+                  <p>
+                    {road} · {km}
+                  </p>
+                  <button className="secondary" onClick={() => change({ van: !van })}>
+                    {T('Switch to', '切換至')} {area(!van)[+zh]} <ChevronRight />
+                  </button>
+                </div>
+              </ElevationMap>
+              <p>{r.legs.map((l) => (zh ? l.zh : l.name)).join(' → ')}</p>
+              <label className="yard">
+                <input
+                  type="checkbox"
+                  checked={c.yard}
+                  onChange={(e) => change({ yard: e.target.checked })}
+                />
+                {T('Begin with three-point turn and reverse parking', '先練習三手軚及倒後泊位')}
+              </label>
+              <p>
+                {T(
+                  'Training geometry and simulated traffic. The examiner may vary the real route.',
+                  '道路與交通為練習模擬，考官可按實際情況更改路線。',
+                )}
+              </p>
+              <button className="cta full" onClick={() => open('')}>
+                {T('Confirm route', '確認路線')}
+                <Check />
+              </button>
+            </>
+          )}
+          {modal === 'history' && (
+            <>
+              <div className="tabs">
+                {['', '1', '1A', '2', '2A'].map((k) => (
+                  <button key={k} className={filter === k ? 'chosen' : ''} onClick={() => setFilter(k)}>
+                    {k || T('All', '全部')}
+                  </button>
+                ))}
+              </div>
+              {history.filter((h) => !filter || vehicle(h.c).licence === filter).length === 0 && (
+                <div className="empty">
+                  <History size={38} />
+                  <h2>{T('No drives yet', '尚未有駕駛紀錄')}</h2>
+                  <p>
+                    {T(
+                      'End a drive to save your report on this device.',
+                      '結束行程後，駕駛報告會儲存在本機。',
+                    )}
+                  </p>
+                </div>
+              )}
+              {history
+                .filter((h) => !filter || vehicle(h.c).licence === filter)
+                .map((h) => (
+                  <button
+                    key={h.when}
+                    className="hist"
+                    onClick={async () => {
+                      setReport({ ...h, frames: (await replayStore(h.when).catch(() => [])) || [] })
+                      open('report')
+                    }}
+                  >
+                    <span>
+                      {vehicle(h.c).licence} · {area(h.c.van)[+zh]}
+                      <small>
+                        {new Date(h.when).toLocaleString()} · {clock(h.time)}
+                      </small>
+                    </span>
+                    <Status r={h} zh={zh} />
+                    <ChevronRight />
+                  </button>
+                ))}
+            </>
+          )}
+          {modal === 'report' && report && (
+            <>
+              <div className="stats">
+                <Status r={report} zh={zh} />
+                <div>
+                  <Clock3 />
+                  {clock(report.time)}
+                </div>
+                <div>
+                  <Milestone />
+                  {(report.metres / 1000).toFixed(2)} km
+                </div>
+              </div>
+              <p>
+                {area(report.c.van)[+zh]} · {vehicle(report.c).model} · {vehicle(report.c).licence} ·{' '}
+                {modeText[+zh][modes.indexOf(report.c.mode)]}
+              </p>
+              {warning && <p>{warning}</p>}
+              {report.events.length === 0 && (
+                <p>{T('No assessment events recorded.', '沒有評核項目。')}</p>
+              )}
+              {report.events.map((e, i) => (
+                <button
+                  className={'finding ' + e.grade}
+                  key={i}
+                  disabled={!report.frames.length}
+                  onClick={() => setReplay(Math.max(0, e.time - 4))}
+                >
+                  <time>{clock(e.time)}</time>
+                  <div>
+                    <small>
+                      {e.street} ·{' '}
+                      {zh
+                        ? { good: '正確', minor: '輕微', serious: '嚴重', note: '提示' }[e.grade]
+                        : e.grade}
+                    </small>
+                    <b>{e.text}</b>
+                    {e.fix && <p>{e.fix}</p>}
+                  </div>
+                  {!!report.frames.length && <Play />}
+                </button>
+              ))}
+              <p>
+                <a href={ruleGuide} target="_blank">
+                  {T('Assessment guide', '評核指引')} ↗
+                </a>{' '}
+                · {T('Practice estimate only', '只供練習參考')}
+              </p>
+              <div className="tabs">
+                {!!report.frames.length && (
+                  <button className="chosen" onClick={() => setReplay(0)}>
+                    <Play />
+                    {T('Replay', '重播')}
+                  </button>
+                )}
+                <button onClick={() => open('history')}>
+                  <History />
+                  {T('History', '紀錄')}
+                </button>
+                <button
+                  onClick={() => {
+                    change({ ...report.c, sound, zh })
+                    start()
+                  }}
+                >
+                  <RotateCcw />
+                  {T('Retry', '再試')}
+                </button>
+              </div>
+            </>
+          )}
+          {modal === 'info' && (
+            <>
+              <h2>DriveHK</h2>
+              <p>
+                {T(
+                  'Independent practice simulator. Street layouts are simplified. Route instructions, timing, dimensions and assessment are estimates. Use a qualified driving instructor for training.',
+                  '獨立練習模擬器。道路、交通燈、車輛及評分均為模擬，只供參考，請跟隨合資格駕駛教師學習。',
+                )}
+              </p>
+              <p>
+                © HKSAR Government · Lands Department ·{' '}
+                <a
+                  target="_blank"
+                  href="https://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1637211194312_35158&lang=en"
+                >
+                  CSDI building data
+                </a>{' '}
+                /{' '}
+                <a
+                  href="https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  DATA.GOV.HK · Open3Dhk
+                </a>
+              </p>
+              <p>
+                © HKSAR Government · Transport Department ·{' '}
+                <a
+                  href="https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2"
+                  target="_blank"
+                >
+                  Road Network
+                </a>{' '}
+                /{' '}
+                <a
+                  href="https://data.gov.hk/en-data/dataset/hk-td-tis_16-traffic-aids-drawings-v2"
+                  target="_blank"
+                >
+                  Traffic Aids Drawings
+                </a>
+              </p>
+              <p>
+                © HKSAR Government ·{' '}
+                <a href="https://data.gov.hk/en-data/dataset/hk-cedd-csu-lidar" target="_blank">
+                  CEDD LiDAR 2020
+                </a>
+                {' / '}
+                <a
+                  href="https://data.gov.hk/en-data/dataset/hk-cedd-csu-cedd-man-made-slopes"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CEDD registered slopes
+                </a>
+                {' / '}
+                <a
+                  href="https://data.gov.hk/en-data/dataset/hk-landsd-openmap-5m-grid-dtm"
+                  target="_blank"
+                >
+                  Lands Department DTM
+                </a>
+                {' / '}
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href="https://data.gov.hk/en-data/dataset/hk-afcd-afcdlist-habitatmap"
+                >
+                  AFCD habitat map
+                </a>
+              </p>
+              <p>
+                <a href="https://www.driving.com.hk/exam-routes-hongkong" target="_blank">
+                  德安駕駛學校 · {T('Route references', '路線參考')}
+                </a>{' '}
+                ·{' '}
+                <a href={ruleGuide} target="_blank">
+                  {T('Driving test guide', '考試指引')}
+                </a>
+              </p>
+            </>
+          )}
+        </Modal>
+      )}
+    </main>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)
