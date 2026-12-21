@@ -1,0 +1,11 @@
+dist
+node_modules
+src/buildings.json
+src/routes.json
+package-lock.json
+src/elevation.json
+src/streets.json
+src/streetscape.json
+src/streetMeshes.json
+src/landmarks.json
+src/woodland.json
