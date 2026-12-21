@@ -233,6 +233,7 @@ export class Fleet {
     occupied: Actor[],
     people: Actor[],
     camera?: (a: Actor) => boolean,
+    driverLength = path.van ? 5.265 : 4.15,
   ) {
     if (this.first) {
       this.trips = schedules(path)
@@ -261,7 +262,51 @@ export class Fleet {
     for (const t of this.fork) if (t.current) reserved.add(t.current)
     if (this.queue) reserved.add(this.queue)
     if (this.cart) reserved.add(this.cart)
+    // Use physical bodies even on shared roads, exits and junction arms
+    // where the learner and the NPC have unrelated route distances.
+    const driverGap = (a: Actor) => clearance(driver, width, driverLength, a)
+    // Check the swept lane around bends and through lateral manoeuvres.
+    // A centre-line obstruction may miss the current heading by a few cm.
+    type Ahead = (metres: number) => Pose
+    const available = (a: Actor, aheadAt: Ahead) => {
+      let room = Infinity
+      if (dist(a, driver) < 30) {
+        const gap = driverGap(a)
+        for (let metres = 1; metres <= 20; metres++) {
+          const future = { ...a, ...aheadAt(metres) }
+          const separation = driverGap(future)
+          if (separation < 0.8 && (separation < gap || forward(a, driver) > 0)) {
+            room = gap - 1.5
+            break
+          }
+        }
+      }
+      // A stop bar only controls traffic facing it. Measure from the nose,
+      // so a vehicle already through the bar can finish clearing the junction.
+      const nose = move(a, a.l / 2)
+      for (const light of path.physicalControls) {
+        if (light.kind !== 'light' || dist(light, nose) > 30 || Math.cos(light.a - a.a) < 0.7) continue
+        const ahead = -forward(light, nose)
+        if (ahead < 0 || !stopRequired(phase(light.signalKey ?? light.s, time))) continue
+        if (light.line) {
+          const [[x, z], [u, v]] = light.line.ends
+          const bar = { x, z, a: Math.atan2(u - x, v - z) }
+          const along = forward(bar, nose)
+          if (along < -a.w / 2 || along > Math.hypot(u - x, v - z) + a.w / 2) continue
+        } else {
+          const side = lateral(light, nose)
+          if (side >= 0 || side < -path.widthAt(light.s, -1)) continue
+        }
+        room = Math.min(room, ahead - 0.85)
+      }
+      return Math.max(0, room)
+    }
+    const approachSpeed = (a: Actor, requested: number, aheadAt: Ahead) => {
+      const room = available(a, aheadAt)
+      return Math.min(requested, Math.sqrt(6 * room), dt > 0 ? room / dt : Infinity)
+    }
     const clear = (a: Actor) => {
+      if (a.kind !== 'walker' && a.kind !== 'cart' && driverGap(a) < 0.2) return false
       for (const b of reserved) if (conflicts(a, b)) return false
       return !occupied.some((b) => conflicts(a, b))
     }
@@ -278,15 +323,16 @@ export class Fleet {
         continue
       }
       const waiting = t.d === 0 && t.key !== undefined && phase(t.key, time) !== 'green'
-      const v = waiting ? 0 : Math.min(6, (current?.v ?? 0) + dt * 1.85, Math.sqrt(4 * (t.length - t.d)))
+      const v = waiting
+        ? 0
+        : approachSpeed(
+            current ?? actor(t.kind, t.at(t.d)),
+            Math.min(6, (current?.v ?? 0) + dt * 1.85, Math.sqrt(4 * (t.length - t.d))),
+            (m) => t.at(Math.min(t.length, t.d + m)),
+          )
       const d = Math.min(t.length, t.d + dt * v)
       const candidate = { ...actor(t.kind, t.at(d), v), id: -3 - i, style: i === 0 ? 1 : undefined }
-      const driverAhead =
-        forward(candidate, driver) > 0 &&
-        forward(candidate, driver) < 6 &&
-        Math.abs(lateral(candidate, driver)) < 2.1
       if (
-        !driverAhead &&
         clear(candidate) &&
         (current || (this.first ? dist(driver, candidate) > 4.8 : !seen(candidate)))
       ) {
@@ -300,23 +346,31 @@ export class Fleet {
     const box = path.controls.find((c) => c.box && c.box.exit - c.s > 5)
     if (box?.box && !this.cleared) {
       if (progress > box.s - 95 && this.queueSince < 0) this.queueSince = time
+      const origin = box.box.exit + 3.5
+      const taxiAt = (offset: number) => {
+        const pos = Math.min(path.length - 7, origin + offset)
+        // Move out progressively around the trolley and parked vans.
+        const onLane = path.laneAt(pos)
+        let side = lane
+        if (this.cart) side += 1.55 * clamp((15 - dist(onLane, this.cart)) / 10, 0, 1)
+        for (const a of occupied) {
+          if (a.kind !== 'van') continue
+          const gap = dist(onLane, a)
+          side = Math.max(side, lane + 2.25 * clamp((19 - gap) / 12, 0, 1))
+        }
+        return path.laneAt(pos, side)
+      }
       const v =
         this.queueSince < 0 || time - this.queueSince < 18
           ? 0
-          : Math.min(8, (this.queue?.v ?? 0) + 2 * dt)
+          : this.queue
+            ? approachSpeed(this.queue, Math.min(8, this.queue.v + 2 * dt), (m) =>
+                taxiAt(this.queueOffset + m),
+              )
+            : 0
       const offset = Math.min(path.length - 7 - box.box.exit - 3.5, this.queueOffset + v * dt)
-      const pos = box.box.exit + 3.5 + offset
-      // Move out progressively around the trolley and parked vans.
-      const onLane = path.laneAt(pos)
-      let side = lane
-      if (this.cart) side += 1.55 * clamp((15 - dist(onLane, this.cart)) / 10, 0, 1)
-      for (const a of occupied) {
-        if (a.kind !== 'van') continue
-        const gap = dist(onLane, a)
-        side = Math.max(side, lane + 2.25 * clamp((19 - gap) / 12, 0, 1))
-      }
       const candidate = {
-        ...actor('taxi', path.laneAt(pos, side), offset > this.queueOffset ? v : 0),
+        ...actor('taxi', taxiAt(offset), offset > this.queueOffset ? v : 0),
         id: -1,
       }
       if (this.queue) reserved.delete(this.queue)
@@ -341,7 +395,7 @@ export class Fleet {
       leads.push({
         start: reverse.seg.s,
         s: reverse.s,
-        half: path.van ? 2.64 : 2.08,
+        half: driverLength / 2,
         v: Math.max(0, speed),
       })
     for (const [id, trip] of this.trips.entries()) {
@@ -373,18 +427,29 @@ export class Fleet {
         const entry = actor(kind, opposite(s))
         if (seen(entry) || !clear(entry)) continue
       }
-      let braking = Math.max(0, remaining)
-      const light = path.controls.find(
-        (c) =>
-          c.kind === 'light' && s > c.s && s < c.s + 34 && stopRequired(phase(c.signalKey ?? c.s, time)),
-      )
-      if (light && s - light.s > 9 + half) braking = Math.min(braking, s - light.s - 10 - half)
+      let space = Math.max(0, remaining)
+      if (current)
+        space = Math.min(
+          space,
+          available(current, (m) => {
+            const at = Math.max(limit, s - m)
+            if (join && trip.continuation && at < 255) return opposite(at + trip.continuation.offset)
+            return trip.exit && at < start + 10 ? trip.exit(at) : opposite(at)
+          }),
+        )
+      // Opposite traffic approaches from increasing chainage. The far
+      // side of the junction is modelled ten metres past the route bar.
+      for (const c of path.controls) {
+        const gap = s - c.s - 10 - half
+        if (c.kind === 'light' && gap >= 0 && gap < 34 && stopRequired(phase(c.signalKey ?? c.s, time)))
+          space = Math.min(space, Math.max(0, gap - 0.8))
+      }
+      let braking = space
       for (const c of busy) {
         const d = s - c.s - 2.45 - half
         if (d >= -1) braking = Math.min(braking, d)
       }
       let target = Math.min(free, Math.sqrt(6 * Math.max(0, braking)))
-      let space = Math.max(0, remaining)
       for (const lead of leads) {
         if (lead.s >= s || s - lead.s > 38 || (trip.exit && lead.start < trip.start)) continue
         const d = Math.max(0, s - lead.s - half - lead.half - 1.45)
@@ -402,6 +467,7 @@ export class Fleet {
       }
       let v = trip.speed + clamp(target - trip.speed, -5 * dt, 2 * dt)
       if (dt > 0) v = Math.min(v, space / dt)
+      if (v < 1e-6) v = 0
       s -= v * dt
       const transfer = trip.continuation && join && s < 255 ? trip.continuation : undefined
       if (transfer) s += transfer.offset

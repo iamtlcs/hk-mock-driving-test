@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defaults, dist, forward, lateral, routes } from '../src/world'
-import { Session, type Actor } from '../src/sim'
+import { defaults, dist, forward, lateral, routes, move, phase } from '../src/world'
+import { Session, clearance, type Actor } from '../src/sim'
 import geometry from '../src/streetMeshes.json'
 
 const vehicles = (list: Actor[]) =>
@@ -97,4 +97,84 @@ for (const path of routes) {
       for (let i = 1; i < line.length; i++) check(line[i].map((n, k) => (n + line[i - 1][k]) / 2))
     }
   })
+}
+
+test('released taxi brakes behind a stationary learner and moves again when clear', () => {
+  const s = new Session({ ...defaults, van: true })
+  s.inView = () => true
+  s.pose = s.path.laneAt(470)
+  s.progress = 470
+  for (let i = 0; i <= 620; i++) {
+    s.time = i / 20
+    if (i === 560) s.pose = s.path.laneAt(540)
+    s.traffic()
+    const a = s.actors.find((a) => a.id === -1)!
+    const gap = clearance(s.pose, s.drive.v.width, s.drive.v.length, a)
+    assert.ok(gap > 1, 'taxi encroached on learner')
+    if (i >= 530 && i < 560) {
+      assert.ok(gap < 2)
+      assert.equal(a.v, 0)
+    }
+    if (i === 620) assert.ok(a.v > 4)
+  }
+})
+
+test('taxi stops before the Leighton slip bar through red and red-amber, then leaves on green', () => {
+  const s = new Session({ ...defaults, van: true })
+  s.inView = () => true
+  const light = s.path.controls.find((c) => c.line?.id === 980355)!
+  for (let i = 0; i <= 1100; i++) {
+    s.time = i / 20
+    if (i === 300) s.progress = 500
+    s.traffic()
+    const a = s.actors.find((a) => a.id === -1)!
+    const nose = forward(light, move(a, a.l / 2))
+    if (s.time >= 42 && s.time <= 52) {
+      assert.notEqual(phase(light.signalKey!, s.time), 'green')
+      assert.ok(nose < 0)
+      if (s.time >= 46) {
+        assert.ok(nose > -1.5)
+        assert.ok(a.v < 0.01)
+      }
+    }
+    if (i === 1100) assert.ok(nose > 0 && a.v > 0)
+  }
+})
+
+for (const [van, position] of [
+  [true, 335],
+  [false, 1221],
+] as const) {
+  test(
+    (van ? 'So Kon Po' : 'Happy Valley') +
+      ' oncoming traffic brakes for a centre-line obstruction and resumes',
+    () => {
+      const s = new Session({ ...defaults, van })
+      s.pose = s.path.laneAt(position, 0)
+      s.progress = position
+      s.inView = () => true
+      const oncoming = s.actors.find(
+        (a) => a.id !== undefined && a.v > 4 && dist(a, s.pose) < 21 && forward(a, s.pose) > 12,
+      )!
+      assert.ok(oncoming)
+      let previous = oncoming.v
+      for (let i = 1; i <= 140; i++) {
+        if (i === 101) s.pose = s.path.laneAt(position)
+        s.time = i / 20
+        s.traffic()
+        const a = s.actors.find((b) => b.id === oncoming.id)!
+        assert.ok(previous - a.v < 0.5, 'abrupt stop')
+        previous = a.v
+        if (i <= 100) {
+          const gap = clearance(s.pose, s.drive.v.width, s.drive.v.length, a)
+          assert.ok(gap > 1.35)
+          if (i >= 90) {
+            assert.equal(a.v, 0)
+            assert.ok(gap < 2)
+          }
+        }
+      }
+      assert.ok(previous > 3, 'failed to resume in clear lane')
+    },
+  )
 }
