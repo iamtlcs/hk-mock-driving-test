@@ -1,3 +1,6 @@
+import { elevation, roadTriangle } from '../src/elevation'
+import type { P } from '../src/world'
+import streetMeshes from '../src/streetMeshes.json'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Session } from '../src/sim'
@@ -73,4 +76,22 @@ test('gravity rolls a disengaged van back on Broadwood and forward on Link Road'
   yard.input.clutch = 1
   for (let i = 0; i < 90; i++) yard.step()
   assert.equal(yard.drive.speed, 0)
+})
+
+test('road mesh edges follow the tyre surface at crests and bends', () => {
+  for (const mesh of [streetMeshes.car, streetMeshes.van]) {
+    const point = ([x, z]: number[]) => ({ x, z })
+    let worst = 0
+    const check = (a: P, b: P) => {
+      const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+      worst = Math.max(worst, Math.abs(elevation(middle) - (elevation(a) + elevation(b)) / 2))
+    }
+    for (const [a, b, c] of mesh.road)
+      roadTriangle(point(a), point(b), point(c), (u, v, w) => {
+        check(u, v)
+        check(v, w)
+        check(w, u)
+      })
+    assert.ok(worst <= 0.005, 'maximum road edge error ' + worst)
+  }
 })

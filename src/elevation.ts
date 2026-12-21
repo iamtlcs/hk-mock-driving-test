@@ -43,6 +43,14 @@ function sample(p: P, data: typeof base) {
   )
 }
 
+// Blend each axis separately. Taking the minimum distance to all four
+// edges creates a diagonal crease wherever the nearest edge changes.
+function fade(t: number) {
+  if (t <= 0) return 0
+  if (t >= 1) return 1
+  return t * t * (3 - 2 * t)
+}
+
 function surveyedHeight(p: P) {
   for (const grid of insets) {
     const x = p.x - grid.x,
@@ -51,9 +59,13 @@ function surveyedHeight(p: P) {
     if (edge <= 0) continue
     const fine = sample(p, grid)
     if (edge >= 12) return fine
-    const t = edge / 12,
+    const weight =
+        fade(x / 12) *
+        fade(z / 12) *
+        fade((grid.rows[0].length - 1 - x) / 12) *
+        fade((grid.rows.length - 1 - z) / 12),
       coarse = sample(p, base)
-    return coarse + (fine - coarse) * t * t * (3 - 2 * t)
+    return coarse + (fine - coarse) * weight
   }
   return sample(p, base)
 }
@@ -63,9 +75,10 @@ export function elevation(p: P) {
   // Smooth the LiDAR rise at the base of the Shan Kwong retaining wall.
   // Blend into the lower carriageway without lowering the bank behind it.
   if (p.x < 320 || p.x > 334 || p.z < 19 || p.z > 61) return y
-  const fade = Math.min(1, (p.x - 320) / 4, (334 - p.x) / 5, (p.z - 19) / 6, (61 - p.z) / 11)
+  const weight =
+    fade((p.x - 320) / 4) * fade((334 - p.x) / 5) * fade((p.z - 19) / 6) * fade((61 - p.z) / 11)
   const lower = 50.42 - (p.z - 30) * 0.023
-  return y + (lower - y) * fade * fade * (3 - 2 * fade)
+  return y + (lower - y) * weight
 }
 
 // Subdivide 10 m ground cells around the switchbacks. Blend back to the
@@ -77,4 +90,23 @@ export function detailedCell(p: P) {
   return insets.some(
     (g) => p.x >= g.x && p.x <= g.x + g.rows[0].length && p.z >= g.z && p.z <= g.z + g.rows.length,
   )
+}
+
+// A long, flat triangle is cheap. On bends and crests, refine until the
+// chord follows the same surface used by the tyres to within 5 mm.
+export function roadTriangle(a: P, b: P, c: P, emit: (a: P, b: P, c: P) => void) {
+  const ab = Math.hypot(a.x - b.x, a.z - b.z),
+    bc = Math.hypot(b.x - c.x, b.z - c.z),
+    ca = Math.hypot(c.x - a.x, c.z - a.z)
+  const longest = Math.max(ab, bc, ca)
+  if (longest <= 2.15) {
+    const error = (u: P, v: P) =>
+      Math.abs(elevation({ x: (u.x + v.x) / 2, z: (u.z + v.z) / 2 }) - (elevation(u) + elevation(v)) / 2)
+    if (longest <= 0.25 || (error(a, b) <= 0.005 && error(b, c) <= 0.005 && error(c, a) <= 0.005))
+      return emit(a, b, c)
+  }
+  const [u, v, w] = longest === ab ? [a, b, c] : longest === bc ? [b, c, a] : [c, a, b]
+  const m = { x: (u.x + v.x) / 2, z: (u.z + v.z) / 2 }
+  roadTriangle(u, m, w, emit)
+  roadTriangle(m, v, w, emit)
 }

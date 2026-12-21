@@ -5,7 +5,7 @@ import { lineStrokes } from './paint'
 import woodland from './woodland.json'
 import { stableTreeBase, forestFloor } from './hills'
 import { district } from './landmarks'
-import { detailedCell } from './elevation'
+import { detailedCell, roadTriangle } from './elevation'
 import { daylight } from './daylight'
 import buildingData from './buildings.json'
 import { Engine } from '@babylonjs/core/Engines/engine'
@@ -1201,22 +1201,19 @@ export function createScene(c: Config, screens: Cameras) {
     return 0.016 + 0.11 * h
   }
   // Drape both sides of the mapped kerb over the same terrain grid.
-  function triangle(a: P, b: P, d: P, pavement: boolean) {
-    const ab = dist(a, b),
-      bd = dist(b, d),
-      da = dist(d, a)
-    if (Math.max(ab, bd, da) > 2.15) {
-      const [u, v, w] = ab >= bd && ab >= da ? [a, b, d] : bd >= da ? [b, d, a] : [d, a, b]
-      const m = { x: (u.x + v.x) / 2, z: (u.z + v.z) / 2 }
-      triangle(u, m, w, pavement)
-      triangle(m, v, w, pavement)
-      return
-    }
-    const v = (p: P) => xyz(p, pavement ? ramp(p) : 0.005)
-    batch(a).quad(v(a), v(b), v(d), v(d), pavement ? 'b4ac9d' : 'ffffff', pavement ? 31 : 43)
+  for (const [paved, triangles] of [geo.road, geo.pavement].entries()) {
+    const vertex = (p: P) => xyz(p, paved ? ramp(p) : 0.005)
+    const emit = (a: P, b: P, d: P) =>
+      batch(a).quad(
+        vertex(a),
+        vertex(b),
+        vertex(d),
+        vertex(d),
+        paved ? 'b4ac9d' : 'ffffff',
+        paved ? 31 : 43,
+      )
+    for (const t of triangles) roadTriangle(point(t[0]), point(t[1]), point(t[2]), emit)
   }
-  for (const [paved, triangles] of [geo.road, geo.pavement].entries())
-    for (const t of triangles) triangle(point(t[0]), point(t[1]), point(t[2]), !!paved)
   for (const ring of path.street.kerbs) {
     let distance = 0
     for (let i = 1; i < ring.length; i++) {
