@@ -153,15 +153,15 @@ function atlas(scene: Scene, van: boolean, names: { name: string; zh: string }[]
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'center'
       ctx.fillText(text, 256, 130, 484)
+    } else if (i < 27) {
+      rect(0, 0, 512, 256, i === 25 ? '#efb925' : '#f4f4eb')
     } else {
-      const plate = i < 27
-      rect(0, 0, 512, 256, i === 25 ? '#efb925' : i === 28 ? '#141919' : '#f4f4eb')
+      rect(0, 0, 512, 256, i === 28 ? '#141919' : '#f4f4eb')
       ctx.fillStyle = i === 28 ? '#ffae31' : '#1b2024'
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'center'
-      ctx.font = 'bold ' + (plate ? 182 : 103) + 'px HK, sans-serif'
-      if (plate) ctx.fillText('HK 5286', 256, 138, 463)
-      else if (i === 28) ctx.fillText('  8X   小西灣', 256, 130, 460)
+      ctx.font = 'bold 103px HK, sans-serif'
+      if (i === 28) ctx.fillText('  8X   小西灣', 256, 130, 460)
       else {
         rect(0, 0, 512, 256, '#e9ae1c')
         rect(0, 0, 512, 24, '#bf3026')
