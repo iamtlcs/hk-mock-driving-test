@@ -55,6 +55,7 @@ export type Report = {
 export type View = 'left' | 'right' | 'back' | 'leftBlind' | 'rightBlind' | 'front'
 // Practice tolerances in seconds. These are simulator settings, not exam rules.
 const standardTiming = { mirror: 5, blind: 4, lead: 0.6, cancel: 0.5 }
+const passingTiming = { mirror: 7, blind: 6, lead: 0.35, cancel: 1 }
 type Evidence = {
   timing: typeof standardTiming
   time: number
@@ -618,11 +619,14 @@ export class Session {
       // The left slip narrows to one lane. Its centre is not a lane change.
       const slip = this.c.van && s > 478 && s < 535
       const out = this.laneBase === lane
-      const departure = out ? this.side - lane : -this.side
+      // Track how far the car actually moved out. Measuring the return from
+      // the centreline can count the very next outward frame as moving back.
+      if (!out) this.laneBase = Math.min(0, Math.max(this.laneBase, this.side))
+      const departure = out ? this.side - lane : this.laneBase - this.side
       if (nearTurn || slip || departure < 0.22) this.committed = undefined
-      else if (departure >= 0.22 && this.km > 1) {
-        this.committed ??= this.evidence()
-        const returned = this.side < -0.95
+      else if (departure >= 0.32 && this.km > 1) {
+        this.committed ??= this.evidence(passingTiming)
+        const returned = this.side < -0.95 && (departure >= 0.85 || this.side <= lane + 0.35)
         if (out ? departure >= 0.85 : returned) {
           this.check(
             out ? 1 : -1,
@@ -631,7 +635,7 @@ export class Session {
             this.committed,
           )
           this.committed = undefined
-          this.laneBase = out ? 0 : lane
+          this.laneBase = out ? Math.min(0, this.side) : lane
         }
       }
       if (

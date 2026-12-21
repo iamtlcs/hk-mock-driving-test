@@ -96,6 +96,8 @@ Compare [Broadwood Road before](docs/broadwood-before.jpg) and [after](docs/broa
 
 ## Driving
 
+When moving out (駛出) or moving back in (駛入), the simulator now accepts mirror checks within 7 seconds and visible blind-spot checks within 6 seconds before the assessed movement. It allows 0.35 seconds of indicator lead time and remembers a cancelled signal for 1 second. These timings apply only to the simulator’s passing assessment. Moving off and junction turns use separate settings. The simulator measures the return from the actual outward movement, so a partial move around an obstacle can count as one manoeuvre in each direction.
+
 On the return to the test centre, slow down as the remaining distance counts down. When the flag and **Stop here to finish** appear, stop on the road to open the drive report. The finish area starts 10 m before the route endpoint and extends up to 12 m beyond it, limited by the mapped road. To end a drive early, press **Esc** and choose **End drive & view report**.
 
 The [Hiace](docs/hiace-mirrors.jpg), Echo and Prius C have a centred wheel and instruments, equal-sized side mirrors and a live centre mirror. Hold **Q**, **E** or **X**, or press and hold a mirror, to [enlarge the view](docs/left-mirror-mobile.jpg). Selecting **R** changes the live centre mirror to a reversing camera with parking guides.
