@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { previewPeople } from './pedestrians'
 import { createScene } from './scene'
-import { junctionViews, move, route, type Config } from './world'
+import { previewEye, move, route, type Config } from './world'
 import { Session } from './sim'
 
 // Draw a stationary view at the chosen distance. Keep this separate from the
@@ -42,12 +42,13 @@ export default function Approach({
         const { distance: s, overhead, look, landmark } = request.current
         const path = route(c),
           p = path.laneAt(s)
-        const eye = c.van && landmark !== undefined ? junctionViews.get(landmark) : undefined
-        const snapshot = eye ? new Session({ ...c, yard: false }, s).frame() : previewPeople(path, p, s)
+        const eye = previewEye(c.van, landmark)
+        const snapshot =
+          c.van && eye ? new Session({ ...c, yard: false }, s).frame() : previewPeople(path, p, s)
         graphics.draw(
           {
             ...snapshot,
-            p: eye && !overhead ? move(eye, -1.42, -0.34) : p,
+            p: eye && !overhead ? move(eye, c.van ? -1.42 : -0.26, -0.34) : p,
             s,
             speed: 0,
             gear: 'N',

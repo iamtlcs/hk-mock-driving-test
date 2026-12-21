@@ -160,6 +160,24 @@ def stadium_end(road):
     return sh.union_all([road.difference(window), end], grid_size=.01)
 
 
+def hawthorn_end(road):
+    # Simplified iB1000 RM vertices in local HK1980 metres. Normal transects
+    # lose the parallel Shan Kwong arm and the tapered divider. Ease both
+    # kerbs by 30–55 cm for lane clearance and interpolate the ends beyond the surveyed bends.
+    end = sh.Polygon([
+        (341.81, 56.5), (340.35, 53.06), (339.56, 48.49), (339.87, 37.61),
+        (334.28, 36.25), (333.16, 37.1), (332.39, 38.28), (332.06, 39.66),
+        (332.22, 41.06), (338.81, 55.09), (340.6, 60), (333.4, 60),
+        (330.65, 55.04), (327, 46), (326.2, 36), (325.92, 30.49),
+        (327.88, 28.4), (330.17, 26.93), (338.54, 24.6), (340.95, 22.75),
+        (344.49, 21.43), (347.52, 21.27), (350.49, 21.92), (353.27, 24.29),
+        (355.23, 27.01), (357.2, 28), (356.54, 31.15), (354.94, 30.87),
+        (351.88, 34.65), (347.83, 37.06), (346.58, 38.58), (346.33, 39.7),
+        (346.32, 45.36), (346.53, 48.2), (347.05, 51.64), (349.23, 56.5),
+    ])
+    return sh.union_all([road.difference(sh.box(315, 17, 370, 55)), end], grid_size=.01)
+
+
 def corridor(route, margins):
     # Sample normal transects every 2 m. Preserve asymmetry. Clamp the
     # usable corridor for the fixed practice lane, and interpolate junction gaps.
@@ -230,6 +248,13 @@ def corridor(route, margins):
                 for k, sign in enumerate((-1,1)):
                     ray = sh.LineString([p, p+15*normal*sign])
                     widths[i][k] = round(ray.intersection(road).length,2)
+    if route["legs"][0]["name"] == "Hawthorn Road":
+        road = hawthorn_end(road)
+        for i, (p, normal) in enumerate(zip(midpoints, normals)):
+            if 324 < p[0] < 355 and p[1] < 56:
+                for k, sign in enumerate((-1, 1)):
+                    ray = sh.LineString([p, p + 8 * normal * sign])
+                    widths[i][k] = round(sh.Point(p).distance(ray.intersection(road.boundary)), 2)
     return road, lines[0], sh.union_all(lines), widths
 
 
@@ -548,6 +573,11 @@ def compile_route(
             [1040, [[148.35,1250],[148.6,1253],[149.4,1255],[151.9,1256.9],
                     [155.2,1257.45],[157.8,1255.8],[160,1253.3]]],
         ])
+    else:
+        # July 2023 view from the test centre. Keep side-arm paint clear
+        # of the Hawthorn through lane.
+        paint.extend([[1106, [[339.68, 37.35], [339.91, 31.42]]],
+                      [1041, [[334.3, 36.02], [339.56, 37.31]]]])
     parking = []
     paintable = road.buffer(-0.08).difference(box_area)
     restriction = {
@@ -619,6 +649,13 @@ def compile_route(
         footway = sh.LineString([stadium(3,-9.78),stadium(24,-9.78)])
         assert area.contains(footway)
         walks.append(vertices(footway))
+    else:
+        # The return footway passes between the kerb and the centre fence.
+        # Keep walkers clear of the gate, cone and the two street plates.
+        frontage = sh.LineString([(346.83,42.5),(346.84,45.1),(347.06,48.3),
+                                  (347.52,51.4),(348.18,53.0),(348.86,54.6)])
+        assert pavement.contains(frontage.buffer(.24))
+        walks.append(vertices(frontage))
     out["skyline"] = [
         [z, vertices(l)] for z, l in towers if 193 < full.distance(l) < 490
     ]

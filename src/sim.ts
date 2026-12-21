@@ -1,4 +1,4 @@
-import { Fleet, actor, clearance, type Actor } from './traffic'
+import { Fleet, actor, clearance, hawthornParking, type Actor } from './traffic'
 export { actor, clearance, type Actor } from './traffic'
 import { Pedestrians } from './pedestrians'
 import { Drive, idleInput, advance } from './drive'
@@ -411,7 +411,7 @@ export class Session {
           actor('cone', stadiumPoint(path, 21.47, 5.53)),
           { ...actor('walker', stadiumPoint(path, 8.16, -8.84, 1.35)), style: 2, lift: 0.126 },
         )
-      }
+      } else a.push(...hawthornParking())
       const people = this.pedestrians.step(
         path,
         this.pose,

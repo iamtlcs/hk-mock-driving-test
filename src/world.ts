@@ -31,6 +31,13 @@ export const junctionViews = new Map<number, Pose>([
   [1567, { x: 144.52, z: 1254.56, a: (22.68 * Math.PI) / 180 }],
   [2064, { x: 351.25, z: 1025.95, a: -2.4983 }],
 ])
+// The side-on yard preview is across the road from the fence. This
+// camera is only used for inspection, never as a driving spawn.
+export function previewEye(van: boolean, landmark?: number): Pose | undefined {
+  if (landmark === undefined) return
+  if (van) return junctionViews.get(landmark)
+  if (landmark === 1866) return { x: 342.86, z: 43.92, a: 1.08 }
+}
 // s increases away from the dead end. Positive x faces the wooded bank
 // on the right of the returning driver, matching stadium() in streetscape.py.
 export function stadiumPoint(path: Path, s: number, x: number, yaw = 0): Pose {

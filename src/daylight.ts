@@ -78,6 +78,22 @@ export function daylight(scene: Scene, atlas: DynamicTexture) {
           color*=textureGrad(blocks,coord,dFdx(uv)*.49,dFdy(uv)*.49).rgb;
           light=mix(light,vec3(1.13,1.12,1.10),smoothstep(0.,17.,pos.y));
           light*=mix(.79,1.07,smoothstep(0.,25.,pos.y));
+        }else if(id==62.){
+          vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
+          vec3 formwork=wallFinish(pos,normal);
+          float runoff=texture2D(concrete,vec2((pos.x+pos.z)*.31,pos.y*.057)).g;
+          float wear=1.-smoothstep(40.,52.,pos.z);
+          color*=mix(vec3(.68)+.42*formwork,formwork*(.70+runoff*.87),wear);
+          float streak=texture2D(concrete,vec2((pos.x+pos.z)*.12,pos.y*.023)).g;
+          float damp=smoothstep(.35,.58,streak+.24*runoff);
+          color*=1.+wear*(.35-.34*damp);
+          light=mix(light,vec3(.98,.99,1.),.75*wear);
+        }else if(id==63.){
+          vec2 p=vec2(u.y,tint.w);
+          vec2 strut=smoothstep(.45,.49,abs(fract(p*vec2(1.19,1.42))-.5));
+          float ripple=sin(10.*p.x+sin(pos.y))*.07;
+          float fibre=texture2D(asphalt,p*.4).r;
+          color=vec3(.06,.47,.29)*(.77+fibre*.56+ripple)+vec3(.12,.14,.075)*max(strut.x,strut.y);
         }else if(id==61.){
           // Layer the fine safety net over bamboo uprights and horizontal ties.
           float x=u.y, y=pos.y-19.;

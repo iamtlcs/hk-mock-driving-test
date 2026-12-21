@@ -43,7 +43,7 @@ function sample(p: P, data: typeof base) {
   )
 }
 
-export function elevation(p: P) {
+function surveyedHeight(p: P) {
   for (const grid of insets) {
     const x = p.x - grid.x,
       z = p.z - grid.z
@@ -58,9 +58,22 @@ export function elevation(p: P) {
   return sample(p, base)
 }
 
+export function elevation(p: P) {
+  const y = surveyedHeight(p)
+  // Smooth the LiDAR rise at the base of the Shan Kwong retaining wall.
+  // Blend into the lower carriageway without lowering the bank behind it.
+  if (p.x < 320 || p.x > 334 || p.z < 19 || p.z > 61) return y
+  const fade = Math.min(1, (p.x - 320) / 4, (334 - p.x) / 5, (p.z - 19) / 6, (61 - p.z) / 11)
+  const lower = 50.42 - (p.z - 30) * 0.023
+  return y + (lower - y) * fade * fade * (3 - 2 * fade)
+}
+
 // Subdivide 10 m ground cells around the switchbacks. Blend back to the
 // shared coarse edge so adjacent ground tiles cannot leave a crack.
 export function detailedCell(p: P) {
+  // The southern bank rises sharply beside the Hawthorn turning head.
+  // Sample it every metre to keep coarse terrain out of the carriageway.
+  if (p.x >= 310 && p.x <= 390 && p.z >= 5 && p.z <= 85) return true
   return insets.some(
     (g) => p.x >= g.x && p.x <= g.x + g.rows[0].length && p.z >= g.z && p.z <= g.z + g.rows.length,
   )

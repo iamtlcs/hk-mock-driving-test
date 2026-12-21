@@ -1,5 +1,5 @@
 import { clamp, dist, forward, lateral, move, type Pose, type Path } from './world'
-import { type Actor } from './traffic'
+import { hawthornParking, type Actor } from './traffic'
 
 type Crossing = Path['crossings'][number]
 type Journey = { fromRight: boolean; metres: number; wait: number }
@@ -102,6 +102,7 @@ export function previewPeople(path: Path, p: Pose, s: number) {
   const c = path.crossings.find((c) => c.kind <= 31 && c.s >= s && c.s < s + 25)
   const time = c?.kind === 30 ? (21.3 - ((c.stop * 0.068) % 29) + 29) % 29 : 3.4
   const actors = pavementWalkers(path, p, time)
+  if (!path.van && dist(p, path.at(0)) < 115) actors.push(...hawthornParking())
   if (c) actors.push(crossingWalker(c, (c.span + 1.4) * 0.39, false, true))
   return { time, actors }
 }

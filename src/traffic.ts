@@ -33,6 +33,13 @@ export function actor(kind: Actor['kind'], pos: Pose, v = 0): Actor {
   const [w, l] = shape[kind]
   return { ...pos, kind, w, l, v }
 }
+// Parked at the far kerb of the turning head, outside the stopping zone.
+export function hawthornParking(): Actor[] {
+  return [
+    { ...actor('car', { x: 350.6, z: 24.22, a: 0.94 }), style: 1 },
+    actor('car', { x: 340.35, z: 25.12, a: 2.03 }),
+  ]
+}
 export function clearance(a: Pose, w: number, l: number, b: Actor) {
   const t = b.a - a.a,
     c = Math.abs(Math.cos(t)),

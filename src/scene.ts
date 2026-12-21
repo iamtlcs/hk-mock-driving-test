@@ -1,3 +1,4 @@
+import { hawthornEnd, hawthornLabels, centreCone, centreVehicles, bankTrees } from './hawthorn'
 import { stadiumEnd, stadiumLabels } from './stadium'
 import { caroline, siteLabels } from './caroline'
 import { lineStrokes } from './paint'
@@ -38,7 +39,7 @@ import { type Actor, type Frame, actor } from './sim'
 // This module is loaded only when the driver opens a 3D view.
 const { default: streetMeshes } = await import('./streetMeshes.json')
 // Small labels use one local canvas atlas. Photo textures are loaded by daylight.
-function atlas(scene: Scene, names: { name: string; zh: string }[]) {
+function atlas(scene: Scene, van: boolean, names: { name: string; zh: string }[]) {
   const texture = new DynamicTexture('street', { width: 2048, height: 2048 }, scene, true)
   const ctx = texture.getContext() as unknown as CanvasRenderingContext2D
   const rect = (x: number, y: number, w: number, h: number, c: string) => {
@@ -183,7 +184,8 @@ function atlas(scene: Scene, names: { name: string; zh: string }[]) {
   ctx.fillText('停', 256, 188)
   ctx.restore()
   siteLabels(ctx)
-  stadiumLabels(ctx)
+  if (van) stadiumLabels(ctx)
+  else hawthornLabels(ctx)
   texture.update(false)
   return texture
 }
@@ -214,7 +216,7 @@ export class Batch {
       (tile >= 40 && tile <= 50) ||
       tile === 59 ||
       tile === 60 ||
-      tile === 61
+      (tile >= 61 && tile <= 63)
     ) {
       this.uv.push(-tile, 0.001, -tile, repeatX, -tile, repeatX, -tile, 0.001)
       // Repeating façade coordinates are stored independently from vertex tint.
@@ -819,7 +821,7 @@ export function createScene(c: Config, screens: Cameras) {
   const labels = nameKeys.map((key) =>
     [...path.legs, ...path.links].find((l) => l.name.toUpperCase() === key)!,
   )
-  const sunlight = daylight(scene, atlas(scene, labels))
+  const sunlight = daylight(scene, atlas(scene, c.van, labels))
   const mat = sunlight.material
   const cams = Array.from({ length: 4 }, (_, i) => {
     const camera = new FreeCamera('view' + i, Vector3.Zero(), scene)
@@ -1011,7 +1013,16 @@ export function createScene(c: Config, screens: Cameras) {
         forward(start, p) < 25 &&
         lateral(start, p) < -10 &&
         lateral(start, p) > -15) ||
-      (forward(start, p) < 0 && forward(start, p) > -27 && Math.abs(lateral(start, p)) < 5.45) ||
+      (!c.van &&
+        p.x > 318 &&
+        p.x < 376 &&
+        p.z > 19 &&
+        p.z < 70 &&
+        (path.onRoad(p) || (p.x < 356 && p.z > 29) || (p.x > 346 && p.z > 37))) ||
+      (c.van &&
+        forward(start, p) < 0 &&
+        forward(start, p) > -27 &&
+        Math.abs(lateral(start, p)) < 5.45) ||
       !stableTreeBase(p, path.height) ||
       (!forest &&
         occupied.some(
@@ -1050,6 +1061,10 @@ export function createScene(c: Config, screens: Cameras) {
     if (!forest) sunlight.tree(p, size, rand)
   }
   if (c.van) stadiumEnd(path, batch)
+  else {
+    hawthornEnd(path, batch)
+    for (const [x, z, height] of bankTrees) plant({ x, z, a: rand() * Math.PI }, height, true)
+  }
   for (const {
     pos: [x, z],
     kind,
@@ -1059,7 +1074,14 @@ export function createScene(c: Config, screens: Cameras) {
     const post = { x, z, a },
       b = batch(post),
       y = path.height(post) + 0.1
-    if (kind === 'plate') {
+    if (kind === 'plate' && name === 'HAWTHORN ROAD' && z < 43) {
+      post.a = x > 343 ? -0.83 : 1.48
+      for (const side of [-1, 1]) {
+        const foot = move(post, -0.018, side * 0.415)
+        b.round(foot, path.height(foot) + 0.08, 0.036, 0.036, 2.08, '989e9b', 'y', 0, 8)
+      }
+      b.box(post, y + 1.95, 1.14, 0.45, 0.05, 'ffffff', 51 + nameKeys.indexOf(name))
+    } else if (kind === 'plate') {
       b.round(post, y, 0.05, 0.043, 2.78, '858d90', 'y', 0, 8)
       b.box(post, y + 2.18, 1.64, 0.64, 0.075, 'ffffff', 51 + nameKeys.indexOf(name))
     } else if (kind === 'stop') {
@@ -1676,6 +1698,19 @@ export function createScene(c: Config, screens: Cameras) {
   base.mesh(scene, mat)
   for (const [i, b] of lowDetail) detail.fallback.set(i, b.mesh(scene, mat))
   const staticMeshes = [...batches.values()].map((b) => b.mesh(scene, mat))
+  if (!c.van) {
+    // Scenery behind the centre fence, outside the traffic simulation.
+    for (const [i, p] of [...centreVehicles, centreCone].entries()) {
+      const a = actor(p === centreCone ? 'cone' : i === 0 ? 'van' : 'car', p)
+      if (i === 1) a.style = 1
+      const mesh = model(a).mesh(scene, mat)
+      mesh.position.set(p.x, path.height(p) + (p === centreCone ? 0.13 : 0.096), p.z)
+      mesh.rotation.y = p.a
+      mesh.rotation.x = -Math.atan(path.grade(p, a.l * 0.64))
+      mesh.rotation.z = Math.atan(path.grade({ ...p, a: p.a + Math.PI / 2 }, a.w))
+      staticMeshes.push(mesh)
+    }
+  }
   const yard = new Batch(),
     origin = { x: 0, z: 0, a: 0 }
   yard.plane(origin, 0, 46, 52, 'ffffff', 25)

@@ -31,7 +31,7 @@ import {
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource/barlow-condensed/latin-700-italic.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
-import { junctionViews, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
+import { previewEye, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
 import { ruleGuide, type Report, type Frame } from './sim'
 import './style.css'
 const Approach = React.lazy(() => import('./Approach'))
@@ -188,6 +188,9 @@ export function ElevationMap({
         [6, 'Hawthorn Road', '荷塘道'],
         [255, 'Tight left · Blue Pool Road', '急左彎 · 藍塘道', 0, 224],
         [1771, 'Uphill left · Hawthorn Road', '上斜左轉 · 荷塘道', 0, 1758],
+        [1841, '15 Hawthorn Road · test centre', '荷塘道15號 · 駕駛考試中心', -0.17, 1808],
+        [1866, 'Test centre · training yard', '駕駛考試中心 · 練習場', 0, 1808],
+        [1860, 'Shan Kwong Road entrance', '山光道入口', 0.02, 1808],
         [933, 'Blue Pool Road crossing', '藍塘道過路處'],
       ]
   for (const control of path.controls) {
@@ -220,7 +223,7 @@ export function ElevationMap({
   const grade = 100 * path.grade(p, vehicle(c).wheelbase)
   const leg = path.legs.findLastIndex((l) => l.s <= d)
   const title = c.zh ? '路線海拔' : 'Route elevation'
-  const reference = c.van && highlight !== undefined ? junctionViews.get(highlight) : undefined
+  const reference = previewEye(c.van, highlight)
   const sample =
     reference ??
     (selected === undefined && position ? position : { ...p, a: p.a + (landmark?.[3] ?? 0) })
@@ -403,7 +406,14 @@ export function ElevationMap({
             className="turnPractice secondary"
             onClick={() => onPractise(practiseFrom)}
           >
-            {c.zh ? '練習此彎位 · 引導模式' : 'Practise this turn · Guided'} <ArrowRight size={16} />
+            {!c.van && practiseFrom === 1808
+              ? c.zh
+                ? '練習返回考試中心 · 引導模式'
+                : 'Practise the finish · Guided'
+              : c.zh
+                ? '練習此彎位 · 引導模式'
+                : 'Practise this turn · Guided'}{' '}
+            <ArrowRight size={16} />
           </button>
         )}
       </section>

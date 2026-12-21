@@ -82,7 +82,14 @@ for (const path of routes) {
     const check = ([x, z]: number[]) => {
       const p = { x, z }
       assert.ok(!path.onRoad(p), 'object on road at ' + x + ',' + z)
-      assert.ok(forward(start, p) < -26 || forward(start, p) > 0 || Math.abs(lateral(start, p)) > 4.45)
+      if (path.van)
+        assert.ok(forward(start, p) < -26 || forward(start, p) > 0 || Math.abs(lateral(start, p)) > 4.45)
+      else if (dist(start, p) < 28) {
+        // The Hawthorn approach now bends around a surveyed divider.
+        for (const dx of [-0.25, 0.25])
+          for (const dz of [-0.25, 0.25])
+            assert.ok(!path.onRoad({ x: x + dx, z: z + dz }), 'object overhangs the bend')
+      }
     }
     for (const p of [...mesh.trees, ...mesh.hydrants, ...mesh.lamps]) check(p)
     for (const line of [...mesh.walls, ...mesh.fences, ...mesh.gates]) {
