@@ -36,7 +36,7 @@ npm run dev
 
 Open the URL shown in the terminal, usually [localhost:5173](http://localhost:5173). Choose your vehicle, transmission and mode, then select **Start driving**.
 
-For the optional Unity Web version and side-by-side frame test, see the [renderer comparison setup](unity-demo/README.md).
+The Unity Web player is included. See [Unity build instructions](unity-demo/README.md) to rebuild it.
 
 ## Basic controls
 

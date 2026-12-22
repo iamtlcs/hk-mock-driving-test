@@ -9,20 +9,8 @@ import { stableTreeBase, forestFloor } from './hills'
 import { AdaptiveDetail } from './landmarkRange'
 import { district } from './landmarks'
 import { detailedCell, roadTriangle } from './elevation'
-import { daylight } from './daylight'
+import { Geometry, Triple, type Mesh } from './geometry'
 import buildingData from './buildings.json'
-import { Engine } from '@babylonjs/core/Engines/engine'
-import { Scene } from '@babylonjs/core/scene'
-import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
-import { Color4 } from '@babylonjs/core/Maths/math.color'
-import { Frustum } from '@babylonjs/core/Maths/math.frustum'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
-import { Viewport } from '@babylonjs/core/Maths/math.viewport'
-import { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
-import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
-import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture'
 import {
   type Pose,
   type Config,
@@ -41,10 +29,11 @@ import {
 import { type Actor, type Frame, actor } from './sim'
 // This module is loaded only when the driver opens a 3D view.
 const { default: streetMeshes } = await import('./streetMeshes.json')
-// Small labels use one local canvas atlas. Photo textures are loaded by daylight.
-function atlas(scene: Scene, van: boolean, names: { name: string; zh: string }[]) {
-  const texture = new DynamicTexture('street', { width: 2048, height: 2048 }, scene, true)
-  const ctx = texture.getContext() as unknown as CanvasRenderingContext2D
+// Labels and road stencils share one canvas atlas.
+function atlas(van: boolean, names: { name: string; zh: string }[]) {
+  const texture = document.createElement('canvas')
+  texture.width = texture.height = 2048
+  const ctx = texture.getContext('2d')!
   const rect = (x: number, y: number, w: number, h: number, c: string) => {
     ctx.fillStyle = c
     ctx.fillRect(x, y, w, h)
@@ -189,7 +178,6 @@ function atlas(scene: Scene, van: boolean, names: { name: string; zh: string }[]
   siteLabels(ctx)
   if (van) stadiumLabels(ctx)
   else hawthornLabels(ctx)
-  texture.update(false)
   return texture
 }
 export type XYZ = [number, number, number]
@@ -301,16 +289,13 @@ export class Batch {
       }
     }
   }
-  mesh(scene: Scene, mat: ShaderMaterial) {
-    const m = new Mesh('block', scene),
-      d = new VertexData()
-    d.positions = this.positions
-    d.colors = this.colors
-    d.indices = this.indices
-    d.uvs = this.uv
-    d.applyToMesh(m)
-    m.material = mat
-    return m
+  mesh(scene: Geometry) {
+    return scene.add({
+      position: new Float32Array(this.positions),
+      uv: new Float32Array(this.uv),
+      color: new Float32Array(this.colors),
+      indices: new Uint32Array(this.indices),
+    })
   }
 }
 // Local x is across the body, z points in the direction of travel.
@@ -813,33 +798,20 @@ export type Cameras = {
   right: HTMLCanvasElement
   back: HTMLCanvasElement
 }
-export type RenderStudy = {
-  unity?: Cameras
-  split?: boolean
-  frame: (engine: 'Unity' | 'Babylon') => void
-}
-export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
-  const off = document.createElement('canvas')
-  const engine = new Engine(off, true, { preserveDrawingBuffer: false, stencil: false })
-  const scene = new Scene(engine)
-  scene.clearColor = new Color4(0.62, 0.81, 0.94, 1)
+export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
+  const scene = new Geometry()
   const path = route(c)
   const geo = streetMeshes[c.van ? 'van' : 'car']
   const nameKeys = [...new Set(geo.poles.filter((p) => p.kind === 'plate').map((p) => p.name))]
   const labels = nameKeys.map((key) =>
     [...path.legs, ...path.links].find((l) => l.name.toUpperCase() === key)!,
   )
-  const sunlight = daylight(scene, atlas(scene, c.van, labels))
-  const mat = sunlight.material
-  const cams = Array.from({ length: 4 }, (_, i) => {
-    const camera = new FreeCamera('view' + i, Vector3.Zero(), scene)
-    camera.minZ = 0.09
-    camera.maxZ = i ? 195 : 495
-    camera.viewport = i === 0 ? new Viewport(0, 0.2, 1, 0.8) : new Viewport((i - 1) / 3, 0, 1 / 3, 0.2)
-    return camera
-  })
-  scene.activeCameras = cams
-  scene.activeCamera = cams[0]
+  const labelsAtlas = atlas(c.van, labels)
+  const cams = Array.from({ length: 4 }, () => ({
+    position: new Triple(),
+    rotation: new Triple(),
+    fov: 1,
+  }))
   const v = vehicle(c),
     batches = new Map<string, Batch>()
   const batch = (p: P) => {
@@ -898,13 +870,12 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
     }
   }
   const buildings = buildingData[c.van ? 'van' : 'car'] as [number, number[][]][]
-  const detail = district(scene, c.van, sunlight.concrete)
+  const detail = district(scene, c.van)
   const lowDetail = new Map<number, Batch>()
   for (const [buildingIndex, [ht, ring]] of buildings.entries()) {
     // The service cabin has its own fitted model at the Stadium Path end.
     if (c.van && ht === 3 && ring[0][0] === 328.9 && ring[0][1] === 981.1) continue
     const pts = ring.map(([x, z]) => ({ x, z }))
-    sunlight.building(pts, ht)
     const center = {
       x: pts.reduce((a, p) => a + p.x, 0) / pts.length,
       z: pts.reduce((a, p) => a + p.z, 0) / pts.length,
@@ -997,10 +968,6 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
     }
   }
   const base = new Batch()
-  const sky = new Batch()
-  sky.box({ x: 0, z: 0, a: 0 }, -180, 360, 360, 360, 'ffffff', 32)
-  const skyMesh = sky.mesh(scene, mat)
-  skyMesh.alwaysSelectAsActiveMesh = true
   const planted: P[] = []
   // Reject trees inside façades before drawing their trunks or shadows.
   const occupied = buildings.map(([, ring]) => {
@@ -1069,7 +1036,6 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
     const b = batch(p),
       y = (forest ? forestFloor(p, c.van, path.height) : path.height(p)) - 0.92
     drawTree(b, p, y, size)
-    if (!forest) sunlight.tree(p, size, rand)
   }
   if (c.van) stadiumEnd(path, batch)
   else {
@@ -1511,7 +1477,7 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
               )
             }
           }
-          return lit.mesh(scene, mat)
+          return lit.mesh(scene)
         }
         pedestrianSignals.push({ s: c.stop, red: lamp(false), green: lamp(true) })
       }
@@ -1680,7 +1646,7 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
                 35,
               )
           } else lamp.round(move(p, -0.33), h, 0.158, 0.158, 0.03, col, 'z', 35, 20)
-          return lamp.mesh(scene, mat)
+          return lamp.mesh(scene)
         })
         lights.push({ s: k.signalKey ?? k.s, lamps })
       }
@@ -1711,16 +1677,15 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
         for (let j = 0; j < n; j++)
           b.quad(vertex(i, j), vertex(i + 1, j), vertex(i + 1, j + 1), vertex(i, j + 1), 'ffffff', 44)
     }
-  sunlight.bake()
-  base.mesh(scene, mat)
-  for (const [i, b] of lowDetail) detail.fallback.set(i, b.mesh(scene, mat))
-  const staticMeshes = [...batches.values()].map((b) => b.mesh(scene, mat))
+  base.mesh(scene)
+  for (const [i, b] of lowDetail) detail.fallback.set(i, b.mesh(scene))
+  const staticMeshes = [...batches.values()].map((b) => b.mesh(scene))
   if (!c.van) {
     // Scenery behind the centre fence, outside the traffic simulation.
     for (const [i, p] of [...centreVehicles, centreCone].entries()) {
       const a = actor(p === centreCone ? 'cone' : i === 0 ? 'van' : 'car', p)
       if (i === 1) a.style = 1
-      const mesh = model(a).mesh(scene, mat)
+      const mesh = model(a).mesh(scene)
       mesh.position.set(p.x, path.height(p) + (p === centreCone ? 0.13 : 0.096), p.z)
       mesh.rotation.y = p.a
       mesh.rotation.x = -Math.atan(path.grade(p, a.l * 0.64))
@@ -1808,28 +1773,19 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
   yard.plane(atYard(edge + depth, bayZ), 0.022, 0.12, opening, 'ffffff')
   if (c.van) yard.plane(move(bay, -bay.l / 2 + 0.5), 0.01, bay.w, 1, 'e2b441')
   else yard.plane(atYard(edge, bayZ), 0.022, 0.12, opening, 'ffffff')
-  const yardMesh = yard.mesh(scene, mat)
+  const yardMesh = yard.mesh(scene)
   const carMeshes = new Map<string, Mesh[]>()
-  const ctxs = Object.values(screens).map((s) => s.getContext('2d')!)
-  const live = study?.unity && unityWeb(scene, skyMesh, cams, study.unity, () => study.frame('Unity'))
-  const babylon = !live || study?.split
+  const live = unityWeb(scene, labelsAtlas, cams, screens, onFrame)
   const detailLevel = new AdaptiveDetail(window.innerWidth < 640)
-  let w = 0,
-    h = 0,
-    wasYard: boolean | undefined,
-    views = 4
-  // Test the complete body against every rendered view, even when only a
-  // corner is visible. Pad the sphere for the next simulation/render interval.
-  const sightLines = cams.map((camera) => Frustum.GetPlanes(camera.getTransformationMatrix()))
-  const center = Vector3.Zero()
   function inView(a: Actor) {
-    const height = a.kind === 'bus' ? 4.15 : 2.1
-    center.set(a.x, path.height(a) + height / 2, a.z)
-    const radius = Math.hypot(a.l, a.w, height) / 2 + 3
-    return sightLines.some(
-      (planes, i) => i < views && planes.every((p) => p.dotCoordinate(center) >= -radius),
+    const height = a.kind === 'bus' ? 4.15 : 2.3
+    return (
+      live
+        .physics()
+        ?.visible(a.x, path.height(a) + height / 2, a.z, Math.hypot(a.l, a.w, height) / 2 + 3) ?? true
     )
   }
+  let wasYard: boolean | undefined
   function draw(f: Frame, overhead = false, preview = false, settings: Config = c) {
     const front = screens.front,
       ratio = Math.max(0.8, front.clientWidth / Math.max(front.clientHeight, 1))
@@ -1845,21 +1801,9 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
           ? 1440
           : budget.width
     const count = overhead || preview ? 1 : 4
-    if (count !== views) {
-      scene.activeCameras = cams.slice(0, count)
-      views = count
-    }
-    const target = Math.round(Math.min(cap, front.clientWidth * devicePixelRatio) / 3) * 3
-    if (target < 1) return
-    if (w !== target || Math.abs(w / h - ratio) > 0.015) {
-      w = target
-      h = Math.round(w / ratio / 4) * 4
-      engine.setSize(w, h * 1.25, true)
-      ctxs.forEach(({ canvas }, i) => {
-        canvas.width = i ? w / 3 : w
-        canvas.height = i ? h / 4 : h
-      })
-    }
+    const w = Math.round(Math.min(cap, front.clientWidth * devicePixelRatio) / 3) * 3
+    if (w < 1) return
+    const h = Math.round(w / ratio / 4) * 4
     if (wasYard !== f.yard) {
       wasYard = f.yard
       yardMesh.setEnabled(f.yard)
@@ -1904,7 +1848,8 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
       }
       const index = used[key] ?? 0
       used[key] = index + 1
-      if (!list[index]) list.push(index ? list[0].clone(key) : model(a, step).mesh(scene, mat))
+      if (!list[index])
+        list.push(index ? scene.add(list[0].buffers, list[0].bounds) : model(a, step).mesh(scene))
       const m = list[index]
       m.setEnabled(true)
       m.position.set(a.x, ground(a) + (a.lift ?? 0), a.z)
@@ -1946,44 +1891,24 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
         camera.fov = 1.25
       }
     })
-    skyMesh.position.copyFrom(cams[0].position)
-    const drawBabylon = babylon && (!live || live.ready())
-    if (drawBabylon) scene.render()
-    live?.push(w, h, views)
-    for (let i = 0; i < views; i++) {
-      // The Unity-only path skips scene.render(), which normally refreshes
-      // these matrices before the traffic visibility check.
-      if (!drawBabylon) {
-        cams[i].getViewMatrix(true)
-        cams[i].getProjectionMatrix(true)
-      }
-      Frustum.GetPlanesToRef(cams[i].getTransformationMatrix(), sightLines[i])
-    }
-    if (!drawBabylon) return
-    ctxs.forEach((ctx, i) => {
-      if (i >= views) return
-      const a = ctx.canvas.width,
-        b = ctx.canvas.height
-      ctx.setTransform(i ? -1 : 1, 0, 0, 1, i ? a : 0, 0)
-      ctx.drawImage(off, i ? (i - 1) * a : 0, i ? h : 0, a, b, 0, 0, a, b)
-    })
-    study?.frame('Babylon')
+    live.push(w, h, count)
   }
   return {
     draw,
-    presented: () => !live || live.ready(),
     inView,
+    physics: live.physics,
+    presented: live.ready,
     prepare: (f: Pick<Frame, 'p' | 'yard'>) => {
       detail.update(f.p, f.yard, distanceBudget(c.renderingDistance, detailLevel.budget))
       return detail.nearReady()
     },
-    ready: sunlight.ready,
-    rendered: () => detail.settled() && (mat.getEffect()?.isReady() ?? false),
-    failed: () => sunlight.failed() || !!live?.failed(),
-    dispose: () => {
-      live?.dispose()
-      scene.dispose()
-      engine.dispose()
+    ready: () => !!live.physics(),
+    rendered: () => detail.settled() && live.ready(),
+    failed: live.failed,
+    dispose() {
+      detail.dispose()
+      live.dispose()
+      scene.parts.clear()
     },
   }
 }

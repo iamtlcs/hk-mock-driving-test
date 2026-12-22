@@ -23,10 +23,8 @@ import {
 import { Session, type View, type Frame, type Report } from './sim'
 import { type Config, clamp, vehicle, area, yardLayout } from './world'
 import { createScene } from './scene'
-import { proximity } from './proximity'
 import { RenderSettings, Controls, Modal, ElevationMap, RouteMap, readMap, clock } from './main'
 
-import { meter, measuring, withUnity, split } from './renderStudy'
 import './drive.css'
 
 function YardMap({ s }: { s: Session }) {
@@ -283,21 +281,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     const screens = { front: get('front'), left: get('left'), right: get('right'), back: get('back') }
     let graphics: ReturnType<typeof createScene>
     try {
-      const unity = split
-        ? {
-            front: get('secondFront'),
-            left: get('secondLeft'),
-            right: get('secondRight'),
-            back: get('secondBack'),
-          }
-        : withUnity
-          ? screens
-          : undefined
-      graphics = createScene(
-        c,
-        screens,
-        measuring ? { unity, split, frame: meter(ref.current!) } : undefined,
-      )
+      graphics = createScene(c, screens)
       s.inView = graphics.inView
     } catch (e) {
       console.error(e)
@@ -309,17 +293,6 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       )
       return
     }
-    let stopped = false,
-      release: (() => void) | undefined
-    proximity()
-      .then((h) => {
-        if (stopped) h.dispose()
-        else {
-          s.distance = h.distance
-          release = h.dispose
-        }
-      })
-      .catch(() => console.warn('Using geometric collision checks'))
     if (!replay && window.AudioContext) audio.current = AudioFX()
     let prev = performance.now(),
       lag = 0,
@@ -409,18 +382,10 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       prev = now
       const paused = !!flags.overlay || !!s.blocked || s.done || (s.yardStep === 2 && s.yard)
       if (!launched) {
-        if (graphics.failed()) {
-          if (withUnity)
-            issue(
-              T(
-                'Unity or street data failed to load. Check the local Web build.',
-                '無法載入 Unity 或街道資料，請檢查本機版本。',
-              ),
-            )
-          else
-            issue(
-              T('Street textures could not load. Reload to retry.', '街道材質載入失敗，請重新載入。'),
-            )
+        if (graphics.failed() || now - preparingSince > 120000) {
+          issue(
+            T('Unity could not load the route. Reload to retry.', 'Unity 未能載入路線，請重新載入。'),
+          )
           return
         }
         const buildingsReady = graphics.prepare(current())
@@ -429,14 +394,12 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           return
         }
         if (!graphics.presented()) {
-          if (now - preparingSince > 120000) {
-            issue(T('Unity did not present a frame. Check the Web build.', 'Unity 未能顯示畫面。'))
-            return
-          }
           graphics.draw(current(), flags.overhead, false, flags.settings)
           id = requestAnimationFrame(render)
           return
         }
+        s.native = graphics.physics()!
+        s.distance = s.native.clearance
         launched = true
         setReady(true)
       }
@@ -474,8 +437,6 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     }
     id = requestAnimationFrame(render)
     return () => {
-      stopped = true
-      release?.()
       cancelAnimationFrame(id)
       graphics.dispose()
       audio.current?.stop()
@@ -520,7 +481,6 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       ref={ref}
       className={
         'cab ' +
-        (split ? 'splitStudy ' : '') +
         (flags.overhead ? 'overhead ' : '') +
         (f.gear === 'R' ? 'reverse ' : '') +
         (s.view !== 'front' ? 'looking ' + s.view : '')
@@ -537,22 +497,6 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
         }}
         onLostPointerCapture={() => (flags.drag = 0)}
       />
-      {split && (
-        <>
-          <canvas className="secondFront" />
-          <div className="secondMirrors">
-            <canvas className="secondLeft" />
-            <canvas className="secondBack" />
-            <canvas className="secondRight" />
-          </div>
-        </>
-      )}
-      {measuring && (
-        <div className="frameMeter">
-          {(!withUnity || split) && <span data-fps="Babylon">Babylon.js</span>}
-          {withUnity && <span data-fps="Unity">Unity Web</span>}
-        </div>
-      )}
       <div className="cockpit">
         <div className="post l" />
         <div className="post r" />
@@ -579,10 +523,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       {s.flash && <div className="beam" />}
       {!ready && (
         <div className="loading">
-          {problem ||
-            (withUnity
-              ? T('Loading Unity Web and route…', '載入 Unity Web 及路線中…')
-              : T('Preparing route…', '準備路線…'))}
+          {problem || T('Loading Unity Web and route…', '載入 Unity Web 及路線中…')}
           {problem && (
             <button className="cta" onClick={exit}>
               OK

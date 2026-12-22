@@ -9,7 +9,6 @@ using UnityEngine.Rendering;
 // on entry to the working set. Subsequent frames carry only cameras and poses.
 public class LiveRoute : MonoBehaviour
 {
-    [DllImport("__Internal")] public static extern int LiveConnected();
     [DllImport("__Internal")] static extern int LiveRead([Out] float[] data,int capacity);
     [DllImport("__Internal")] static extern void LiveGeometry(int id,[Out] Vector3[] vertices,
         [Out] Vector2[] coords,[Out] Color[] colors,[Out] int[] triangles);
