@@ -12,7 +12,7 @@ import {
   lane,
 } from './world'
 export type Actor = Pose & {
-  kind: 'taxi' | 'bus' | 'school' | 'coach' | 'van' | 'walker' | 'cart' | 'car' | 'cone'
+  kind: 'taxi' | 'bus' | 'school' | 'coach' | 'green' | 'van' | 'walker' | 'cart' | 'car' | 'cone'
   id?: number
   style?: number
   lift?: number
@@ -26,6 +26,7 @@ const shape = {
   van: [1.94, 5.2],
   bus: [2.45, 10.5],
   school: [2.02, 6.35],
+  green: [2.02, 6.99],
   coach: [2.45, 10.1],
   walker: [0.56, 0.55],
   cart: [0.82, 1.75],
@@ -58,7 +59,7 @@ export function clearance(a: Pose, w: number, l: number, b: Actor) {
 // The same actor stays in the simulation, the collision checks and the replay.
 // Only the initial scene can place a vehicle directly inside a camera view.
 type Trip = {
-  kind: 'bus' | 'school' | 'coach' | 'taxi' | 'car'
+  kind: 'bus' | 'school' | 'coach' | 'green' | 'taxi' | 'car'
   cruise: number
   interval: number
   start: number
@@ -116,6 +117,8 @@ function schedules(path: Path, seed: number) {
     else runs.push({ start: k.s, end: k.s + k.len, carsOnly: path.carsOnly.has(k) })
   }
   const trips: Trip[] = []
+  // Keep existing vehicle IDs and seeded headways stable across the fleet upgrade.
+  let minibus: (() => void) | undefined
   for (const { start, end } of path.busRuns) {
     const add = (kind: Trip['kind'], fraction: number, base: number, wait: number) => {
       const cruise = base * (0.9 + 0.2 * random())
@@ -136,6 +139,7 @@ function schedules(path: Path, seed: number) {
     if (!path.van && path.legs.findLast((l) => l.s <= start)?.name === 'Sing Woo Road') {
       add('school', 0.245, 6.1, 42)
       add('coach', 0.45, 5.35, 65)
+      minibus = () => add('green', 0.836, 6.25, 18)
     }
   }
   for (const { start, end, carsOnly } of runs) {
@@ -170,6 +174,7 @@ function schedules(path: Path, seed: number) {
       })
     }
   }
+  minibus?.()
   return trips
 }
 

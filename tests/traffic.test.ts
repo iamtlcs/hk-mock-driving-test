@@ -193,25 +193,25 @@ test('traffic varies across drives and a saved seed reproduces the fleet', () =>
   }
 })
 
-test('Happy Valley school vehicles travel the Sing Woo corridor and stay out of So Kon Po', () => {
-  const school = (a: Actor) => a.kind === 'school' || a.kind === 'coach'
+test('Happy Valley school vehicles and green minibuses travel the Sing Woo corridor and stay out of So Kon Po', () => {
+  const localFleet = (a: Actor) => a.kind === 'school' || a.kind === 'coach' || a.kind === 'green'
   for (const seed of [0, 19, 315, 944768, 0xffffffff]) {
     const van = new Session({ ...defaults, van: true }, undefined, seed)
-    assert.ok(!van.actors.some(school))
+    assert.ok(!van.actors.some(localFleet))
     const s = new Session({ ...defaults, van: false }, undefined, seed)
-    const initial = s.actors.filter(school)
+    const initial = s.actors.filter(localFleet)
     assert.deepEqual(
       initial.map((a) => a.kind),
-      ['school', 'coach'],
+      ['school', 'coach', 'green'],
     )
     const { start, end } = s.path.busRuns[0]
     assert.equal(s.path.legs.findLast((l) => l.s <= start)?.name, 'Sing Woo Road')
     const corridor = []
-    for (let d = start; d <= end; d += 2) corridor.push(s.path.laneAt(d, 2.16))
+    for (let d = start; d <= end; d += 0.5) corridor.push(s.path.laneAt(d, 2.16))
     for (let i = 1; i <= 700; i++) {
       s.time = i * 0.1
       s.traffic()
-      for (const a of s.actors.filter(school)) {
+      for (const a of s.actors.filter(localFleet)) {
         assert.ok(corridor.some((p) => dist(p, a) < 1.1))
         if (i === 30)
           assert.ok(

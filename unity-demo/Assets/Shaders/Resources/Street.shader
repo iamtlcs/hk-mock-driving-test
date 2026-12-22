@@ -8,6 +8,7 @@ Properties {
     _shops ("Shops",2D)="white"{}
     _asphalt ("Road",2D)="white"{}
     _traffic ("Traffic",2D)="white"{}
+    _fleet ("Minibuses and coaches",2D)="white"{}
     _sides ("Sides",2D)="white"{}
     _grass ("Bank",2D)="white"{}
     _stone ("Rock",2D)="white"{}
@@ -19,7 +20,7 @@ SubShader {
     CGPROGRAM
     #pragma surface surf Street vertex:vert addshadow noforwardadd alphatest:_Cutoff
     #pragma target 3.0
-    sampler2D _grass,_stone,_Atlas,_tree,_blocks,_shops,_asphalt,_traffic,_sides,_concrete;
+    sampler2D _grass,_stone,_Atlas,_tree,_blocks,_shops,_asphalt,_traffic,_fleet,_sides,_concrete;
     float _Building;
     #include "Lighting.cginc"
     half4 LightingStreet(SurfaceOutput s,half3 direction,half attenuation) {
@@ -93,6 +94,17 @@ SubShader {
                 float2 slab=abs(frac(p.xz*float2(1.21,1.84))-.5);
                 c*=(.75+.56*tex2D(_asphalt,p.xz*.38).r)*(1-.2*smoothstep(.46,.5,max(slab.x,slab.y)));
             } else if(id>=26&&id<=28) c*=tex2D(_shops,float2(v.x,.994-(id-26)*.25-(1-v.y)*.238)).rgb;
+            if(id==64){
+                float2 pixel=float2(v.x,1-v.y)*float2(1536,1024);
+                float3 paint=tex2D(_fleet,v).rgb;
+                // Replace the illustrative destination with the local route board.
+                if(pixel.x>379 && pixel.x<590 && pixel.y>539 && pixel.y<591){
+                    float2 board=(pixel-float2(379,539))/float2(211,52);
+                    paint=tex2D(_Atlas,float2(board.x*.246+.002,.749-.123*board.y)).rgb;
+                }
+                c*=paint;
+                o.Emission=c*.24; c*=.76;
+            }
             if(id==40||id==45)c*=tex2D(_traffic,v).rgb;
             if(id==42||id==46)c*=tex2D(_sides,v).rgb;
             if(id==41)clip(max(.16-frac(v.x*38),.055-frac(v.y*4)));
@@ -114,7 +126,7 @@ SubShader {
                 float2 q=abs(frac(float2(v.x+v.y,v.x-v.y)*7)-.5);
                 clip(.045-min(q.x,q.y));
             }
-            if(id==47)clip(.485-length(v-.5));
+            if(id==47)discard;
             if(id==60)c*=.71+.48*tex2D(_asphalt,p.xz*.36).g;
             if(id==44){
                 float3 weights=pow(abs(n),4);

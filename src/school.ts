@@ -1,137 +1,135 @@
 import type { Batch, XYZ } from './scene'
 import type { Actor } from './traffic'
 
-// Happy Valley has five street plates. Use the last local plate slot (8)
-// for the destination board, leaving the other district's eight plates intact.
+// The Happy Valley atlas has three spare street-plate cells. Cell 8
+// supplies the route 30 destination strip in the Unity fleet material.
 export function schoolLabel(ctx: CanvasRenderingContext2D) {
   ctx.save()
   ctx.translate(0, 512)
-  ctx.fillStyle = '#ffcd45'
+  ctx.fillStyle = '#e8d9ae'
   ctx.fillRect(0, 0, 512, 256)
-  ctx.fillStyle = '#25201a'
+  ctx.fillStyle = '#891916'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = 'bold 124px HK, sans-serif'
-  ctx.fillText('校 巴', 256, 78, 456)
-  ctx.font = 'bold 78px Arial, sans-serif'
-  ctx.fillText('SCHOOL BUS', 256, 192, 474)
+  ctx.font = 'bold 132px HK, sans-serif'
+  ctx.fillText('30 跑馬地 ↔ 銅鑼灣', 256, 84, 490)
+  ctx.font = 'bold 86px Arial'
+  ctx.fillText('HAPPY VALLEY – CAUSEWAY BAY', 256, 201, 484)
   ctx.restore()
 }
 
-// Both bodies use local +Z forward, like the other traffic meshes.
+// Height and half width in metres/fractions, side elevation UV in pixels,
+// then the front and rear image scan lines. +Z points towards the windscreen.
+type Section = [
+  height: number,
+  width: number,
+  left: number,
+  right: number,
+  row: number,
+  front: number,
+  back: number,
+]
+const sections: Record<'coach' | 'school' | 'green', Section[]> = {
+  school: [
+    [0.27, 0.94, 51, 878, 307, 306, 300],
+    [0.51, 1, 46, 886, 270, 270, 268],
+    [1.08, 1, 52, 884, 184, 198, 161],
+    [1.83, 0.969, 92, 877, 81, 76, 66],
+    [2.23, 0.927, 122, 865, 46, 46, 39],
+    [2.4, 0.8, 160, 837, 30, 32, 32],
+  ],
+  green: [
+    [0.27, 0.94, 42, 871, 655, 657, 650],
+    [0.51, 1, 37, 879, 619, 619, 621],
+    [1.12, 1, 51, 877, 534, 539, 515],
+    [1.95, 0.96, 98, 862, 432, 438, 432],
+    [2.24, 0.91, 134, 848, 404, 409, 404],
+    [2.39, 0.79, 186, 824, 396, 400, 395],
+  ],
+  coach: [
+    [0.31, 0.955, 44, 941, 982, 983, 976],
+    [0.65, 0.999, 38, 949, 955, 958, 949],
+    [1.15, 1, 43, 950, 907, 913, 907],
+    [1.74, 1, 54, 948, 857, 861, 827],
+    [2.91, 0.946, 93, 937, 761, 764, 756],
+    [3.19, 0.855, 130, 912, 744, 737, 735],
+    [3.3, 0.74, 203, 867, 740, 730, 730],
+  ],
+}
 export function schoolBody(b: Batch, a: Actor) {
-  const coach = a.kind === 'coach',
-    w = a.w,
-    l = a.l,
-    half = w / 2,
-    end = l / 2
-  const top = coach ? 3.23 : 2.49,
-    sill = coach ? 1.53 : 1.14,
-    radius = coach ? 0.45 : 0.34
-  const body = coach ? 'eeeade' : 'f3a916',
-    trim = coach ? '204975' : '9f291b'
-  const at = (x: number, z = 0) => ({ x, z, a: 0 })
-  const glass = '425e68',
-    black = '191e24'
-  const rake = coach ? 0.22 : 0.48
-  b.box(at(0), 0.21, w - 0.28, 0.18, l - 0.32, black)
-  b.box(at(0), 0.27, w - 0.06, sill - 0.27, l - 0.06, body)
-  b.box(at(0, -rake / 2), sill, w - 0.13, top - sill - 0.16, l - 0.15 - rake, black)
-  b.box(at(0, -rake / 2), top - 0.16, w - 0.12, 0.15, l - 0.15 - rake, 'f3efe1')
-  b.box(at(0, -0.38), top - 0.01, w * 0.74, coach ? 0.21 : 0.09, l * 0.44, 'dbdad4')
+  const kind = a.kind === 'coach' ? 'coach' : a.kind === 'green' ? 'green' : 'school'
+  const profile = sections[kind],
+    coach = kind === 'coach'
+  const [front, fw, rear, rw] = coach
+    ? [1110, 99, 1400, 101]
+    : kind === 'green'
+      ? [1072, 120, 1386, 121]
+      : [1076, 125, 1389, 123]
+  const tint = coach ? 'edeeee' : kind === 'green' ? '168652' : 'fdbb1d'
+  const p = (x: number, z: number) => ({ x, z, a: 0 })
+  const half = a.w / 2
+  const corner = (r: Section, x: number, z: number): XYZ => [
+    x * half * r[1],
+    r[0],
+    a.l *
+      (0.5 - (z > 0 ? r[2] - profile[1][2] : profile[1][3] - r[3]) / (profile[1][3] - profile[1][2])) *
+      z,
+  ]
+  for (let i = 1; i < profile.length; i++) {
+    const lo = profile[i - 1],
+      hi = profile[i]
+    for (const sign of [-1, 1]) {
+      const center = sign === 1 ? front : rear,
+        radius = sign === 1 ? fw : rw,
+        row = sign === 1 ? 5 : 6
+      b.quad(
+        corner(lo, sign, sign),
+        corner(lo, -sign, sign),
+        corner(hi, -sign, sign),
+        corner(hi, sign, sign),
+        'ffffff',
+        64,
+      )
+      b.mapFace(1536, 1024, [
+        [center - radius * lo[1], lo[row]],
+        [center + radius * lo[1], lo[row]],
+        [center + radius * hi[1], hi[row]],
+        [center - radius * hi[1], hi[row]],
+      ])
+      b.quad(
+        corner(lo, sign, 1),
+        corner(lo, sign, -1),
+        corner(hi, sign, -1),
+        corner(hi, sign, 1),
+        'ffffff',
+        64,
+      )
+      b.mapFace(1536, 1024, [
+        [lo[2], lo[4]],
+        [lo[3], lo[4]],
+        [hi[3], hi[4]],
+        [hi[2], hi[4]],
+      ])
+    }
+  }
+  const roof = profile.at(-1)!
+  b.quad(corner(roof, -1, -1), corner(roof, 1, -1), corner(roof, 1, 1), corner(roof, -1, 1), tint)
+  b.box(p(0, -0.56), roof[0], a.w * 0.62, 0.105, a.l * 0.29, tint)
+  if (kind === 'green') b.box(p(0, a.l / 2 - 0.78), 2.28, 1.16, 0.24, 0.48, tint)
+  b.box(p(0, 0), 0.21, a.w - 0.24, 0.15, a.l - 0.38, '28292a')
   for (const side of [-1, 1]) {
     const edge = side * half
-    const windows = coach ? 9 : 6,
-      pitch = (l - 0.28 - rake) / windows
-    for (let i = 0; i < windows; i++) {
-      const z = -end + 0.14 + (i + 0.5) * pitch
-      const door = side === -1 && i === windows - 1
-      b.box(at(edge - side * 0.051, z), sill + 0.064, 0.042, top - sill - 0.275, pitch - 0.07, glass)
-      b.box(
-        at(edge - side * 0.027, z),
-        top - 0.51,
-        0.019,
-        0.026,
-        pitch - 0.07,
-        coach ? '526870' : '1a2b32',
-      )
-      if (door) {
-        b.box(at(edge, z), 0.33, 0.03, sill - 0.32, pitch - 0.04, black)
-        for (const j of [-1, 1])
-          b.box(at(edge * 1.008, z + j * pitch * 0.23), 0.6, 0.03, sill - 0.65, pitch * 0.36, glass)
-        b.box(at(edge, z), sill, 0.035, top - sill - 0.16, 0.04, black)
-      } else {
-        b.box(at(edge - side * 0.018, z), sill - 0.22, 0.034, 0.155, pitch, trim)
-        b.box(at(edge - side * 0.018, z), sill - 0.31, 0.034, 0.06, pitch, coach ? 'da9419' : 'f9eee4')
-      }
-    }
-    for (const z of [-0.285 * l, 0.285 * l]) {
+    for (const z of coach ? [0.3, -0.252] : kind === 'green' ? [0.35, -0.26] : [0.35, -0.265]) {
+      const wheel = coach ? 0.504 : 0.355
       for (const [r, d, col] of [
         [1, 0.22, '17191c'],
         [0.64, 0.24, 'b5b6b3'],
         [0.39, 0.25, '5d6368'],
         [0.24, 0.26, 'c4c3bc'],
       ] as const)
-        b.round(at(edge - side * 0.112 - d / 2, z), radius, radius * r, radius * r, d, col, 'x', 0, 18)
+        b.round(p(edge - side * 0.086 - d / 2, z * a.l), wheel, wheel * r, wheel * r, d, col, 'x', 0, 20)
     }
-    b.box(at(edge, end - rake - 0.18), top - 0.55, 0.41, 0.04, 0.045, black)
-    b.box(at(edge * 1.16, end - rake - 0.18), top - 0.86, 0.13, 0.34, 0.14, black)
-    const z = side * end
-    b.box(at(0, z), 0.31, w - 0.12, 0.21, 0.09, trim)
-    b.box(at(0, z), 0.53, 0.52, 0.14, 0.024, side === 1 ? 'f8f6e9' : 'f2b31a')
-    for (const x of [-1, 1]) {
-      b.box(at(x * (half - 0.235), z), 0.67, 0.32, 0.18, 0.046, side === 1 ? 'edece0' : 'c6271a')
-      b.box(at(x * (half - 0.235), z), 0.85, 0.32, 0.055, 0.046, 'f38621')
-    }
-    const bottom = side === 1 ? sill - 0.065 : sill
-    const board = (x: number, y: number, depth = 0.015): XYZ => [
-      -x * side,
-      y,
-      z + side * (depth - 0.03) - (side === 1 ? (rake * (y - bottom)) / (top - bottom - 0.16) : 0),
-    ]
-    const panel = (x1: number, x2: number, y1: number, y2: number, col: string, depth: number) => {
-      b.quad(board(x1, y1, depth), board(x2, y1, depth), board(x2, y2, depth), board(x1, y2, depth), col)
-    }
-    const frame = half - 0.06
-    for (const x of [-frame, frame]) {
-      const corner = (y: number): XYZ => [-x * side, y, z - side * (side === 1 ? rake + 0.08 : 0.08)]
-      b.quad(corner(bottom), board(x, bottom, 0), board(x, top - 0.16, 0), corner(top - 0.16), body)
-    }
-    panel(-frame, frame, bottom, top - 0.16, black, 0)
-    const span = frame - 0.064
-    panel(-span, span, bottom + 0.07, top - 0.26, glass, 0.003)
-    panel(-span, span, top - 0.68, top - 0.26, '1c313c', 0.005)
-    if (side === 1) {
-      for (const x of [-span / 2, span / 2]) {
-        b.quad(
-          board(x - 0.34, bottom + 0.11, 0.01),
-          board(x + 0.34, bottom + 0.155, 0.01),
-          board(x + 0.34, bottom + 0.18, 0.01),
-          board(x - 0.34, bottom + 0.135, 0.01),
-          black,
-        )
-      }
-      panel(-0.018, 0.018, bottom, top - 0.61, black, 0.009)
-      for (const x of [-1, 1]) {
-        const cx = x * (half - 0.26)
-        b.box(at(cx, z + 0.018), 0.635, 0.398, 0.267, 0.04, black)
-        for (const dx of [-0.091, 0.091])
-          b.round(at(cx + dx, z + 0.04), 0.771, 0.076, 0.076, 0.022, 'fffadd', 'z')
-        b.box(at(cx, z + 0.036), 0.876, 0.36, 0.044, 0.02, 'ffae28')
-      }
-      b.box(at(0, z + 0.02), 0.503, 0.586, 0.177, 0.024, black)
-      b.box(at(0, z + 0.038), 0.524, 0.534, 0.135, 0.019, 'f3ede4')
-      if (coach)
-        for (let j = 0; j < 4; j++) b.box(at(0, z), 1.04 + j * 0.078, w * 0.82, 0.04, 0.029, '8f999f')
-    }
-    b.quad(
-      board(-0.5, top - 0.65),
-      board(0.5, top - 0.65),
-      board(0.5, top - 0.21),
-      board(-0.5, top - 0.21),
-      'ffffff',
-      58,
-    )
-    for (let i = 0; i < 4; i++) b.box(at(0, z), 0.72 + i * 0.065, w * 0.48, 0.037, 0.03, black)
+    b.box(p(edge, a.l / 2 - 0.48), roof[0] - 0.74, 0.46, 0.045, 0.052, '26282a')
+    b.box(p(edge + side * 0.166, a.l / 2 - 0.48), roof[0] - 0.78, 0.135, 0.31, 0.132, '191e24')
   }
 }

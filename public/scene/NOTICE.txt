@@ -26,3 +26,6 @@ Leafy Grass by Charlotte Baglioni https://polyhaven.com/a/leafy_grass
 Mossy Rock by Rob Tuytel https://polyhaven.com/a/mossy_rock
 Concrete Wall 006 by Charlotte Baglioni and Dario Barresi https://polyhaven.com/a/concrete_wall_006
 https://polyhaven.com/license
+
+The Happy Valley traffic sheet (fleet.webp) is generated game artwork.
+Vehicle liveries, routes and services in the simulation are illustrative.

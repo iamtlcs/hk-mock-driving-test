@@ -82,7 +82,7 @@ export function driveRoute(van, native) {
         stop - track < 36 &&
         s.actors.some(
           (b) =>
-            ['taxi', 'car', 'bus', 'school', 'coach'].includes(b.kind) &&
+            ['taxi', 'car', 'bus', 'school', 'coach', 'green'].includes(b.kind) &&
             Math.cos(b.a - s.pose.a) < -0.8 &&
             forward(s.pose, b) > -4 &&
             forward(s.pose, b) < 65 &&

@@ -48,3 +48,9 @@ The renderer maps these façades and ground floors to fallback building envelope
 ## Hillside materials
 
 [Leafy Grass](https://polyhaven.com/a/leafy_grass) by Charlotte Baglioni, [Mossy Rock](https://polyhaven.com/a/mossy_rock) by Rob Tuytel and [Concrete Wall 006](https://polyhaven.com/a/concrete_wall_006) by Charlotte Baglioni and Dario Barresi are [CC0 assets from Poly Haven](https://polyhaven.com/license). The simulator projects them in metres. A separate local data texture controls the choice of surface. See [the terrain source notice](public/scene/NOTICE.txt) for data credits.
+
+## Happy Valley traffic
+
+`public/scene/fleet.webp` is an original generated texture sheet with side, front and rear views of a school private light bus, green minibus and coach. The Unity player wraps the images around three different vehicle profiles. The route strip is drawn separately in the Happy Valley atlas. The vehicles represent fictional operators.
+
+References for proportions, paint and lettering include [school private light buses](https://www.flickr.com/photos/legoblock/albums/72157675182797514/), [public light buses](https://en.wikipedia.org/wiki/Public_light_bus) and [a Hong Kong coach fleet](https://www.psg.com.hk/fleet). The green minibus destination follows [route 30](https://www.16seats.net/eng/gmb/gh_30.html). The simulator uses only the Sing Woo Road section and models its own headways.

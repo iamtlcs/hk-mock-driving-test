@@ -211,7 +211,7 @@ export class Batch {
       (tile >= 40 && tile <= 50) ||
       tile === 59 ||
       tile === 60 ||
-      (tile >= 61 && tile <= 63)
+      (tile >= 61 && tile <= 64)
     ) {
       this.uv.push(-tile, 0.001, -tile, repeatX, -tile, repeatX, -tile, 0.001)
       // Repeating façade coordinates are stored independently from vertex tint.
@@ -480,7 +480,7 @@ function model(a: Actor, step = 0) {
       b.box(move(p, 0.27), 0.24, 0.07, 0.69, 0.75, 'a78661')
     }
   } else {
-    if (a.kind === 'coach' || a.kind === 'school') schoolBody(b, a)
+    if (a.kind === 'coach' || a.kind === 'school' || a.kind === 'green') schoolBody(b, a)
     else vehicleBody(b, a)
   }
   return b
@@ -1795,7 +1795,14 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   const live = unityWeb(scene, labelsAtlas, cams, screens, onFrame)
   const detailLevel = new AdaptiveDetail(window.innerWidth < 640)
   function inView(a: Actor) {
-    const height = a.kind === 'bus' ? 4.15 : a.kind === 'coach' ? 3.44 : a.kind === 'school' ? 2.58 : 2.3
+    const height =
+      a.kind === 'bus'
+        ? 4.15
+        : a.kind === 'coach'
+          ? 3.44
+          : a.kind === 'school' || a.kind === 'green'
+            ? 2.58
+            : 2.3
     return (
       live
         .physics()
