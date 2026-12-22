@@ -1,3 +1,4 @@
+import { broadwood, onForecourt } from './broadwood'
 import { human, walkFrames, walkScale } from './people'
 import { bluePool, directionPanel, singWoo } from './bluePool'
 import { schoolBody, schoolLabel } from './school'
@@ -1354,6 +1355,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   }
   if (c.van) {
     caroline(path, batch)
+    broadwood(path, batch, plant)
     plant({ x: 146.4, z: 1348, a: 0.67 }, 17, true)
     plant({ x: 133, z: 1287, a: 0.18 }, 15, true)
   }
@@ -1366,7 +1368,11 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
         const p = move(k, j + rand() * 3, i * (10.4 + rand() * 10))
         if (rand() < 0.63 && !inJunction(p)) {
           const size = 9 + rand() * 8
-          if (!(c.van && p.x > 153 && p.x < 211 && p.z > 1250 && p.z < 1348)) plant(p, size)
+          if (
+            !(c.van && onForecourt(p)) &&
+            !(c.van && p.x > 153 && p.x < 211 && p.z > 1250 && p.z < 1348)
+          )
+            plant(p, size)
         }
       }
     }

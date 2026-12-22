@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { routes } from '../src/world'
+import { move, routes, type Pose } from '../src/world'
+import { broadwood } from '../src/broadwood'
 import geometry from '../src/streetMeshes.json'
 
 const valley = routes.find((p) => !p.van)!
@@ -74,4 +75,30 @@ test('light goods skyline includes the curved stands and blocks beyond the old m
       `missing skyline near ${x},${z}`,
     )
   }
+})
+
+test('tram poles, bus shelter and church furniture stay clear of the carriageway', () => {
+  const path = routes.find((p) => p.van)!
+  function check(p: Pose, y: number, width: number, length: number) {
+    if (y > path.height(p) + 3.5) return // overhead supports
+    for (const end of [-length / 2, length / 2])
+      for (const side of [-width / 2, width / 2]) {
+        const corner = move(p, end, side)
+        assert.ok(!path.onRoad(corner), JSON.stringify(corner))
+      }
+  }
+  broadwood(
+    path,
+    () => ({
+      box(p, y, w, _h, l) {
+        check(p, y, w, l)
+      },
+      round(p, y, r, r2) {
+        const diameter = 2 * Math.max(r, r2)
+        check(p, y, diameter, diameter)
+      },
+      quad() {},
+    }),
+    () => {},
+  )
 })
