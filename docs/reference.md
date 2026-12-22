@@ -83,7 +83,13 @@ In **Route & parking**, use **Street landmarks** to preview all six Give Way app
 
 During a drive, drag up or sideways on the windscreen to look around. Release to centre the view. **Page Up** and **Page Down** tilt the view, as does the right stick on a standard gamepad if its vertical axis is free. The mirrors keep their normal angles. See the [close signal on Broadwood Road](broadwood-signal.webp).
 
-The light goods route includes the [Wong Nai Chung Road tramway](wong-nai-chung-tramway.webp) and [steps at St Margaret’s Church](st-margaret-steps.webp). The straight rails follow the Lands Department’s iB1000 tram lines. The shelter, planters, entrance and architectural details are approximations based on street views. The tracks are scenery only. Traffic was hidden for these previews.
+The light goods route includes the [Wong Nai Chung Road tramway](wong-nai-chung-tramway.webp) and [steps at St Margaret’s Church](st-margaret-steps.webp). The straight rails follow the Lands Department’s iB1000 tram lines. The shelter, planters, entrance and architectural details are approximations based on street views. Traffic was hidden for these previews.
+
+<a id="happy-valley-tramway"></a>
+
+The simulation follows the clockwise Happy Valley branch shown on the [Hong Kong Tramways map](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf). Run `python scripts/tram.py /path/to/iB1000` to regenerate the centreline from paired TW rails. The renderer and traffic model share this line. The [Transport Department tram dataset](https://data.gov.hk/en-data/dataset/hk-td-tis_23-routes-fares-geojson/resource/946ffaea-e294-49b9-9ca9-60422747923b) locates Leighton Road, Broadwood Road, Wong Nai Chung Road and Happy Valley Terminus. Each scene simulates only its own section. Traffic density determines fleet size. Speeds and waiting times are simulation estimates.
+
+[Tram on Wong Nai Chung Road](tram-traffic.webp) · [Sing Woo Road signal approach](sing-woo-signal.webp)
 
 The inverted red triangle with GIVE WAY and 讓 follows the [Transport Department’s TS 102 drawing](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=23). Two rows of broken lines and a hollow triangle follow [RM 1013](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=507) and [RM 1115](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=540). These are simulated priority decisions. The individual locations and markings have not been field verified.
 

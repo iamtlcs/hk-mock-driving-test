@@ -45,24 +45,6 @@ export function broadwood(
       }
     }
   }
-  for (let s = 0; s < 256; s += 2) {
-    const q = move(track, s)
-    if (![-1, 1].every((x) => path.onRoad(move(q, 1, x)))) continue
-    strip(q, 2, -1.07, 1.07, 0.014, '978e84')
-    for (const x of [-0.55, 0.55]) {
-      strip(q, 2, x - 0.067, x + 0.067, 0.022, '484440')
-      strip(q, 2, x - 0.024, x + 0.024, 0.025, 'adaaa3')
-    }
-    if (s % 32 === 0) {
-      const pole = move(q, 0, 6.45)
-      if (!path.onRoad(pole)) {
-        batch(pole).round(pole, path.height(pole), 0.095, 0.065, 6.3, '7a8083')
-        batch(pole).box(move(pole, 0, -3.3), path.height(pole) + 5.95, 6.7, 0.065, 0.065, '727a7c')
-      }
-    }
-    strip(q, 2, -0.016, 0.016, 6, '404344')
-  }
-
   // Racecourse service drive and entrance arcade opposite Rose Court.
   const apron = move(track, 139)
   strip(apron, 84, 6.3, 19, 0.105, 'b49d82', 31)

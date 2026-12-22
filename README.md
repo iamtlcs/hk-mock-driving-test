@@ -1,6 +1,6 @@
-# DriveHK
+# 學神 Hodgson
 
-Practise two Hong Kong driving test routes in your browser. DriveHK uses **Unity Web** for the street view, mirrors and vehicle physics. The interface is available in English and Traditional Chinese.
+Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity Web** for the street view, mirrors and vehicle physics. The interface is available in English and Traditional Chinese.
 
 | Vehicle | Practice area | Transmission |
 | --- | --- | --- |
@@ -19,9 +19,9 @@ Use **W / S** to accelerate or brake, **A / D** to steer and **Space** for the h
 
 Press **Esc** to pause or end the drive. Reports and replays stay in your browser. See the [driving guide](docs/driving.md) for manual gears, touch controls and gamepads.
 
-> **For familiarisation only.** DriveHK is unofficial and cannot replace professional driving lessons. The techniques shown may differ from your instructor’s teaching, and the scoring criteria may differ from those your examiner applies. A simulated score cannot predict or guarantee a pass.
+> **For familiarisation only.** Hodgson is unofficial and cannot replace professional driving lessons. The techniques shown may differ from your instructor’s teaching, and the scoring criteria may differ from those your examiner applies. A simulated score cannot predict or guarantee a pass.
 >
-> The routes are reconstructions based on data and rules available on 21 December 2026. Conditions and test requirements may have changed. Follow current Transport Department guidance and your examiner’s instructions. To the extent permitted by law, we accept no responsibility for your test result or for any loss or damage caused by relying on DriveHK.
+> The routes are reconstructions based on data and rules available on 21 December 2026. Conditions and test requirements may have changed. Follow current Transport Department guidance and your examiner’s instructions. To the extent permitted by law, we accept no responsibility for your test result or for any loss or damage caused by relying on Hodgson.
 
 ## Run locally
 
@@ -38,7 +38,7 @@ Open the address printed by Vite, usually [localhost:5173](http://localhost:5173
 
 See the [build and deployment guide](DEPLOYMENT.md) for testing, publishing, troubleshooting and rollback.
 
-[DriveHK on Vercel](https://drivehk.vercel.app/) serves the Unity Web player committed in `public/unity/`. The browser renders the scene and runs the simulation.
+[Hodgson on Vercel](https://drivehk.vercel.app/) serves the Unity Web player committed in `public/unity/`. The browser renders the scene and runs the simulation.
 
 Connect the repository with `main` as the production branch and the repository root as the project directory. [vercel.json](vercel.json) runs `npm ci` and `npm run build`, then serves `dist/`. Enable Web Analytics and Speed Insights in the Vercel dashboard.
 
@@ -46,7 +46,7 @@ Connect the repository with `main` as the production branch and the repository r
 
 ## APIs and data sources
 
-DriveHK bundles its map data with the app. The [import scripts](scripts/) use [Hong Kong’s CSDI APIs](https://portal.csdi.gov.hk/csdi-webpage/apilist) and government datasets to build the streets. Traffic and pedestrians are simulated locally.
+Hodgson bundles its map data with the app. The [import scripts](scripts/) use [Hong Kong’s CSDI APIs](https://portal.csdi.gov.hk/csdi-webpage/apilist) and government datasets to build the streets. Traffic and pedestrians are simulated locally.
 
 <details>
 <summary>Route, driving and map references</summary>
@@ -70,6 +70,10 @@ Government data © Government of the Hong Kong Special Administrative Region. Se
 **Optional Street View** opens via [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started#street-view-action) without a key. The [Maps Embed API](https://developers.google.com/maps/documentation/embed/embedding-map) uses the optional `VITE_GOOGLE_MAPS_EMBED_KEY` for inline previews. Opening either view sends the simulated location and heading to Google.
 
 [Driving guide and full controls](docs/driving.md) · [Technical reference](docs/reference.md) · [Artwork credits](ARTWORK.md)
+
+### Happy Valley tramway
+
+Trams follow the clockwise Happy Valley branch on the [Hong Kong Tramways route map](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf). The track geometry comes from the Lands Department’s iB1000 rail lines, and the stop locations come from the [Transport Department’s tram dataset](https://data.gov.hk/en-data/dataset/hk-td-tis_23-routes-fares-geojson/resource/946ffaea-e294-49b9-9ca9-60422747923b). Speeds and waiting times are simulated. See [how the track is generated](docs/reference.md#happy-valley-tramway).
 
 ## Drive history and video clips
 

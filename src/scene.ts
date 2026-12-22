@@ -1,3 +1,5 @@
+import { tramway, tramBody } from './tramScene'
+import { signalPoles, signalSight } from './signalSight'
 import { broadwood, onForecourt } from './broadwood'
 import { human, walkFrames, walkScale } from './people'
 import { bluePool, directionPanel, singWoo } from './bluePool'
@@ -186,6 +188,17 @@ function atlas(van: boolean, names: { name: string; zh: string }[]) {
     schoolLabel(ctx)
     directionPanel(ctx)
   }
+  // Atlas cell 26, formerly a plain white number plate.
+  ctx.save()
+  ctx.fillStyle = '#142422'
+  ctx.fillRect(1024, 1536, 512, 256)
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#ffdf91'
+  ctx.font = 'bold 114px HK'
+  ctx.fillText('跑馬地', 1280, 1663)
+  ctx.font = 'bold 55px Arial'
+  ctx.fillText('HAPPY VALLEY', 1280, 1750, 469)
+  ctx.restore()
   return texture
 }
 export type XYZ = [number, number, number]
@@ -316,6 +329,10 @@ function model(a: Actor, step = 0) {
     return b
   }
   b.plane(p, 0.017, w * 1.42, l * 1.23, 'ffffff', 33)
+  if (a.kind === 'tram') {
+    tramBody(b)
+    return b
+  }
   if (a.kind === 'cone') {
     b.box(p, 0, 0.34, 0.05, 0.34, '292d34')
     b.round(p, 0.05, 0.145, 0.082, 0.29, 'f85712')
@@ -531,7 +548,7 @@ function vehicleBody(b: Batch, a: Actor) {
     b.box(move(p, 2.544), 0.53, 1.68, 0.37, 0.081, '272a2e')
     for (let j = 0; j < 4; j++) b.box(move(p, 2.597), 0.53 + j * 0.09, 1.19, 0.025, 0.027, 'a2a7a9')
     b.round(move(p, 2.59), 0.712, 0.074, 0.074, 0.055, 'ccd1d1', 'z')
-    b.box(move(p, 2.61), 0.35, 0.51, 0.144, 0.036, 'ffffff', 37)
+    b.box(move(p, 2.61), 0.35, 0.51, 0.144, 0.036, 'ffffff')
     for (let sign of [-1, 1]) {
       b.box(move(p, 2.568, 0.745 * sign), 0.605, 0.36, 0.245, 0.08, 'ced4d4')
       b.box(move(p, 2.61, 0.88 * sign), 0.61, 0.066, 0.15, 0.022, 'd49846')
@@ -606,7 +623,7 @@ function vehicleBody(b: Batch, a: Actor) {
     }
   }
   if (!van) b.box(move(p, -l * 0.502), 0.34, 0.48, 0.14, 0.022, 'ffffff', 36)
-  if (!taxi && !van && !bus) b.box(move(p, l * 0.502), 0.276, 0.46, 0.147, 0.02, 'ffffff', 37)
+  if (!taxi && !van && !bus) b.box(move(p, l * 0.502), 0.276, 0.46, 0.147, 0.02, 'ffffff')
   if (bus) {
     b.box(move(p, l * 0.5 + 0.012), 2.4, 2.12, 0.64, 0.045, 'ffffff', 39)
     b.box(move(p, l * 0.5 + 0.01), 0.685, 0.78, 0.21, 0.035, '1e3262')
@@ -872,6 +889,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       )
     }
   }
+  const obscuresSignal = signalSight(path)
   const plant = (p: Pose, size: number, mapped = false, forest = false) => {
     if (
       path.onRoad(p) ||
@@ -915,8 +933,11 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
     planted.push(p)
     const b = batch(p),
       y = (forest ? forestFloor(p, c.van, path.height, fine) : path.height(p)) - 0.92
-    drawTree(b, p, y, size)
+    // Consume the same tint sample so filtering never reshuffles other trees.
+    if (obscuresSignal(p, size)) rand()
+    else drawTree(b, p, y, size)
   }
+  tramway(path, batch)
   if (c.van) stadiumEnd(path, batch)
   else {
     hawthornEnd(path, batch)
@@ -1573,20 +1594,8 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       prioritySign(b, p, path.height(p) + 2.16, give)
     }
     if (k.kind === 'light') {
-      const slip = k.line?.id === 980355,
-        branch = k.line?.id === 980354
-      const poles = slip
-        ? [
-            { x: 120.8, z: 1348.4, a: k.a },
-            { x: 126.15, z: 1352.37, a: k.a },
-          ]
-        : branch
-          ? [
-              { x: 127.1, z: 1352.58, a: k.a },
-              { x: 132.71, z: 1350.64, a: k.a },
-            ]
-          : [move(k, 1, -left - 0.39)]
-      for (const p of poles) {
+      const slip = k.line?.id === 980355
+      for (const p of signalPoles(path, k)) {
         const b = batch(p),
           y = path.height(p)
         b.round(p, y, 0.082, 0.061, 3.94, k.line ? '777d80' : '3a3c3f')
@@ -1758,13 +1767,15 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   const detailLevel = new AdaptiveDetail(window.innerWidth < 640)
   function inView(a: Actor) {
     const height =
-      a.kind === 'bus'
-        ? 4.15
-        : a.kind === 'coach'
-          ? 3.44
-          : a.kind === 'school' || a.kind === 'green'
-            ? 2.58
-            : 2.3
+      a.kind === 'tram'
+        ? 6
+        : a.kind === 'bus'
+          ? 4.15
+          : a.kind === 'coach'
+            ? 3.44
+            : a.kind === 'school' || a.kind === 'green'
+              ? 2.58
+              : 2.3
     return (
       live
         .physics()

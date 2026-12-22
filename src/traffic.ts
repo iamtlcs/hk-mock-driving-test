@@ -1,3 +1,4 @@
+import { trackAt, tramStops, tramRange } from './tram'
 import type { NativePhysics } from './nativePhysics'
 import {
   type Path,
@@ -13,7 +14,8 @@ import {
   lane,
 } from './world'
 export type Actor = Pose & {
-  kind: 'taxi' | 'bus' | 'school' | 'coach' | 'green' | 'van' | 'walker' | 'cart' | 'car' | 'cone'
+  kind:
+    'tram' | 'taxi' | 'bus' | 'school' | 'coach' | 'green' | 'van' | 'walker' | 'cart' | 'car' | 'cone'
   id?: number
   parkedAt?: number
   style?: number
@@ -24,6 +26,7 @@ export type Actor = Pose & {
   v: number
 }
 const shape = {
+  tram: [2, 8.8],
   taxi: [1.72, 4.5],
   van: [1.94, 5.2],
   bus: [2.45, 10.5],
@@ -357,6 +360,7 @@ export class Fleet {
     private seed = 0,
     private level: TrafficLevel = 'medium',
   ) {}
+  private trams: { s: number; dwell: number; current?: Actor }[] = []
   private trips: Trip[] = []
   private fork: ReturnType<typeof forkTraffic> = []
   private flow?: ReturnType<typeof alongRoute>
@@ -383,6 +387,12 @@ export class Fleet {
     native?: NativePhysics,
   ) {
     if (this.first) {
+      const [start, end] = tramRange(path.van)
+      const count = this.level === 'low' ? 1 : this.level === 'high' ? 3 : 2
+      this.trams = Array.from({ length: count }, (_, i) => ({
+        s: start + ((end - start) * (i + 0.15 + ((this.seed >>> 0) % 1000) / 2000)) / count,
+        dwell: 0,
+      }))
       this.trips = schedules(path, this.seed, this.level)
       this.fork = forkTraffic(path)
       this.flow = alongRoute(path, this.level, this.seed ^ 0xa58285c3)
@@ -460,9 +470,64 @@ export class Fleet {
       for (const b of reserved) if (conflicts(a, b)) return false
       return !occupied.some((b) => conflicts(a, b))
     }
+    for (const tram of this.trams) if (tram.current) reserved.add(tram.current)
     const crossings = people.filter((a) => a.crossing !== undefined)
     for (const a of crossings) if (clear(a)) occupied.push(a)
     const busy = path.crossings.filter((c) => crossings.some((a) => a.crossing === c.id && a.v > 0))
+
+    // Tram progress is a single distance along the track. Even a blocked
+    // tram must queue here rather than taking the car passing path.
+    const [trackStart, trackEnd] = tramRange(path.van)
+    for (const [index, t] of this.trams.entries()) {
+      const current = t.current
+      if (current) reserved.delete(current)
+      if (current && t.s >= trackEnd - 5 && !seen(current)) {
+        t.current = undefined
+        t.s = trackStart + 5
+        t.dwell = 0
+        continue
+      }
+      const body = current ?? actor('tram', trackAt(t.s))
+      if (!current && (!clear(body) || (this.first ? dist(body, driver) < 14 : seen(body)))) continue
+      const ahead = (m: number) => trackAt(t.s + m)
+      const stop = tramStops.find((s) => s > t.s + 0.001) ?? Infinity
+      let room = Math.min(stop - t.s, trackEnd - 5 - t.s, available(body, ahead))
+      // Project the tram body through curves. Test the existing traffic
+      // reservations before cars take their next step.
+      for (const b of [...reserved, ...occupied]) {
+        if (dist(body, b) > 36) continue
+        const gap = clearance(body, body.w, body.l, b)
+        for (let m = 1; m <= Math.min(24, room + 2); m++) {
+          const future = clearance(ahead(m), body.w, body.l, b)
+          if (future < 0.4 && future < gap) {
+            room = Math.min(room, Math.max(0, m - 2))
+            break
+          }
+        }
+      }
+      const bend = Math.cos(ahead(12).a - body.a) < 0.94
+      const v =
+        t.dwell > time
+          ? 0
+          : Math.min(
+              bend ? 4 : 6.4,
+              (current?.v ?? 0) + dt * 1.05,
+              Math.sqrt(3 * Math.max(0, room)),
+              dt > 0 ? room / dt : 0,
+            )
+      const next = t.s + Math.max(0, v) * dt
+      const arrived = next >= stop - 0.001
+      const proposal = {
+        ...actor('tram', trackAt(arrived ? stop : next), arrived ? 0 : v),
+        id: -1000 - index,
+      }
+      if (clear(proposal)) {
+        t.current = proposal
+        t.s = arrived ? stop : next
+        if (arrived) t.dwell = time + (stop === tramStops.at(-1) ? 20 : 7)
+      } else if (current) t.current = { ...current, v: 0 }
+      if (t.current) occupied.push(t.current)
+    }
 
     for (const [i, t] of this.fork.entries()) {
       const current = t.current
@@ -588,6 +653,15 @@ export class Fleet {
       if (!current && dist(body, driver) < 14) continue
       const front = t.s + body.l / 2
       let room = available(body, (m) => at(t.s + m))
+      for (const { current: tram } of this.trams) {
+        if (!tram || dist(body, tram) > 36) continue
+        for (let m = 1; m <= Math.min(24, room + 2); m++) {
+          if (clearance(at(t.s + m), body.w, body.l, tram) < 0.25) {
+            room = Math.min(room, Math.max(0, m - 2))
+            break
+          }
+        }
+      }
       for (let i = 1; i < flow.slots.length; i++) {
         const b = flow.slots[(index + i) % flow.slots.length]
         if (!b.current) continue

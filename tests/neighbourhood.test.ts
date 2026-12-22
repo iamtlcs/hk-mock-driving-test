@@ -1,3 +1,4 @@
+import { tramway } from '../src/tramScene'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { move, routes, type Pose } from '../src/world'
@@ -87,18 +88,16 @@ test('tram poles, bus shelter and church furniture stay clear of the carriageway
         assert.ok(!path.onRoad(corner), JSON.stringify(corner))
       }
   }
-  broadwood(
-    path,
-    () => ({
-      box(p, y, w, _h, l) {
-        check(p, y, w, l)
-      },
-      round(p, y, r, r2) {
-        const diameter = 2 * Math.max(r, r2)
-        check(p, y, diameter, diameter)
-      },
-      quad() {},
-    }),
-    () => {},
-  )
+  const batch: Parameters<typeof broadwood>[1] = () => ({
+    box(p, y, w, _h, l) {
+      check(p, y, w, l)
+    },
+    round(p, y, r, r2) {
+      const diameter = 2 * Math.max(r, r2)
+      check(p, y, diameter, diameter)
+    },
+    quad() {},
+  })
+  broadwood(path, batch, () => {})
+  tramway(path, batch)
 })
