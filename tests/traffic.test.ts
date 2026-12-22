@@ -149,7 +149,8 @@ for (const [van, position] of [
     (van ? 'So Kon Po' : 'Happy Valley') +
       ' oncoming traffic brakes for a centre-line obstruction and resumes',
     () => {
-      const s = new Session({ ...defaults, van })
+      // Select a repeatable approach with a moving car 15–21 m away.
+      const s = new Session({ ...defaults, van }, undefined, van ? 11 : 6)
       s.pose = s.path.laneAt(position, 0)
       s.progress = position
       s.inView = () => true
@@ -206,13 +207,26 @@ test('Happy Valley school vehicles and green minibuses travel the Sing Woo corri
     )
     const { start, end } = s.path.busRuns[0]
     assert.equal(s.path.legs.findLast((l) => l.s <= start)?.name, 'Sing Woo Road')
+    s.inView = () => true
+    let turned = false
     const corridor = []
     for (let d = start; d <= end; d += 0.5) corridor.push(s.path.laneAt(d, 2.16))
     for (let i = 1; i <= 700; i++) {
       s.time = i * 0.1
       s.traffic()
       for (const a of s.actors.filter(localFleet)) {
-        assert.ok(corridor.some((p) => dist(p, a) < 1.1))
+        if (a.kind === 'green') {
+          assert.ok(a.z < 403 && a.x < 377, 'route 30 left its shared section')
+          if (a.x < 241) {
+            assert.ok(
+              Math.abs(a.z - (333.3 + (a.x - 83) * (a.x < 83 ? 0.282 : 0.382))) < 1.5,
+              'expected Village Road',
+            )
+            turned = true
+          }
+        } else if (a.x < 181) {
+          assert.ok(a.x < 0 || a.z < 491, 'missed King Kwong Street')
+        } else assert.ok(corridor.some((p) => dist(p, a) < 1.1))
         if (i === 30)
           assert.ok(
             dist(
@@ -222,5 +236,57 @@ test('Happy Valley school vehicles and green minibuses travel the Sing Woo corri
           )
       }
     }
+    assert.ok(turned, 'minibus did not turn off Sing Woo')
   }
 })
+
+for (const path of routes) {
+  const name = path.van ? 'So Kon Po' : 'Happy Valley'
+  test(name + ' traffic levels vary moving and parked vehicles while preserving seeded retries', () => {
+    for (const seed of [0, 19, 315, 944768, 4294967295]) {
+      const drives = (['low', 'medium', 'high'] as const).map(
+        (traffic) => new Session({ ...defaults, van: path.van, traffic }, undefined, seed),
+      )
+      for (const [i, s] of drives.entries()) {
+        assert.equal(s.report().c.traffic, s.c.traffic)
+        const cars = (d: Session) =>
+          d.actors.filter((a) => a.id !== undefined && a.id >= 0 && a.v > 0).length
+        if (i > 0) {
+          assert.ok(cars(s) > cars(drives[i - 1]))
+          assert.ok(s.parked.length > drives[i - 1].parked.length)
+        }
+        const original = structuredClone(s.parked)
+        s.reset(6)
+        assert.deepEqual(s.parked, original)
+        for (const a of s.parked) {
+          assert.ok(path.controls.every((c) => dist(c, a) >= 18))
+          for (const k of [-1, 1]) assert.ok(path.onRoad(move(a, (k * a.l) / 2, -a.w / 2)))
+        }
+      }
+    }
+    const parking = (seed: number) =>
+      new Session({ ...defaults, van: path.van }, undefined, seed).parked.map((a) => a.parkedAt)
+    assert.notDeepEqual(parking(101), parking(123))
+    const entry = parking(101)[0]!
+    const practice = new Session({ ...defaults, van: path.van, yard: false }, entry, 101)
+    assert.equal(practice.progress, entry)
+    assert.ok(practice.parked.every((a) => dist(practice.pose, a) >= 12))
+  })
+  test(
+    name + ' continuous oncoming traffic clears the original lane endpoints even when visible',
+    () => {
+      const s = new Session({ ...defaults, van: path.van, traffic: 'high' })
+      s.inView = () => true
+      const ids = s.actors.filter((a) => a.id !== undefined && a.id >= 0).map((a) => a.id)
+      const ends = path.van ? [109, 533, 540, 1224] : [1160, 1167]
+      for (let i = 1; i <= 1600; i++) {
+        s.time = i / 10
+        s.traffic()
+      }
+      for (const id of ids) {
+        const a = s.actors.find((a) => a.id === id)!
+        assert.ok(a && ends.every((end) => dist(path.at(end), a) > 35), a.kind + ' stalled on approach')
+      }
+    },
+  )
+}

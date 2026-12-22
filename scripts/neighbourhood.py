@@ -67,6 +67,25 @@ def district(full, road, margins, streets, car):
             surveyed = faces(window, margins, streets)
             core = window.buffer(-5).intersection(near)
             merged = merged.difference(core).union(surveyed.intersection(core))
+    else:
+        # The carriageways split at the end of Leighton. The surface
+        # margin has a break under the flyover. Carry the eastbound
+        # lane through it using the TD 8X track into the next block.
+        east = sh.LineString(
+            [
+                (177.5, 1396.2),
+                (179.2, 1402.7),
+                (204.3, 1428.9),
+                (209.5, 1436.6),
+                (213.8, 1452.4),
+                (213.7, 1463.1),
+                (214.3, 1489.7),
+                (215.1, 1523.1),
+                (215.6, 1541.2),
+            ]
+        ).buffer(3.4)
+        merged = merged.union(east)
+        near = near.union(east)
     merged = merged.buffer(0.45).buffer(-0.45).simplify(0.066)
     # Separate far mesh avoids adding every district kerb to collision queries.
     beyond = surface.difference(near).simplify(0.18)

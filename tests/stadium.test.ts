@@ -18,7 +18,7 @@ test('Stadium Path ends at the short apron and the four angled bays follow the k
     assert.ok(projection > 2.4 && projection < 2.65)
   }
   const s = new Session({ ...defaults, van: true }, 2064)
-  const parked = s.actors.find((a) => a.kind === 'van' && a.style === 1)!
+  const parked = s.actors.find((a) => a.kind === 'van' && a.style === 1 && a.parkedAt === undefined)!
   assert.ok(insideBox(parked, bays.find((b) => b.id === '913A')!.corners))
 })
 

@@ -12,9 +12,9 @@ export function schoolLabel(ctx: CanvasRenderingContext2D) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = 'bold 132px HK, sans-serif'
-  ctx.fillText('30 跑馬地 ↔ 銅鑼灣', 256, 84, 490)
+  ctx.fillText('30 銅鑼灣（蘭芳道）', 256, 84, 490)
   ctx.font = 'bold 86px Arial'
-  ctx.fillText('HAPPY VALLEY – CAUSEWAY BAY', 256, 201, 484)
+  ctx.fillText('CAUSEWAY BAY · LAN FONG ROAD', 256, 201, 484)
   ctx.restore()
 }
 
@@ -119,6 +119,12 @@ export function schoolBody(b: Batch, a: Actor) {
   b.box(p(0, 0), 0.21, a.w - 0.24, 0.15, a.l - 0.38, '28292a')
   for (const side of [-1, 1]) {
     const edge = side * half
+    if (kind === 'green' && side > 0) {
+      // The offside shares the nearside photograph. Keep the destination
+      // legible when the vehicle turns across the driver's view.
+      const x = edge + 0.012
+      b.quad([x, 0.68, -1.22], [x, 0.68, 0.78], [x, 1.12, 0.78], [x, 1.12, -1.22], 'ffffff', 58)
+    }
     for (const z of coach ? [0.3, -0.252] : kind === 'green' ? [0.35, -0.26] : [0.35, -0.265]) {
       const wheel = coach ? 0.504 : 0.355
       for (const [r, d, col] of [

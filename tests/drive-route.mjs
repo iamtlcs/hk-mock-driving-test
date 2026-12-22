@@ -1,8 +1,8 @@
 // Drive with normal controls. This checks reachability, not exam scores or observations.
 import { defaults, move, lane, lateral, forward, dist, angle, phase } from '../src/world.ts'
 import { Session, clearance } from '../src/sim.ts'
-export function driveRoute(van, native) {
-  const s = new Session({ ...defaults, manual: false, van }),
+export function driveRoute(van, native, traffic = 'medium', seed = 0) {
+  const s = new Session({ ...defaults, manual: false, van, traffic }, undefined, seed),
     p = s.path
   if (native) {
     s.native = native
@@ -14,21 +14,11 @@ export function driveRoute(van, native) {
   let track = 6,
     stops = new Set(),
     wait = 0
-  // [position along route, lateral passing target] for the parked vans.
-  const passes = van
-    ? [
-        [51, 0],
-        [245, 0],
-        [472, 0],
-        [917, 0],
-        [1440, 0],
-      ]
-    : [
-        [51, 0.35],
-        [440, 0.35],
-        [917, -0.32],
-        [1690, -0.2],
-      ]
+  // Fit the passing trajectory to the actual parked body in this drive.
+  const passes = s.parked.map((a) => [
+    a.parkedAt,
+    Math.max(lane, lateral(p.laneAt(a.parkedAt, 0), a) + (a.w + s.drive.v.width) / 2 + 0.66),
+  ])
   const aim = (t) => {
     let x = lane
     for (const [a, d] of passes) {
@@ -76,6 +66,21 @@ export function driveRoute(van, native) {
     const straight = aim(track + 14)
     if (Math.abs(angle(straight.a - s.pose.a)) > 0.18) desired = 3.1
     if (track > end - 5) desired = 0
+    // At the first junction allow the crossing and the lane we are
+    // turning across to clear before moving off from the stop line.
+    const first = p.controls[0].s
+    if (
+      track < first &&
+      first - track < 13 &&
+      s.actors.some((b) => {
+        if (b.kind === 'walker')
+          return b.crossing !== undefined && b.v > 0 && dist(b, p.at(first + 5)) < 9
+        if (van || b.id === undefined || b.v < 0.1) return false
+        const fork = p.at(first + 10)
+        return dist(b, fork) < 9 + b.v * 7.5 && forward(b, fork) > -4 && Math.abs(lateral(b, fork)) < 7
+      })
+    )
+      desired = Math.min(desired, Math.sqrt(Math.max(0, first - track - s.drive.v.length / 2 - 1) * 3.5))
     for (const [stop] of passes) {
       if (
         stop - track > 10 &&
@@ -121,7 +126,7 @@ export function driveRoute(van, native) {
       analog: true,
       steer: Math.min(1, Math.max(-1, wheel / 0.61)),
       clutch: 0,
-      brake: desired < 0.1 && v < 0.15 ? 1 : Math.max(0, Math.min(1, (v - desired) * 0.95)),
+      brake: desired < 0.1 && v < 0.55 ? 1 : Math.max(0, Math.min(1, (v - desired) * 0.95)),
       throttle: Math.min(1, Math.max(0, (desired - v) * 1.3)),
     }
     for (let j = 0; j < 6; j++) s.step()

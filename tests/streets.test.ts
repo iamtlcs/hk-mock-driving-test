@@ -32,7 +32,7 @@ test('Street View follows the selected road position and bearing, without sendin
 for (const path of routes) {
   const config = { ...defaults, van: path.van }
   const road = path.van ? 'Leighton Road' : 'Sing Woo Road'
-  test('Oncoming 8X stays on ' + road + ' across repeated runs', () => {
+  test('Oncoming 8X follows ' + road + ' then takes its mapped exit across repeated runs', () => {
     const session = new Session(config)
     let count = 0
     for (let tick = 0; tick < 480; tick++) {
@@ -44,6 +44,20 @@ for (const path of routes) {
         assert.notEqual(path.name(seg.leg, false), 'Stadium Path')
         if (a.kind !== 'bus') continue
         count++
+        // The eastbound 8X continues beyond the slip. In Happy Valley
+        // the westbound service leaves Sing Woo via King Kwong Street.
+        if (path.van && a.x > 101) {
+          assert.ok(path.onRoad(a))
+          assert.ok(a.x > 170 || (a.z > 1357 && a.z < 1394))
+          continue
+        }
+        if (!path.van && a.x < 177) {
+          assert.ok(a.z < 492)
+          assert.ok(
+            a.x > 169 ? path.onRoad(a) : a.x < 25 || Math.abs(a.z - (480.8 + 0.384 * (a.x - 150))) < 5,
+          )
+          continue
+        }
         assert.equal(path.name(seg.leg, false), road)
         assert.ok(Math.cos(a.a - seg.a) < -0.8)
         assert.equal(seg.oneWay, false)

@@ -1,6 +1,7 @@
 import type { NativePhysics } from './nativePhysics'
 import {
   type Path,
+  type TrafficLevel,
   type Pose,
   clamp,
   dist,
@@ -14,6 +15,7 @@ import {
 export type Actor = Pose & {
   kind: 'taxi' | 'bus' | 'school' | 'coach' | 'green' | 'van' | 'walker' | 'cart' | 'car' | 'cone'
   id?: number
+  parkedAt?: number
   style?: number
   lift?: number
   crossing?: number
@@ -67,8 +69,9 @@ type Trip = {
   s: number
   speed: number
   next: number
-  exit?: (s: number) => Pose
-  continuation?: { start: number; offset: number }
+  exit?: Exit
+  style?: number
+  continuation?: { offset: number }
   joined?: boolean
   current?: Actor
   hiddenSince?: number
@@ -80,7 +83,9 @@ type Trip = {
 function carolineExit(path: Path, start: number) {
   const fork = path.legs.find((l) => l.name === 'Eastern Hospital Road')!.s
   const returnAt = path.segs.find((k) => k.s > start + 100 && dist(k, path.at(start)) < 0.05)!.s
-  const links = path.roads.filter((k) => k.link && path.links[k.leg].name === 'Caroline Hill Road')
+  const links = path.roads.filter(
+    (k) => k.link && path.links[k.leg].name === 'Caroline Hill Road' && !path.links[k.leg].role,
+  )
   function sample(t: number) {
     if (t < fork) return path.at(t)
     let d = t - fork
@@ -90,7 +95,8 @@ function carolineExit(path: Path, start: number) {
     }
     return links.at(-1)!.end
   }
-  return (s: number) => {
+  const limit = start + returnAt - fork - 285
+  const at = (s: number) => {
     const t = returnAt + start - s
     if (t < fork - 6) return path.laneAt(t, -2.16)
     const a = sample(t - 3),
@@ -103,12 +109,85 @@ function carolineExit(path: Path, start: number) {
     }
     return move(center, 0, -2.16)
   }
+  return { turn: start + 10, limit, at }
 }
 
-function schedules(path: Path, seed: number) {
+// Continue along adjoining streets instead of stopping at the last
+// two-way segment. Points are lane centres in the local iB1000 grid.
+const leightonEast = [
+  [177.5, 1396.2],
+  [179.2, 1402.7],
+  [204.3, 1428.9],
+  [209.5, 1436.6],
+  [213.8, 1452.4],
+  [213.7, 1463.1],
+  [214.3, 1489.7],
+  [215.1, 1523.1],
+  [215.5, 1538],
+]
+type Exit = { turn: number; limit: number; at: (s: number) => Pose }
+function departures(path: Path) {
+  function branch(turn: number, points: number[][]): Exit {
+    const p = path.laneAt(turn, 2.16),
+      q = move(p, -4)
+    const line = roadPath([[p.x, p.z], [q.x, q.z], ...points])
+    return { turn, limit: turn - line.length, at: (s) => line.at(turn - s) }
+  }
+  if (!path.van) {
+    // Route 30 outbound from Holly joins Sing Woo from Hawthorn,
+    // then turns left into Village Road, before King Kwong Street.
+    const village = branch(1294, [
+      [255.3, 394.1],
+      [252.5, 396.3],
+      [248.5, 396.6],
+      [83, 333.3],
+      [56, 325.7],
+    ])
+    const kingKwong = branch(1173, [
+      [175, 485.8],
+      [170.6, 487],
+      [166.5, 486.7],
+      [150, 480.8],
+      [41, 439],
+      [19, 430.8],
+      [16, 430.7],
+      [12, 435],
+      [2, 450],
+      [-12, 469],
+      [-47, 506],
+    ])
+    return (t: Trip) => (t.kind === 'green' ? village : kingKwong)
+  }
+  const leighton = branch(546, [
+    [108, 1372.5],
+    [126, 1363.9],
+    [132, 1363.2],
+    [139, 1365.1],
+    [151, 1371],
+    ...leightonEast,
+  ])
+  const wong = branch(1237, [
+    [-22, 1008.2],
+    [-26, 1010.4],
+    [-30, 1010.8],
+    [-33.5, 1009.5],
+    [-35.5, 1006],
+    [-34.6, 1002],
+    [-18, 965],
+    [-7, 944],
+    [26, 867],
+    [71, 764],
+  ])
+  const caroline = carolineExit(path, path.legs.find((l) => l.name === 'Caroline Hill Road')!.s)
+  return (t: Trip) => (t.start < 400 ? caroline : t.start < 800 ? leighton : wong)
+}
+
+function schedules(path: Path, seed: number, level: TrafficLevel) {
   // Each drive samples once. Pausing or drawing more frames never changes a trip.
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
 
+  const spacing = level === 'low' ? 205 : level === 'high' ? 66 : 115
+  const delay = level === 'low' ? 1.8 : level === 'high' ? 0.6 : 1
   const runs: { start: number; end: number; carsOnly: boolean }[] = []
   for (const k of path.segs) {
     if (k.oneWay || path.repeated.has(k)) continue
@@ -117,19 +196,17 @@ function schedules(path: Path, seed: number) {
     else runs.push({ start: k.s, end: k.s + k.len, carsOnly: path.carsOnly.has(k) })
   }
   const trips: Trip[] = []
-  // Keep existing vehicle IDs and seeded headways stable across the fleet upgrade.
-  let minibus: (() => void) | undefined
   for (const { start, end } of path.busRuns) {
-    const add = (kind: Trip['kind'], fraction: number, base: number, wait: number) => {
+    const add = (kind: Trip['kind'], fraction: number, base: number, wait: number, entry = end) => {
       const cruise = base * (0.9 + 0.2 * random())
       trips.push({
         start,
-        end,
+        end: entry,
         kind,
-        s: start + (end - start) * (fraction + 0.024 * (random() - 0.5)),
+        s: start + (end - start) * (fraction + 0.09 * (random() - 0.5)),
         speed: cruise,
         cruise,
-        interval: wait * (0.8 + 0.4 * random()),
+        interval: kind === 'green' ? wait + 120 * random() : wait * (0.8 + 0.4 * random()),
         next: 0,
       })
     }
@@ -139,31 +216,28 @@ function schedules(path: Path, seed: number) {
     if (!path.van && path.legs.findLast((l) => l.s <= start)?.name === 'Sing Woo Road') {
       add('school', 0.245, 6.1, 42)
       add('coach', 0.45, 5.35, 65)
-      minibus = () => add('green', 0.836, 6.25, 18)
+      // Only the stretch from Hawthorn to Village Road is shared with
+      // the oncoming 30. Do not respawn it at the Holly Road junction.
+      add('green', 0.607, 6.25, 360, 1495)
     }
   }
   for (const { start, end, carsOnly } of runs) {
-    // A short gap between one-way streets cannot support a traffic stream.
-    if (end - start < 65) continue
-    const exit =
-      path.van && path.legs.find((l) => l.name === 'Caroline Hill Road')?.s === start
-        ? carolineExit(path, start)
-        : undefined
+    // The centre approaches end at a turning head with no through exit.
+    if (end - start < 65 || start === 0) continue
     // After the Blue Pool hairpin the two Sing Woo traversals coincide.
     // Use the road's shared end point, independent of the bus service.
     const shared =
       !path.van && start > 250 && start < 270
         ? runs.find((r) => r.start > end && dist(path.at(r.end), path.at(start)) < 0.05)
         : undefined
-    const continuation = shared ? { start: shared.start, offset: shared.end - start } : undefined
-    const count = Math.ceil((end - start) / 115)
+    const continuation = shared ? { offset: shared.end - start } : undefined
+    const count = Math.ceil((end - start) / spacing)
     for (let i = 0; i < count; i++) {
-      const s = end - ((i + 0.2 + (random() - 0.5) * 0.19) * (end - start)) / count
+      const s = end - ((i + 0.12 + random() * 0.65) * (end - start)) / count
       const cruise = 6.0 + random() * 2.15
       trips.push({
         start,
         end,
-        exit,
         continuation,
         s,
         kind: carsOnly || random() < 0.52 ? 'car' : 'taxi',
@@ -174,13 +248,18 @@ function schedules(path: Path, seed: number) {
       })
     }
   }
-  minibus?.()
+  const exitFor = departures(path)
+  for (const trip of trips) {
+    trip.exit = exitFor(trip)
+    if (trip.kind === 'car') trip.style = random() < 0.5 ? 1 : 0
+    if (trip.kind !== 'green') trip.interval *= delay
+  }
   return trips
 }
 
 // Short trips through the two arms outside the itinerary. Interpolate the
 // vehicle heading over its wheelbase so turns do not snap at waypoints.
-function junctionTrip(kind: 'car' | 'taxi', points: number[][], key?: number) {
+function roadPath(points: number[][]) {
   const legs = points.slice(1).map(([u, v], i) => {
     const [x, z] = points[i]
     return { x, z, a: Math.atan2(u - x, v - z), length: Math.hypot(u - x, v - z) }
@@ -203,7 +282,10 @@ function junctionTrip(kind: 'car' | 'taxi', points: number[][], key?: number) {
       a: Math.atan2(b.x - a.x, b.z - a.z),
     }
   }
-  return { kind, key, length, at, d: 0, current: undefined as Actor | undefined }
+  return { length, at }
+}
+function junctionTrip(kind: 'car' | 'taxi', points: number[][], key?: number) {
+  return { kind, key, ...roadPath(points), d: 0, current: undefined as Actor | undefined }
 }
 function forkTraffic(path: Path) {
   if (!path.van) return []
@@ -220,8 +302,7 @@ function forkTraffic(path: Path) {
         [138.7, 1363.3],
         [146.2, 1366.4],
         [152.2, 1370.9],
-        [180, 1400.1],
-        [201, 1420.5],
+        ...leightonEast,
       ],
       key,
     ),
@@ -234,6 +315,10 @@ function forkTraffic(path: Path) {
       [145.3, 1253],
       [144.8, 1245],
       [143, 1219],
+      [142, 1203],
+      [139, 1186],
+      [126, 1142],
+      [110, 1090],
     ]),
   ]
 }
@@ -243,7 +328,10 @@ function conflicts(a: Actor, b: Actor) {
 }
 
 export class Fleet {
-  constructor(private seed = 0) {}
+  constructor(
+    private seed = 0,
+    private level: TrafficLevel = 'medium',
+  ) {}
   private trips: Trip[] = []
   private fork: ReturnType<typeof forkTraffic> = []
   private queueSince = -1
@@ -269,7 +357,7 @@ export class Fleet {
     native?: NativePhysics,
   ) {
     if (this.first) {
-      this.trips = schedules(path, this.seed)
+      this.trips = schedules(path, this.seed, this.level)
       this.fork = forkTraffic(path)
     }
     const seen = (a: Actor) => {
@@ -350,7 +438,7 @@ export class Fleet {
     for (const [i, t] of this.fork.entries()) {
       const current = t.current
       if (current) reserved.delete(current)
-      if (current && t.d >= t.length && !seen(current)) {
+      if (current && t.d > 90 && !seen(current)) {
         t.current = undefined
         t.d = 0
         continue
@@ -387,7 +475,7 @@ export class Fleet {
         let side = lane
         if (this.cart) side += 1.55 * clamp((15 - dist(onLane, this.cart)) / 10, 0, 1)
         for (const a of occupied) {
-          if (a.kind !== 'van') continue
+          if (a.kind !== 'van' && a.parkedAt === undefined) continue
           const gap = dist(onLane, a)
           side = Math.max(side, lane + 2.25 * clamp((19 - gap) / 12, 0, 1))
         }
@@ -421,12 +509,16 @@ export class Fleet {
     const reverse = path.nearest(driver, driver.a + Math.PI)
     const following =
       Math.cos(reverse.seg.a - driver.a) < -0.8 && Math.abs(reverse.side - 2.16) < width / 2 + 1.05
+    // Shared approaches use route distance. Once a vehicle turns onto
+    // a branch, its distance only compares with traffic on that branch.
+    const branchOf = (t: Trip) =>
+      (t.joined || !t.continuation) && t.exit && t.s < t.exit.turn ? t.exit : undefined
     const leads = this.trips
       .filter((t) => t.current)
-      .map((t) => ({ start: t.start, s: t.s, half: t.current!.l / 2, v: t.speed }))
+      .map((t) => ({ branch: branchOf(t), s: t.s, half: t.current!.l / 2, v: t.speed }))
     if (following)
       leads.push({
-        start: reverse.seg.s,
+        branch: undefined,
         s: reverse.s,
         half: driverLength / 2,
         v: Math.max(0, speed),
@@ -441,10 +533,12 @@ export class Fleet {
       // Join Blue Pool to the matching Sing Woo traversal where both
       // centrelines coincide, beyond the smooth turn at 255 m.
       const join = trip.continuation && !trip.joined
-      const start = trip.joined && trip.continuation ? trip.continuation.start : trip.start
-      const limit = trip.exit ? start - 120 : start + half + 2
+      const exit = trip.exit!
+      const limit = join ? -Infinity : exit.limit
+      const leaving = branchOf(trip)
+      const position = (at: number) => (!join && at < exit.turn ? exit.at(at) : opposite(at))
       const remaining = join ? Infinity : s - limit
-      if (current && remaining < 12 && !seen(current)) {
+      if (current && leaving && s < exit.turn - 36 && !seen(current)) {
         trip.hiddenSince ??= time
         if (time - trip.hiddenSince >= 0.6) {
           trip.joined = false
@@ -458,6 +552,12 @@ export class Fleet {
       if (!current && !this.first) {
         const entry = actor(kind, opposite(s))
         if (seen(entry) || !clear(entry)) continue
+        // Wait for room to accelerate into the stream. Never insert a
+        // full-speed vehicle immediately against the back of a queue.
+        if (
+          leads.some((lead) => !lead.branch && lead.s < s && s - lead.s < half + lead.half + free * 1.6)
+        )
+          continue
       }
       let space = Math.max(0, remaining)
       if (current)
@@ -466,24 +566,37 @@ export class Fleet {
           available(current, (m) => {
             const at = Math.max(limit, s - m)
             if (join && trip.continuation && at < 255) return opposite(at + trip.continuation.offset)
-            return trip.exit && at < start + 10 ? trip.exit(at) : opposite(at)
+            return position(at)
           }),
         )
       // Opposite traffic approaches from increasing chainage. The far
       // side of the junction is modelled ten metres past the route bar.
-      for (const c of path.controls) {
-        const gap = s - c.s - 10 - half
-        if (c.kind === 'light' && gap >= 0 && gap < 34 && stopRequired(phase(c.signalKey ?? c.s, time)))
-          space = Math.min(space, Math.max(0, gap - 0.8))
-      }
+      if (!leaving)
+        for (const c of path.controls) {
+          const gap = s - c.s - 10 - half
+          if (
+            c.kind === 'light' &&
+            gap >= 0 &&
+            gap < 34 &&
+            stopRequired(phase(c.signalKey ?? c.s, time))
+          )
+            space = Math.min(space, Math.max(0, gap - 0.8))
+        }
       let braking = space
-      for (const c of busy) {
-        const d = s - c.s - 2.45 - half
-        if (d >= -1) braking = Math.min(braking, d)
-      }
+      if (!leaving)
+        for (const c of busy) {
+          const d = s - c.s - 2.45 - half
+          if (d >= -1) braking = Math.min(braking, d)
+        }
       let target = Math.min(free, Math.sqrt(6 * Math.max(0, braking)))
       for (const lead of leads) {
-        if (lead.s >= s || s - lead.s > 38 || (trip.exit && lead.start < trip.start)) continue
+        if (
+          lead.s >= s ||
+          s - lead.s > 38 ||
+          (lead.branch && lead.branch !== exit) ||
+          (leaving && !lead.branch)
+        )
+          continue
         const d = Math.max(0, s - lead.s - half - lead.half - 1.45)
         space = Math.min(space, d)
         target = Math.min(target, Math.sqrt(lead.v ** 2 + 6 * Math.max(0, d - trip.speed * 0.68)))
@@ -507,8 +620,8 @@ export class Fleet {
       s -= v * dt
       const transfer = trip.continuation && join && s < 255 ? trip.continuation : undefined
       if (transfer) s += transfer.offset
-      const pose = trip.exit && s < start + 10 ? trip.exit(s) : opposite(s)
-      const proposal = { ...actor(kind, pose, v), id }
+      const pose = position(s)
+      const proposal = { ...actor(kind, pose, v), id, style: trip.style }
       if (clear(proposal) && (current || (this.first ? dist(proposal, driver) > 10 : !seen(proposal)))) {
         if (transfer) trip.joined = true
         trip.current = proposal

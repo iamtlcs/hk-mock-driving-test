@@ -1,6 +1,7 @@
 import type { NativePhysics } from './nativePhysics'
 import { Fleet, actor, clearance, hawthornParking, type Actor } from './traffic'
 export { actor, clearance, type Actor } from './traffic'
+import { streetParking } from './parking'
 import { Pedestrians } from './pedestrians'
 import { Drive, idleInput, advance } from './drive'
 import {
@@ -148,6 +149,7 @@ export class Session {
   cool = new Map<string, number>()
   departure = false
   nextActor = 0
+  readonly parked: Actor[]
   fleet: Fleet
   inView?: (a: Actor) => boolean
   pedestrians = new Pedestrians()
@@ -163,8 +165,9 @@ export class Session {
     public practiceStart?: number,
     readonly trafficSeed = 0,
   ) {
-    this.fleet = new Fleet(trafficSeed)
+    this.fleet = new Fleet(trafficSeed, c.traffic)
     this.path = route(c)
+    this.parked = streetParking(this.path, trafficSeed, c.traffic, practiceStart)
     this.drive = new Drive(c)
     this.yard = c.yard
     this.pose = this.yard ? yardLayout(c.van).start : this.path.laneAt(6)
@@ -293,14 +296,14 @@ export class Session {
     if (
       this.actors.some(
         (b) =>
-          b.kind === 'van' &&
+          (b.kind === 'van' || b.parkedAt !== undefined) &&
           !b.v &&
           forward(this.pose, b) > 0 &&
           forward(this.pose, b) < 35 &&
           Math.abs(lateral(this.pose, b)) < 4,
       )
     )
-      return T('Parked van · check, signal and give way', '前方有停車 · 望鏡、打燈、讓路')
+      return T('Parked vehicle · check, signal and give way', '前方有停車 · 望鏡、打燈、讓路')
     if (!this.c.van && !this.wrong && this.signal === -1 && this.next?.dir === -1) {
       if (this.next.name === 'Hawthorn Road' && this.next.s - this.progress < 9)
         return T('Uphill left · look through the turn', '上斜左轉 · 望向出口')
@@ -418,17 +421,9 @@ export class Session {
       for (const side of [-1, 1])
         a.push(actor('cone', { x: y.half + 0.18, z: y.z + side * (y.opening / 2 + 0.18), a: 0 }))
     } else {
-      // Allow room to pull back in before the solid lines on Blue Pool and Link.
-      const parked = path.van ? [51, 245, 472, 917, 1260, 1440] : [51, 245, 440, 917, 1260, 1496, 1690]
       const elapsed = this.time - this.trafficTick
       this.trafficTick = this.time
-      for (const s of parked)
-        if (
-          s < path.length - 75 &&
-          !path.controls.some((c) => Math.abs(c.s - s) < 18) &&
-          !path.crossings.some((c) => Math.abs(c.s - s) < 12)
-        )
-          a.push(actor('van', path.laneAt(s, -path.widthAt(s, -1) + 1.12)))
+      a.push(...this.parked)
       if (path.van) {
         // Keep the turning van beyond the assessed finish, leaving the
         // through lanes clear. All three vans take part in collision checks.
@@ -503,7 +498,7 @@ export class Session {
     this.pedestrians = new Pedestrians()
     this.nextActor = this.time
     this.trafficTick = this.time
-    this.fleet = new Fleet(this.trafficSeed)
+    this.fleet = new Fleet(this.trafficSeed, this.c.traffic)
     this.pendingTurn = undefined
     this.lastCancel = -9
     this.checks = { left: -99, right: -99, back: -99, leftBlind: -99, rightBlind: -99, front: 0 }

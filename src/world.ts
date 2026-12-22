@@ -3,7 +3,9 @@ import streets from './streets.json'
 import { elevation } from './elevation'
 import raw from './routes.json'
 
+export type TrafficLevel = 'low' | 'medium' | 'high'
 export type Config = {
+  traffic?: TrafficLevel
   renderingDistance?: number
   resolutionCap?: number
   van: boolean
@@ -15,6 +17,7 @@ export type Config = {
   yard: boolean
 }
 export const defaults: Config = {
+  traffic: 'medium',
   van: true,
   manual: true,
   clutchAssist: true,

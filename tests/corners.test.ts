@@ -75,15 +75,17 @@ test('moving traffic and pavement walkers stay separate on both loops', () => {
   }
 })
 
-test('retrying after passing a parked van leaves space to pull out', () => {
+test('retrying after passing a parked vehicle leaves space to pull out', () => {
   for (const van of [false, true]) {
     const s = new Session({ ...defaults, van })
-    for (const parked of van ? [245, 472, 1440] : [51, 440, 917, 1690]) {
+    for (const obstacle of s.parked) {
+      const parked = obstacle.parkedAt!
+      if (dist(s.path.at(parked), obstacle) > 3.7) continue
       s.progress = parked + 18
       s.time = parked / 4
       s.reset()
       assert.ok(s.progress < parked && s.progress >= parked - 15)
-      assert.ok(s.actors.some((a) => a.kind === 'van' && dist(s.pose, a) < 15))
+      assert.ok(s.actors.some((a) => a.parkedAt === parked && dist(s.pose, a) < 15))
       const { width, length } = s.drive.v
       for (const a of s.actors)
         assert.ok(clearance(s.pose, width, length + 4, a) >= 0.25, 'occupied checkpoint at ' + parked)
