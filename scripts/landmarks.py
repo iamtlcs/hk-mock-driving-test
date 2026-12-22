@@ -31,6 +31,14 @@ SPECIAL = {
     "3702715036",
 }
 ORIGIN = np.array([837000, 814000])
+# Towers on shared podiums. These are separate glTFs, often set back
+# farther than the 40 m street frontage selection.
+TOWERS = {
+    "3693815299", "3698415270", "3696315283", "3701515250", "3704015221",
+    "3705515191", "3706615168",  # The Leighton Hill
+    "3708214938", "3710714883",  # Winfield Building
+    "3707715460", "3691415504", "3721814594",
+}
 routes = json.loads(Path("src/routes.json").read_text())
 paths = {
     k: sh.LineString([p for leg in row["legs"] for p in leg["points"]])
@@ -94,7 +102,7 @@ def models():
             )
 
         distances = {k: proximity(path) for k, path in paths.items()}
-        if min(distances.values()) >= 40 and ref not in SPECIAL:
+        if min(distances.values()) >= 40 and ref not in SPECIAL and ref not in TOWERS:
             continue
         parts = list(geometry(file))
         # Fit the Hawthorn Garden podium behind the widened practice
@@ -118,7 +126,8 @@ def models():
             "hull": hull,
             "name": name,
             "priority": priority,
-            "sort": (nearest, paths[nearest].project(hull.centroid), key),
+            "sort": ((ref in TOWERS, nearest),
+                     paths[nearest].project(hull.centroid), key),
         }
 
 
@@ -243,6 +252,9 @@ def main():
             scores = []
             for j in hulls.query(block):
                 r = rows[j]
+                # A podium's convex hull can contain several towers. Loading
+                # its mesh must never turn off the upper storeys above it.
+                short = height > 20 and r["upper"][1] - r["lower"][1] < height * 0.75
                 hull = r["hull"]
                 area = block.intersection(hull).area
                 if area < min(hull.area, block.area) * 0.45:
@@ -250,9 +262,9 @@ def main():
                 coverage = area / block.area
                 if coverage < 0.36:
                     continue
-                scores.append((coverage + area / hull.area * 0.2, j))
+                scores.append((not short, coverage + area / hull.area * 0.2, j))
             if scores:
-                r = rows[max(scores)[1]]
+                r = rows[max(scores)[2]]
                 batches[r["batch"]]["replace"][region].append(i)
     print(len(rows), "models", len(batches), "batches", flush=True)
     with tempfile.TemporaryDirectory() as temp:

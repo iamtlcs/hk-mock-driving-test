@@ -114,3 +114,14 @@ test('a fixed rendering distance stays independent of adaptive resolution', asyn
     assert.equal(distanceBudget(200, automatic).groups, 10)
   }
 })
+
+test('loading The Leighton Hill podium preserves the residential towers', () => {
+  const podium = index.find((p) => p.models.some(([id]) => id.startsWith('B3701215222')))!
+  const towers = index.filter((p) =>
+    p.models.some(([, name]) => name?.startsWith('The Leighton Hill Tower')),
+  )
+  for (const n of [625, 630, 631, 632, 634, 638, 641]) {
+    assert.ok(!podium.replace.van.includes(n))
+    assert.ok(towers.some((p) => p.replace.van.includes(n)))
+  }
+})
