@@ -5,7 +5,7 @@ type Crossing = Path['crossings'][number]
 type Journey = { fromRight: boolean; metres: number; wait: number }
 
 function walker(p: Pose, v: number, style: number, lift: number): Actor {
-  return { ...p, kind: 'walker', w: 0.56, l: 0.55, v, style: style % 6, lift }
+  return { ...p, kind: 'walker', w: 0.56, l: 0.55, v, style: style % 12, lift }
 }
 
 export function pavementWalkers(path: Path, near: Pose, time: number) {

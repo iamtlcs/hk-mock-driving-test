@@ -1,3 +1,4 @@
+import { human, walkFrames, walkScale } from './people'
 import { schoolBody, schoolLabel } from './school'
 import { unityWeb } from './unityWeb'
 import { distanceBudget, caps } from './renderSettings'
@@ -302,150 +303,13 @@ export class Batch {
     })
   }
 }
-// Local x is across the body, z points in the direction of travel.
-// Loft elliptical sections between the joints. Opposite arms swing with each
-// planted foot, while the knee bends to lift the returning shoe.
-function human(b: Batch, a: Actor, phase: number) {
-  const id = a.style ?? 0
-  const shirt = ['166b77', 'bb4c35', 'e2dbcd', '395792', 'c9963a', '87566c'][id]
-  const trouser = ['2a3445', '303744', '536685', 'b9a68b', '202838', '414052'][id]
-  const skin = ['d39e76', 'e6b48d', 'be8258'][id % 3]
-  const hair = id === 2 ? '524335' : '231e21'
-  const small = id % 2 === 1
-  const shoulder = small ? 0.168 : 0.195
-  const walk = a.v > 0.05,
-    swing = walk ? Math.sin(phase) : 0
-  const bob = walk ? 0.028 * (1 - Math.abs(swing)) : 0
-  const p = { x: 0, z: 0, a: 0 }
-  type Ring = [x: number, y: number, z: number, w: number, d: number]
-  function form(color: string, ...rings: Ring[]) {
-    const point = ([x, y, z, w, d]: Ring, t: number): XYZ => [
-      x + w * Math.cos(t),
-      y,
-      z + d * Math.sin(t),
-    ]
-    for (let j = 0; j < 10; j++) {
-      const u = (j * Math.PI) / 5,
-        v = ((j + 1) * Math.PI) / 5
-      for (let i = 1; i < rings.length; i++) {
-        const lo = rings[i - 1],
-          hi = rings[i]
-        b.quad(
-          point(lo, u),
-          point(lo, v),
-          point(hi, v),
-          point(hi, u),
-          color,
-          0,
-          0.88 + 0.11 * Math.cos(u - 0.7),
-        )
-      }
-    }
-  }
-  b.plane(p, 0.013, 0.55, 0.84, 'ffffff', 47)
-  for (const sign of [-1, 1]) {
-    const x = sign * 0.096
-    const lift = walk ? Math.max(0, Math.cos(phase) * sign) : 0
-    const stride = sign * (walk ? 0.275 * swing : 0.038)
-    const ankle = 0.078 + 0.12 * lift,
-      knee = 0.468 + 0.055 * lift
-    const shin = stride * 0.48 + 0.035 + 0.145 * lift
-    form(
-      trouser,
-      [x, ankle, stride, 0.062, 0.074],
-      [x, knee - 0.1, shin * 0.72 + stride * 0.28, 0.068, 0.084],
-      [x, knee, shin, 0.07, 0.08],
-      [x, 0.805 + bob, 0, 0.097, 0.118],
-      [x, 0.94 + bob, 0, 0.09, 0.11],
-    )
-    form(
-      '2d292b',
-      [x, ankle - 0.064, stride + 0.052, 0.075, 0.136],
-      [x, ankle - 0.027, stride + 0.052, 0.079, 0.14],
-      [x, ankle + 0.04, stride, 0.068, 0.079],
-      [x, ankle + 0.05, stride, 0, 0],
-    )
-    b.box(move(p, stride + 0.052, x), ankle - 0.078, 0.142, 0.025, 0.245, 'cec9b8')
-    const elbow = -stride * 0.45 - 0.025,
-      hand = -stride * 0.88 + 0.08
-    const wrist = 0.835 + bob + 0.066 * Math.abs(swing),
-      outer = sign * (shoulder + 0.048)
-    form(
-      skin,
-      [outer, wrist - 0.11, hand, 0, 0],
-      [outer, wrist - 0.078, hand, 0.034, 0.048],
-      [outer, wrist, hand, 0.032, 0.034],
-      [outer, 1.071 + bob, elbow, 0.054, 0.058],
-      [outer, 1.23 + bob, elbow * 0.55, 0.061, 0.061],
-    )
-    form(
-      shirt,
-      [outer, 1.125 + bob, elbow, 0.064, 0.073],
-      [outer, 1.27 + bob, elbow * 0.55, 0.071, 0.078],
-      [sign * shoulder, 1.38 + bob, 0, 0.067, 0.073],
-      [sign * (shoulder - 0.015), 1.416 + bob, 0, 0.018, 0.03],
-    )
-  }
-  const y = 0.865 + bob
-  form(
-    shirt,
-    [0, y - 0.02, 0, 0.19, 0.126],
-    [0, y + 0.06, 0, 0.189, 0.129],
-    [0, y + 0.17, 0.017, 0.163, 0.113],
-    [0, y + 0.4, 0.023, shoulder, 0.128],
-    [0, y + 0.52, 0.01, shoulder + 0.012, 0.105],
-    [0, y + 0.574, 0.02, 0.088, 0.073],
-  )
-  form(
-    skin,
-    [0, y + 0.52, 0.015, 0.064, 0.062],
-    [0, y + 0.62, 0.02, 0.06, 0.056],
-    [0, y + 0.625, 0.076, 0.056, 0.074],
-    [0, y + 0.685, 0.051, 0.088, 0.107],
-    [0, y + 0.794, 0.038, 0.102, 0.113],
-    [0, y + 0.87, 0.035, 0.086, 0.081],
-  )
-  form(
-    hair,
-    [0, y + 0.69, -0.022, 0.099, 0.069],
-    [0, y + 0.8, 0.021, 0.109, 0.122],
-    [0, y + 0.86, 0.025, 0.105, 0.113],
-    [0, y + 0.906, 0.025, 0.074, 0.082],
-    [0, y + 0.92, 0.025, 0, 0],
-  )
-  if (small)
-    form(
-      hair,
-      [0, y + 0.46, -0.086, 0.084, 0.05],
-      [0, y + 0.69, -0.055, 0.11, 0.079],
-      [0, y + 0.79, -0.024, 0.1, 0.09],
-    )
-  for (const side of [-1, 1]) {
-    b.box(move(p, 0.151, side * 0.037), y + 0.734, 0.022, 0.01, 0.012, '49322b')
-    b.box(move(p, 0.03, side * 0.095), y + 0.687, 0.019, 0.054, 0.028, skin)
-  }
-  b.box(move(p, 0.154), y + 0.69, 0.022, 0.039, 0.022, skin)
-  if (id === 0 || id === 3 || id === 4) {
-    form(
-      '282937',
-      [0, y + 0.03, -0.154, 0, 0],
-      [0, y + 0.06, -0.154, 0.145, 0.085],
-      [0, y + 0.38, -0.155, 0.158, 0.106],
-      [0, y + 0.51, -0.105, 0.12, 0.068],
-      [0, y + 0.52, -0.1, 0, 0],
-    )
-    for (const i of [-1, 1]) b.box(move(p, 0.101, i * 0.126), y + 0.23, 0.041, 0.29, 0.034, '393949')
-    b.box(move(p, -0.241), y + 0.14, 0.225, 0.114, 0.04, '46455a')
-  }
-}
-
 function model(a: Actor, step = 0) {
   const b = new Batch(),
     p = { x: 0, z: 0, a: 0 },
     w = a.w,
     l = a.l
   if (a.kind === 'walker') {
-    human(b, a, (step * Math.PI) / 8)
+    human(b, a, (step * 2 * Math.PI) / walkFrames)
     return b
   }
   b.plane(p, 0.017, w * 1.42, l * 1.23, 'ffffff', 33)
@@ -1857,7 +1721,11 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
     for (const a of overhead ? [...f.actors, actor(c.van ? 'van' : 'car', pos)] : f.actors) {
       const human = a.kind === 'walker'
       const step =
-        human && a.v > 0 ? Math.floor(((f.time * a.v) / 1.12 + (a.style ?? 0) * 0.19) * 16) % 16 : -1
+        human && a.v > 0
+          ? Math.floor(
+              ((f.time * a.v) / (1.12 * walkScale(a.style)) + (a.style ?? 0) * 0.19) * walkFrames,
+            ) % walkFrames
+          : -1
       const key = human
         ? 'walker-' + a.style + '-' + step
         : a.kind === 'car' && a.style === 1
@@ -1879,7 +1747,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       m.position.set(a.x, ground(a) + (a.lift ?? 0), a.z)
       m.rotation.y = a.a
       if (human) {
-        const scale = [1, 0.925, 1.025, 0.95, 0.985, 0.94][a.style ?? 0]
+        const scale = walkScale(a.style)
         m.scaling.set(scale, scale, scale)
       } else {
         m.rotation.x = -Math.atan(grade(a, a.l * 0.64))
