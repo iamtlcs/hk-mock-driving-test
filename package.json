@@ -9,6 +9,7 @@
     "test": "tsx --test tests/*.test.ts",
     "preview": "vite preview",
     "test:routes": "tsx tests/route-playback.mjs",
+    "test:unity-routes": "node tests/unity-routes.mjs",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-// Run against the packaged comparison. Set EDGE=1 on Windows to use Edge.
+// Run against the production Unity build. Set EDGE=1 on Windows to use Edge.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
@@ -11,10 +11,9 @@ try {
   for (const mode of ['van', 'car']) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
     const errors = []
-    page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,180))})
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => {
-      if (/Exception:|RuntimeError:/.test(m.text())) errors.push(m.text())
+      if (m.type() === 'error' || /Exception:|RuntimeError:/.test(m.text())) errors.push(m.text())
     })
     const notice = async () => {
       const dialog = page.getByRole('dialog')
@@ -28,7 +27,9 @@ try {
     await page.getByText('Start driving', { exact: true }).first().click()
     await notice()
     await page.locator('.driveNav').waitFor({ timeout: 120000 })
-    await page.waitForFunction(()=>!!document.querySelector('canvas[id^=drivehk-]')?.driveHK?.meshes.size)
+    await page.waitForFunction(
+      () => !!document.querySelector('canvas[id^=drivehk-]')?.driveHK?.meshes.size,
+    )
     const views = await page.locator('.cab canvas').evaluateAll((els) =>
       els
         .filter((el) => el.matches('.front,.mirror canvas'))

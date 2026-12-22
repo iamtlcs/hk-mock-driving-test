@@ -13,3 +13,9 @@ Unity owns rendering, lights, shadows, four camera frusta, the 120 Hz vehicle in
 5. Run `npm run preview -- --port 5173` and `node tests/unity.mjs`. Set `EDGE=1` for an installed Windows Edge or install Playwright Chromium. Use `BASE_URL` to test another port.
 
 The player expects the DriveHK page to supply data through the WebGL plugin. Use the app URL to play. The previous two-engine comparison is preserved in commit 3977262. See [data sources](../README.md#apis-and-data-sources) and [asset credits](../public/scene/NOTICE.txt).
+
+## Check a migration
+
+With the development server running on port 5173, use `npm run test:unity-routes` to drive both routes against the compiled Unity physics. It runs the same automatic steering and pedal inputs as `npm run test:routes` and checks route completion, kerb contact and actor overlap. This test skips rendering to run faster.
+
+Use `npm run test:browser` against the production preview on port 4173 to check the cameras, both gearboxes, report history, replay and yard exercises. The browser tests support `EDGE=1` and `BASE_URL`.

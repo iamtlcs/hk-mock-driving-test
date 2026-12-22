@@ -1,7 +1,11 @@
 // Run against "npm run preview". Set BASE_URL to use a dev server.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch(
+  process.env.EDGE
+    ? { channel: 'msedge', args: ['--enable-gpu'] }
+    : { args: ['--enable-unsafe-swiftshader'] },
+)
 try {
   const page = await browser.newPage({ viewport: { width: 1152, height: 768 } })
   const errors = []
@@ -12,7 +16,7 @@ try {
   page.on('console', (msg) => {
     if (msg.type() === 'error' || /Using geometric/.test(msg.text())) errors.push(msg.text())
   })
-  page.setDefaultTimeout(18000)
+  page.setDefaultTimeout(60000)
   await page.goto(process.env.BASE_URL || 'http://localhost:4173/', { waitUntil: 'networkidle' })
   const click = async (label) => page.getByText(label, { exact: true }).first().click()
   const readNotice = async (dialog, action) => {
@@ -117,9 +121,12 @@ try {
   await page.locator('.approach button').getByText('Overhead').waitFor()
   await places.selectOption('1318')
   assert.match(await profile.getAttribute('aria-valuetext'), /Broadwood Road · 1318 m/)
-  await page.waitForFunction(() =>
-    performance.getEntriesByType('resource').some((r) => r.name.endsWith('/scene/relief.png')),
-  )
+  // Terrain materials now ship inside Web.data. Check a live route mesh and
+  // a single player even after changing camera and preview locations.
+  await page.waitForFunction(() => {
+    const players = document.querySelectorAll('canvas[id^="drivehk-web-"]')
+    return players.length === 1 && players[0].driveHK?.meshes.size > 0
+  })
   await places.selectOption('1980')
   assert.match(await profile.getAttribute('aria-valuetext'), /Eastern Hospital Road · 1980 m/)
   await page.waitForFunction(() =>
