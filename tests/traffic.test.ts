@@ -155,7 +155,8 @@ for (const [van, position] of [
       s.progress = position
       s.inView = () => true
       const oncoming = s.actors.find(
-        (a) => a.id !== undefined && a.v > 4 && dist(a, s.pose) < 21 && forward(a, s.pose) > 12,
+        (a) =>
+          a.id !== undefined && a.id >= 0 && a.v > 4 && dist(a, s.pose) < 21 && forward(a, s.pose) > 12,
       )!
       assert.ok(oncoming)
       let previous = oncoming.v
@@ -289,4 +290,38 @@ for (const path of routes) {
       }
     },
   )
+}
+
+for (const path of routes) {
+  const road = path.van ? 'Leighton Road' : 'Sing Woo Road'
+  test(road + ' sustains same-direction traffic after the initial vehicles have passed', () => {
+    const gate = path.laneAt(path.van ? 602 : 1100)
+    let previous = 0
+    for (const traffic of ['low', 'medium', 'high'] as const) {
+      const s = new Session({ ...defaults, van: path.van, traffic }, undefined, 12)
+      const minutes = [0, 0, 0, 0, 0]
+      let before = new Set<number>()
+      // Count crossings of a fixed line, not parked cars, queue length
+      // or the number of vehicle models loaded into the scene.
+      for (let i = 0; i < minutes.length * 600; i++) {
+        s.time = i / 10
+        s.traffic()
+        const next = new Set<number>()
+        for (const a of s.actors) {
+          if (a.id === undefined || dist(a, gate) > 6 || Math.abs(lateral(gate, a)) > 2.5) continue
+          if (forward(gate, a) < 0) next.add(a.id)
+          else if (before.has(a.id)) minutes[Math.floor(i / 600)]++
+        }
+        before = next
+      }
+      const count = minutes.reduce((a, b) => a + b, 0)
+      assert.ok(
+        minutes.every((n) => n > 0),
+        traffic + ' dried up: ' + minutes,
+      )
+      assert.ok(count > previous, traffic + ' failed to increase flow: ' + count)
+      if (traffic === 'high') assert.ok(count >= 40 && count <= 75, 'peak scenario: ' + count)
+      previous = count
+    }
+  })
 }

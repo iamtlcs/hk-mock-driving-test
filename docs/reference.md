@@ -24,6 +24,17 @@ The road mesh extends up to 225 m from each route, roughly two or three blocks. 
 
 Choose **Low**, **Medium** (default) or **High** under [04 Traffic](traffic-settings.webp) before driving. This changes the spacing and arrival times of moving vehicles and the number of parked vehicles on both routes. Your browser remembers the setting. A new drive varies the vehicle mix and parking spots. Retrying a checkpoint keeps the same parked vehicles. The test centre exercises stay in place.
 
+Cars and taxis circulate in the learner’s direction around Blue Pool Road and Sing Woo Road, and around Leighton Road, Wong Nai Chung Road, Broadwood Road and Link Road. The streams slow at signals, crossings and queues. Select **High** for peak traffic practice. Stadium Path and the manoeuvring yards stay outside these loops.
+
+The [Transport Department’s 2025 Sing Woo Road station sheet](https://atc.td.gov.hk/pdf/2025/S1016.pdf) records 730 southbound and 240 northbound vehicles from 09:00 to 10:00 on weekdays. At Leighton Road and Caroline Hill Road West, [the 2021 morning counts on page 113](https://www.tpb.gov.hk/en/plan_application/A_H7_188/A_H7_188_Annex%20G%20Approved%20Traffic%20Review%20Report.pdf#page=113) total 690 westbound passenger car units per hour. These weighted units only give a rough indication of vehicle numbers. The [2025 census, appendix C](https://atc.td.gov.hk/pdf/2025/ATC2025-AppendixC.pdf) also reports 5,810 vehicles per day at Caroline Hill Road station 2608 and an estimated 15,900 at Leighton Road station 2036. The daily totals cover the whole day and both directions.
+
+The simulator uses approximate arrival intervals. It does not reproduce live traffic or individual turning counts. The table shows vehicles crossing a line in the learner’s direction over five simulated minutes with the learner at the start, using seed 12 in `tests/traffic.test.ts`.
+
+| Simulated count location | Low | Medium | High |
+| --- | ---: | ---: | ---: |
+| Sing Woo Road, 1,100 m along the route | 22 | 38 | 57 |
+| Leighton Road, 602 m along the route | 18 | 34 | 53 |
+
 For the two connected junctions on western Caroline Hill Road, choose **Light goods → Route & parking → Street landmarks** and select an approach. **Practise this turn · Guided** starts a short distance before it. The [cockpit view](caroline-guided.jpg) shows the approach to the left slip.
 
 - **Caroline Hill Road → Link Road junction** approaches the [give-way line and yellow box](caroline-link.jpg).

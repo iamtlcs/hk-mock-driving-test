@@ -32,7 +32,7 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
     }
     return p.laneAt(t, x)
   }
-  for (let count = 0; count < 12500 && !s.done && !s.blocked; count++) {
+  for (let count = 0; count < 15000 && !s.done && !s.blocked; count++) {
     let nearest = Infinity,
       best = track
     for (let t = track; t < track + 3; t += 0.1) {
@@ -75,9 +75,14 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
       s.actors.some((b) => {
         if (b.kind === 'walker')
           return b.crossing !== undefined && b.v > 0 && dist(b, p.at(first + 5)) < 9
-        if (van || b.id === undefined || b.v < 0.1) return false
+        if (van || b.id === undefined) return false
+        if (b.id <= -5) {
+          const merge = p.laneAt(159)
+          return dist(b, merge) < 9 || (forward(b, merge) > 0 && dist(b, merge) < 40 && b.v > 0.1)
+        }
+        if (b.v < 0.1) return false
         const fork = p.at(first + 10)
-        return dist(b, fork) < 9 + b.v * 7.5 && forward(b, fork) > -4 && Math.abs(lateral(b, fork)) < 7
+        return dist(b, fork) < 6 + b.v * 6.5 && forward(b, fork) > -4 && Math.abs(lateral(b, fork)) < 7
       })
     )
       desired = Math.min(desired, Math.sqrt(Math.max(0, first - track - s.drive.v.length / 2 - 1) * 3.5))
@@ -104,14 +109,25 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
         if (v < 0.15 && gap < 0.6) stops.add(c)
         desired = Math.min(desired, Math.sqrt(Math.max(0, gap) * 3.5))
       }
-      if (c.kind === 'light' && phase(c.signalKey ?? c.s, s.time) !== 'green')
+      // On the Holly Road pass, wait at the light for vehicles already
+      // committed to the opposing Blue Pool turn to clear the box.
+      const turning =
+        !van && c.s > 1640 && s.actors.some((b) => b.id >= 0 && dist(b, p.at(278, 2.16)) < 9)
+      if (c.kind === 'light' && (turning || phase(c.signalKey ?? c.s, s.time) !== 'green'))
         desired = Math.min(desired, Math.sqrt(Math.max(0, gap) * 3.5))
     }
     for (const b of s.actors) {
+      // Follow the lane through the hairpin where the leader can be
+      // almost perpendicular to the vehicle entering the bend.
+      if (b.id <= -5 && dist(s.pose, b) < 15 && !van && track > 236 && track < 301) {
+        const next = p.nearest(b, b.a, track)
+        if (next.s > track && next.s < track + 32)
+          desired = Math.min(desired, Math.sqrt(3.5 * Math.max(0, dist(s.pose, b) - 7)))
+      }
       const gap = forward(s.pose, b) - s.drive.v.length / 2 - b.l / 2 - 2.2
       if (gap < -2.2 || gap > 17) continue
       if (
-        (b.kind === 'taxi' &&
+        ((b.kind === 'taxi' || (b.kind === 'car' && b.id !== undefined)) &&
           Math.abs(angle(b.a - s.pose.a)) < 1 &&
           Math.abs(lateral(s.pose, b)) < 1.9) ||
         (b.kind === 'walker' && b.crossing !== undefined && b.v > 0 && Math.abs(lateral(s.pose, b)) < 6)
@@ -121,7 +137,7 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
     if (track > end - 5 && Math.abs(v) < 0.15) break
     if (v < 0.1) wait += 0.05
     else wait = 0
-    if (wait > 32 || nearest > 10) break
+    if (wait > 65 || nearest > 10) break
     s.input = {
       analog: true,
       steer: Math.min(1, Math.max(-1, wheel / 0.61)),

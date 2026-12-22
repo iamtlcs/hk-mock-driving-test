@@ -182,6 +182,31 @@ function departures(path: Path) {
   return (t: Trip) => (t.start < 400 ? caroline : t.start < 800 ? leighton : wong)
 }
 
+// Circulate through the one-way approaches as well as the two-way streets.
+// Each itinerary revisits the same junction. Switch to the earlier traversal
+// there so the stream can continue without spawning anywhere in camera view.
+function alongRoute(path: Path, level: TrafficLevel, seed: number) {
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  const start = path.van ? 425 : 250
+  const length = path.van
+    ? 1591 - start
+    : path.controls.find((c) => c.kind === 'light' && c.s > 1600)!.s -
+      path.controls.find((c) => c.kind === 'light')!.s
+  const station = (s: number) => (s >= start + length ? s - length : s)
+  // Weekday southbound Sing Woo peak is about one vehicle per five
+  // seconds. Allow for time queued at signals over a lap (docs/reference.md).
+  const headway = level === 'high' ? (path.van ? 5.4 : 4.9) : level === 'medium' ? 9 : 20
+  const meanSpeed = 5 // m/s including the time spent waiting
+  const count = Math.round(length / (headway * meanSpeed))
+  const slots = Array.from({ length: count }, (_, i) => ({
+    s: start + 24 + ((i + 0.2 + random() * 0.6) * (length - 48)) / count,
+    kind: random() < 0.42 ? ('taxi' as const) : ('car' as const),
+    style: random() < 0.5 ? 1 : 0,
+    cruise: 6.9 + random() * 1.5,
+    current: undefined as Actor | undefined,
+  }))
+  return { start, length, slots, station }
+}
 function schedules(path: Path, seed: number, level: TrafficLevel) {
   // Each drive samples once. Pausing or drawing more frames never changes a trip.
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -334,6 +359,7 @@ export class Fleet {
   ) {}
   private trips: Trip[] = []
   private fork: ReturnType<typeof forkTraffic> = []
+  private flow?: ReturnType<typeof alongRoute>
   private queueSince = -1
   private queueOffset = 0
   private queue?: Actor
@@ -359,7 +385,9 @@ export class Fleet {
     if (this.first) {
       this.trips = schedules(path, this.seed, this.level)
       this.fork = forkTraffic(path)
+      this.flow = alongRoute(path, this.level, this.seed ^ 0xa58285c3)
     }
+    const flow = this.flow!
     const seen = (a: Actor) => {
       const range = dist(driver, a)
       // Protect the whole vicinity during head turns. Without a renderer
@@ -381,6 +409,7 @@ export class Fleet {
     const reserved = new Set<Actor>()
     for (const trip of this.trips) if (trip.current) reserved.add(trip.current)
     for (const t of this.fork) if (t.current) reserved.add(t.current)
+    for (const t of flow.slots) if (t.current) reserved.add(t.current)
     if (this.queue) reserved.add(this.queue)
     if (this.cart) reserved.add(this.cart)
     // Use physical bodies even on shared roads, exits and junction arms
@@ -466,7 +495,12 @@ export class Fleet {
     // driving until it has actually left all the views.
     const box = path.controls.find((c) => c.box && c.box.exit - c.s > 5)
     if (box?.box && !this.cleared) {
-      if (progress > box.s - 95 && this.queueSince < 0) this.queueSince = time
+      if (
+        this.queueSince < 0 &&
+        (progress > box.s - 95 ||
+          (time >= 15 && flow.slots.some((t) => t.current && t.s > flow.start + flow.length - 20)))
+      )
+        this.queueSince = time
       const origin = box.box.exit + 3.5
       const taxiAt = (offset: number) => {
         const pos = Math.min(path.length - 7, origin + offset)
@@ -503,6 +537,95 @@ export class Fleet {
         this.queueOffset = offset
       } else if (this.queue) this.queue = { ...this.queue, v: 0 }
       if (this.queue) occupied.push(this.queue)
+    }
+
+    // Measure gaps along the lane so that the queue follows curves.
+    const parked = occupied.filter((a) => a.parkedAt !== undefined)
+    const at = (s: number) => {
+      const pos = flow.station(s)
+      let side = path.van ? -1.92 : lane
+      for (const a of parked) {
+        const gap = Math.abs(a.parkedAt! - pos)
+        if (gap < 20) {
+          const outside = lateral(path.laneAt(a.parkedAt!, 0), a) + a.w / 2 + 1.45
+          side += Math.max(0, outside - side) * clamp((20 - gap) / 13, 0, 1)
+        }
+      }
+      if (pos > 310 && pos < 395)
+        side += 1.55 * clamp((15 - dist(path.laneAt(pos), this.cart ?? path.laneAt(345))) / 10, 0, 1)
+      const p = path.laneAt(pos, side)
+      if (path.van && pos > 1580) {
+        const blend = (pos - 1580) / 11
+        const q = path.laneAt(pos - flow.length, side)
+        return {
+          x: p.x + (q.x - p.x) * blend,
+          z: p.z + (q.z - p.z) * blend,
+          a: p.a + (q.a - p.a) * blend,
+        }
+      }
+      return p
+    }
+    // Cars do not overtake one another. Initial omissions near the
+    // learner leave a gap, so find the next occupied slot on the loop.
+    for (const [index, t] of flow.slots.entries()) {
+      const current = t.current
+      if (current) reserved.delete(current)
+      else if (!this.first) continue
+      const body = current ?? actor(t.kind, at(t.s))
+      if (!current && dist(body, driver) < 14) continue
+      const front = t.s + body.l / 2
+      let room = available(body, (m) => at(t.s + m))
+      for (let i = 1; i < flow.slots.length; i++) {
+        const b = flow.slots[(index + i) % flow.slots.length]
+        if (!b.current) continue
+        const gap = (b.s - t.s + flow.length) % flow.length
+        const space = !path.van && gap < 30 && t.s >= 245 && t.s < 295 ? dist(body, b.current) : gap
+        room = Math.min(room, space - (body.l + b.current.l) / 2 - 1.8)
+        break
+      }
+      if (this.queue && box?.box) {
+        const gap = (box.box.exit + 3.5 + this.queueOffset - t.s + flow.length) % flow.length
+        if (gap < 30) room = Math.min(room, gap - (body.l + this.queue.l) / 2 - 1.8)
+      }
+      for (const c of busy) {
+        if (c.s < flow.start || c.s > flow.start + flow.length) continue
+        const gap = (c.s - front + flow.length) % flow.length
+        if (gap < 28) room = Math.min(room, gap - 2.45)
+      }
+      for (const c of path.controls) {
+        if (c.s < flow.start || c.s > flow.start + flow.length) continue
+        const gap = (c.s - front + flow.length) % flow.length
+        if (gap > 32) continue
+        if (c.kind === 'light' && stopRequired(phase(c.signalKey ?? c.s, time)))
+          room = Math.min(room, gap - 0.85)
+        if (c.box && room < gap + c.box.exit - c.s + body.l + 1) room = Math.min(room, gap - 1)
+      }
+      // Leave the Hawthorn Road mouth open when the Sing Woo queue
+      // backs up, including room for a vehicle turning out of Hawthorn.
+      if (
+        !path.van &&
+        front >= 1498 &&
+        front <= 1530 &&
+        (front + room < 1556 || (progress >= 140 && progress < 159 && speed < 1.5 && body.v < 4))
+      )
+        room = Math.min(room, 1530 - front)
+      room = Math.max(0, room)
+      // The 30 surveyed metres around the Blue Pool hairpin compress
+      // to about 12 m on the rounded inside lane.
+      const bend = !path.van && (Math.abs(front - 961) < 16 || (front > 251 && front < 265))
+      const velocity = Math.min(
+        bend ? 3.4 : t.cruise,
+        Math.sqrt(5 * room),
+        (current?.v ?? t.cruise) + dt * 1.9,
+        dt > 0 ? room / dt : Infinity,
+      )
+      const next = flow.station(t.s + dt * velocity)
+      const proposal = { ...actor(t.kind, at(next), velocity), id: -5 - index, style: t.style }
+      if (clear(proposal)) {
+        t.s = next
+        t.current = proposal
+      } else if (current) t.current = { ...current, v: 0 }
+      if (t.current) occupied.push(t.current)
     }
 
     // On the return leg, part of the opposing stream follows the learner.
@@ -544,7 +667,9 @@ export class Fleet {
           trip.joined = false
           trip.current = undefined
           trip.next = time + trip.interval
-          trip.s = end - half - 2
+          // Re-enter before the shared hairpin. A long bus spawned on the
+          // bend can sweep across a car already turning beside it.
+          trip.s = Math.min(end - half - 2, path.van ? Infinity : 1630)
           trip.speed = free
           continue
         }
