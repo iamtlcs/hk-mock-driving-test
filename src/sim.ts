@@ -693,7 +693,16 @@ export class Session {
       // the centreline can count the very next outward frame as moving back.
       if (!out) this.laneBase = Math.min(0, Math.max(this.laneBase, this.side))
       const departure = out ? this.side - lane : this.laneBase - this.side
-      if (nearTurn || slip || departure < 0.22) this.committed = undefined
+      // Blue Pool's downhill lane wanders relative to the survey line.
+      // Start a pass only for an obstruction ahead, or a move into the
+      // right-hand lane at the fork. Keep tracking an established return.
+      const downhill = !p.van && k.s >= 400 && k.seg.leg === 2
+      const drifting =
+        downhill &&
+        out &&
+        !(k.s >= 919 && this.side > 0) &&
+        !this.actors.some((a) => a.parkedAt !== undefined && a.parkedAt >= k.s && a.parkedAt - k.s <= 30)
+      if (nearTurn || slip || drifting || departure < 0.22) this.committed = undefined
       else if (departure >= 0.32 && this.km > 1) {
         this.committed ??= this.evidence(passingTiming)
         const returned = this.side < -0.95 && (departure >= 0.85 || this.side <= lane + 0.35)

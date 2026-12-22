@@ -106,3 +106,22 @@ test('instant taps in any order count without changing camera on departure and b
     assert.ok(!s.events.some((e) => e.item === 'observation'))
   }
 })
+
+test('downhill Blue Pool drift is not a pass, but clearing a parked car is', () => {
+  const { session: s } = passing()
+  s.progress = 410
+  for (let d = 410; d < 950; d++) {
+    s.time = d / 5
+    s.pose = s.path.laneAt(d, lane + 0.65 + 0.6 * Math.sin(d / 9))
+    s.assessMotion(s.progress)
+  }
+  assert.ok(!s.events.some((e) => /駛出|駛入/.test(e.text)))
+  s.progress = 700
+  s.actors = [{ ...s.path.laneAt(720), kind: 'car', parkedAt: 720, w: 1.7, l: 4, v: 0 }]
+  for (const d of [700, 710, 720, 730, 740]) {
+    s.time += 2
+    s.pose = s.path.laneAt(d, d === 700 || d === 740 ? lane : 0)
+    s.assessMotion(s.progress)
+  }
+  assert.equal(s.events.filter((e) => e.item === 'indicator' && /駛出|駛入/.test(e.text)).length, 2)
+})

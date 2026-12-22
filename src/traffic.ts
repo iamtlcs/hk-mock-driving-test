@@ -592,7 +592,10 @@ export class Fleet {
         const b = flow.slots[(index + i) % flow.slots.length]
         if (!b.current) continue
         const gap = (b.s - t.s + flow.length) % flow.length
-        const space = !path.van && gap < 30 && t.s >= 245 && t.s < 295 ? dist(body, b.current) : gap
+        const space =
+          !path.van && gap < 30 && ((t.s >= 245 && t.s < 295) || (t.s >= 950 && t.s < 1017))
+            ? dist(body, b.current)
+            : gap
         room = Math.min(room, space - (body.l + b.current.l) / 2 - 1.8)
         break
       }
@@ -625,9 +628,13 @@ export class Fleet {
       room = Math.max(0, room)
       // The 30 surveyed metres around the Blue Pool hairpin compress
       // to about 12 m on the rounded inside lane.
-      const bend = !path.van && (Math.abs(front - 961) < 16 || (front > 251 && front < 265))
+      const bend = !path.van && front > 251 && front < 265
+      // Brake progressively before the crossing and hold through the exit.
+      const turnLimit =
+        !path.van && front < 1017 ? Math.sqrt(3.4 ** 2 + 4 * Math.max(0, 945 - front)) : Infinity
       const velocity = Math.min(
         bend ? 3.4 : t.cruise,
+        turnLimit,
         Math.sqrt(5 * room),
         (current?.v ?? t.cruise) + dt * 1.9,
         dt > 0 ? room / dt : Infinity,

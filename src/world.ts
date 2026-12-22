@@ -240,6 +240,23 @@ function build(van: boolean) {
       if (s <= 279) return curve(entry, apex, (s - 265) / 14, 2.25 + offset * 0.46, 2 + offset * 0.46)
       return curve(apex, at(295, r), (s - 279) / 16, 1.95 + offset * 0.46, 1.55 + offset * 0.45)
     }
+    // Follow the left arm past the Blue Pool zebra and round the island
+    // into Sing Woo. The short survey segments otherwise produce a hook
+    // followed by an immediate countersteer across the lane divider.
+    if (!van && s > 950 && s < 1017 && r <= 0) {
+      const entry = { x: 78.6, z: 605.85, a: -1.48 }
+      const exit = at(982, -3.95)
+      const south = at(997, -3.15)
+      const centre =
+        s <= 965
+          ? curve(at(950, lane), entry, (s - 950) / 15, 5, 4)
+          : s <= 982
+            ? curve(entry, exit, (s - 965) / 17, 3.6, 3.6)
+            : s <= 997
+              ? curve(exit, south, (s - 982) / 15, 5, 5)
+              : curve(south, at(1017, lane), (s - 997) / 20, 7, 7)
+      return move(centre, 0, r - lane)
+    }
     const bend = bends.find((b) => Math.abs(s - b.s) < b.reach)
     if (!bend) return at(s, r)
     const { reach, delta } = bend

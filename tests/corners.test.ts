@@ -94,3 +94,16 @@ test('retrying after passing a parked vehicle leaves space to pull out', () => {
     }
   }
 })
+
+test('Blue Pool traffic follows a single left arc into the near Sing Woo lane', () => {
+  const path = routes[0]
+  for (let s = 950; s < 1017; s += 0.1) {
+    const p = path.laneAt(s),
+      q = path.laneAt(s + 0.1)
+    const turn = angle(q.a - p.a)
+    if (s < 982) assert.ok(turn <= 0.0001, 'countersteer at ' + s)
+    assert.ok(Math.abs(turn) < dist(p, q) * 0.25, 'tight turn at ' + s)
+    for (const x of [-0.97, 0.97])
+      for (const z of [-2.6, 2.6]) assert.ok(path.onRoad(move(p, z, x)), 'van over kerb at ' + s)
+  }
+})
