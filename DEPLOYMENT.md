@@ -1,4 +1,4 @@
-# Build and deploy DriveHK
+# Build and deploy Hodgson
 
 [README](README.md) · [Vercel](https://drivehk.vercel.app/)
 
@@ -53,7 +53,7 @@ To roll back, restore a known-good deployment in Vercel or revert the affected c
 
 ## Optional Google login and cloud history
 
-1. Verify the database region in Supabase before enabling DriveHK. Singapore (`ap-southeast-1`) is the suggested [regional option](https://supabase.com/docs/guides/platform/regions) for Hong Kong. If the project is far away, [create a replacement](https://supabase.com/kb/troubleshooting/change-project-region-eWJo5Z) and migrate any existing data and settings before switching the Vercel integration. Retain the original project for rollback.
+1. Verify the database region in Supabase before enabling Hodgson. Singapore (`ap-southeast-1`) is the suggested [regional option](https://supabase.com/docs/guides/platform/regions) for Hong Kong. If the project is far away, [create a replacement](https://supabase.com/kb/troubleshooting/change-project-region-eWJo5Z) and migrate any existing data and settings before switching the Vercel integration. Retain the original project for rollback.
 2. Apply [the session migration](supabase/migrations/202612220001_drive_sessions.sql) once with the project CLI using the steps below. It creates an owner-only read policy and an authenticated save function that prunes old drives in the same transaction. Each user keeps the most recent 20 saves, ordered by server time. Deleting an auth user cascades to their drives.
 3. Follow the [Supabase Google setup](https://supabase.com/docs/guides/auth/social-login/auth-google). Create a Google OAuth web client with the app origin and the exact callback URL from the Supabase Google provider settings (normally `https://<project-ref>.supabase.co/auth/v1/callback`). Put the Google client ID and secret in that provider and enable it. In Supabase Auth URL Configuration, set the production Site URL and allow the exact app root URL with its trailing slash. Allow a specific localhost or preview origin only when needed.
 4. In the intended Vercel environment, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from the same target project. Vite exposes these to browsers. Keep secret keys, service role keys, database passwords and Google client secrets out of Vite. Redeploy to pick up changes. Without these variables the site runs in guest mode.

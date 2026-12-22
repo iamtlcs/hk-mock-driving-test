@@ -21,7 +21,7 @@ export function recordVideo(canvas: HTMLCanvasElement, failed: () => void) {
       const type = recorder.mimeType || chunks[0].type
       const a = document.createElement('a')
       a.href = URL.createObjectURL(new Blob(chunks, { type }))
-      a.download = 'DriveHK-' + Date.now() + (type.includes('mp4') ? '.mp4' : '.webm')
+      a.download = 'Hodgson-' + Date.now() + (type.includes('mp4') ? '.mp4' : '.webm')
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 60000)
     }

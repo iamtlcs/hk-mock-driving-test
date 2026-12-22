@@ -664,8 +664,8 @@ function PracticeDisclaimer({ zh }: { zh: boolean }) {
       </strong>
       <p>
         {zh
-          ? 'DriveHK 是非官方模擬器，只供熟習香港路試路線及駕駛操作，不能取代合資格駕駛教師的專業指導。'
-          : 'DriveHK is an unofficial simulator for practising Hong Kong driving test routes and manoeuvres. It cannot replace professional driving lessons.'}
+          ? '學神 Hodgson 是非官方模擬器，只供熟習香港路試路線及駕駛操作，不能取代合資格駕駛教師的專業指導。'
+          : 'Hodgson is an unofficial simulator for practising Hong Kong driving test routes and manoeuvres. It cannot replace professional driving lessons.'}
       </p>
       <p>
         {zh
@@ -681,8 +681,8 @@ function PracticeDisclaimer({ zh }: { zh: boolean }) {
       </p>
       <p>
         {zh
-          ? '在法律許可的範圍內，我們對你的路試結果及因依賴 DriveHK 而引致的任何損失或損害概不負責。'
-          : 'To the extent permitted by law, we accept no responsibility for your test result or for any loss or damage caused by relying on DriveHK.'}
+          ? '在法律許可的範圍內，我們對你的路試結果及因依賴學神 Hodgson 而引致的任何損失或損害概不負責。'
+          : 'To the extent permitted by law, we accept no responsibility for your test result or for any loss or damage caused by relying on Hodgson.'}
       </p>
     </div>
   )
@@ -832,7 +832,7 @@ function App() {
     controls: T('Controls', '操作指南'),
     route: T('Route preview', '路線預覽'),
     report: T('Drive report', '駕駛報告'),
-    info: T('About DriveHK', '關於 DriveHK'),
+    info: T('About Hodgson', '關於學神 Hodgson'),
   }
   const [practiceStart, setPracticeStart] = useState<number>()
   const [pendingStart, setPendingStart] = useState<{ distance?: number; retry?: Config }>()
@@ -901,8 +901,8 @@ function App() {
       <div className="hero">
         <header className="nav wrap">
           <div className="brand">
-            <img src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
-            Drive<span>HK</span>
+            <img src={import.meta.env.BASE_URL + 'learner.svg'} alt="學" />
+            神<span>Hodgson</span>
           </div>
           <nav>
             <button className="active" aria-current="page" onClick={() => open('')}>
@@ -1307,7 +1307,7 @@ function App() {
           )}
           {modal === 'info' && (
             <>
-              <h2>DriveHK</h2>
+              <h2>學神 Hodgson</h2>
               <PracticeDisclaimer zh={zh} />
               <p>
                 {T(

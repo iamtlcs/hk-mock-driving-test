@@ -536,9 +536,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
         <div className="dash" />
         <div className="wheel" style={{ transform: 'rotate(' + (f.steer ?? d.steer) * 255 + 'deg)' }}>
           <i />
-          <b>
-            Drive<span>HK</span>
-          </b>
+          <b>Hodgson</b>
         </div>
       </div>
       {(['left', 'back', 'right'] as const).map((v) => (

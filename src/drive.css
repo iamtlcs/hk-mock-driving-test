@@ -156,9 +156,6 @@
   border-radius: 40%;
   font-style: normal;
 }
-.wheel span {
-  color: var(--accent);
-}
 .driveNav,
 .tools,
 .guide,

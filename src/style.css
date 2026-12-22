@@ -125,18 +125,21 @@ footer,
 .brand {
   font-weight: 850;
   font-style: normal;
-  font-size: 27px;
-  letter-spacing: -1.35px;
+  font-size: 34px;
+  line-height: 1;
+  color: white;
 }
 .brand img {
-  width: 36px;
-  margin-right: 8px;
+  width: 39px;
+  margin-right: 2px;
 }
 .red {
   color: #ff7069;
 }
-.hero .brand span {
-  color: var(--accent);
+.brand span {
+  margin-left: 9px;
+  font-size: 0.77em;
+  letter-spacing: -0.05em;
 }
 nav {
   height: 100%;
@@ -800,9 +803,12 @@ kbd {
   .brand {
     font-size: 20px;
   }
+  .brand span {
+    margin-left: 4px;
+  }
   .brand img {
-    width: 25px;
-    margin-right: 4px;
+    width: 24px;
+    margin-right: 1px;
   }
   .options button,
   .options .icon {
