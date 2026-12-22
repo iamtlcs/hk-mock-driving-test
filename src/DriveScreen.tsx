@@ -196,7 +196,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     overhead: !!replay,
     play: true,
     at: replay?.at ?? 0,
-    drag: 0,
+    drag: null as null | { id: number; x: number; y: number; yaw: number; up: number },
   }).current
   flags.settings = c
   flags.overlay = overlay
@@ -249,14 +249,15 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   }
   useEffect(() => {
     keys.clear()
-    flags.drag = 0
+    flags.drag = null
     const down = (e: KeyboardEvent) => {
       if (overlay) {
         if (e.code === 'KeyM' && overlay === 'map') setOverlay('')
         return
       }
       if (e.code === 'Escape') e.preventDefault()
-      if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
+      if (e.code.startsWith('Arrow') || e.code.startsWith('Page') || e.code === 'Space')
+        e.preventDefault()
       if (!e.repeat) {
         void audio.current?.resume()
         observeKey(e.code)
@@ -267,6 +268,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     const up = (e: KeyboardEvent) => keys.delete(e.code)
     const blur = () => {
       keys.clear()
+      flags.drag = null
       if (!overlay && !replay && !s.blocked) setOverlay('pause')
     }
     window.addEventListener('keydown', down)
@@ -304,7 +306,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       preparingSince = performance.now(),
       launched = false
     const has = (k: string) => keys.has(k)
-    function input() {
+    function input(elapsed: number) {
       const pad = navigator.getGamepads?.().find((x) => x?.connected)
       const buttons = pad?.buttons ?? [],
         btn = (i: number) => buttons[i]?.value ?? 0
@@ -371,8 +373,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
         leftBlind: -1.94,
         rightBlind: 1.94,
         back: Math.PI,
-        front: flags.drag,
+        front: flags.drag?.yaw ?? 0,
       }[view]
+      // Ignore vertical pedal inputs on wheels and remapped controllers.
+      const stick =
+        pad?.mapping === 'standard' && !Object.values(map).some((m) => m.axis === 3)
+          ? -(pad.axes[3] ?? 0)
+          : 0
+      const tilt = (Math.sign(stick) * Math.max(0, Math.abs(stick) - 0.16)) / 0.84
+      const up = has('PageUp') ? 0.69 : has('PageDown') ? -0.35 : (flags.drag?.up ?? tilt)
+      const target = flags.overhead || view === 'back' ? 0 : clamp(up, -0.5, 1.05)
+      s.lookUp += (target - s.lookUp) * (1 - Math.exp(-18 * elapsed))
+      if (Math.abs(s.lookUp) < 0.001 && target === 0) s.lookUp = 0
       if (view === 'front' && Math.abs(yaw) > 0.53)
         view = yaw > 0 ? (yaw > 1.5 ? 'rightBlind' : 'right') : yaw < -1.5 ? 'leftBlind' : 'left'
       s.observe(initialView)
@@ -412,7 +424,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           flags.play = false
         }
       } else if (!paused) {
-        input()
+        input(elapsed)
         lag += elapsed
         while (lag >= 1 / 120) {
           s.step()
@@ -490,14 +502,23 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     >
       <canvas
         className="front"
+        aria-label={T('Drag to look around · release to centre', '拖曳環顧四周，放手回正')}
         onPointerDown={(e) => {
+          if (replay || flags.overhead || flags.drag || e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
+          flags.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: 0, up: 0 }
           void audio.current?.resume()
         }}
         onPointerMove={(e) => {
-          if (e.buttons) flags.drag = clamp(flags.drag + e.movementX * 0.009, -2.3, 2.3)
+          const drag = flags.drag
+          if (!drag || drag.id !== e.pointerId) return
+          const sensitivity = 4 / clamp(e.currentTarget.clientHeight, 360, 850)
+          drag.yaw = clamp((e.clientX - drag.x) * sensitivity, c.van ? -1.5 : -2.3, 2.3)
+          drag.up = (drag.y - e.clientY) * sensitivity
         }}
-        onLostPointerCapture={() => (flags.drag = 0)}
+        onLostPointerCapture={(e) => {
+          if (flags.drag?.id === e.pointerId) flags.drag = null
+        }}
       />
       <div className="cockpit">
         <div className="post l" />

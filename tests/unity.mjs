@@ -42,6 +42,35 @@ try {
       views.every((n) => n > 10),
       'Expected populated camera canvases, got ' + views,
     )
+    // Observe the four actual Unity camera transforms while the handbrake is on.
+    await page.evaluate(() => {
+      const bridge = document.querySelector('canvas[id^=drivehk-]').driveHK
+      const read = bridge.read.bind(bridge)
+      bridge.read = (data) => {
+        const count = read(data)
+        if (count > 0) window.cameras = Array.from(data.slice(1, 29))
+        return count
+      }
+    })
+    await page.waitForFunction(() => window.cameras)
+    const initial = await page.evaluate(() => window.cameras)
+    await page.mouse.move(620, 330)
+    await page.mouse.down()
+    await page.mouse.move(690, 205)
+    await page.waitForFunction(
+      (start) => window.cameras[3] < start[3] - 0.4 && window.cameras[4] > start[4] + 0.2,
+      initial,
+    )
+    assert.deepEqual(await page.evaluate(() => window.cameras.slice(7)), initial.slice(7))
+    await page.mouse.up()
+    await page.waitForFunction(
+      (start) => window.cameras[3] === start[3] && window.cameras[4] === start[4],
+      initial,
+    )
+    await page.keyboard.down('PageUp')
+    await page.waitForFunction((pitch) => window.cameras[3] < pitch - 0.5, initial[3])
+    await page.keyboard.up('PageUp')
+    await page.waitForFunction((pitch) => window.cameras[3] === pitch, initial[3])
     if (await page.locator('.speed button.red').count()) await page.keyboard.press('Space')
     await page.keyboard.down('w')
     await page.waitForFunction(() => Number(document.querySelector('.speed strong')?.textContent) > 3)

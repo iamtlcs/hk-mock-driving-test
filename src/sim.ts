@@ -42,6 +42,7 @@ export type Frame = {
   actors: Actor[]
   yard: boolean
   look: number
+  lookUp?: number // radians, absent in older replays
   rpm: number
   steer: number
 }
@@ -126,6 +127,7 @@ export class Session {
   flash = false
   view: View = 'front'
   look = 0
+  lookUp = 0
   checks: Record<View, number> = {
     left: -99,
     right: -99,
@@ -1046,6 +1048,7 @@ export class Session {
       actors: this.actors,
       yard: this.yard,
       look: this.look,
+      lookUp: this.lookUp,
       rpm: this.drive.rpm,
       steer: this.drive.steer,
     }

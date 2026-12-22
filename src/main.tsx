@@ -465,6 +465,7 @@ export const bindings = [
   ['Z / C / V', 'Signal left / right / cancel', '左燈 / 右燈 / 取消'],
   ['Q / E / X', 'Left / right / rear mirror', '左 / 右 / 中鏡'],
   ['Shift + Q / E', 'Shoulder check', '望左 / 右盲點'],
+  ['PgUp / PgDn', 'Look up / down', '抬頭 / 低頭'],
   ['Shift', 'Clutch (hold to disengage)', '極力子（按住分離）'],
   ['B + W', 'Hold the bite point with gentle throttle', '半聯動並輕踩油門'],
   ['1 – 6 / N / R', 'Manual gear / neutral / reverse', '手波 / 空波 / 後波'],
@@ -512,6 +513,11 @@ export function Controls({ c, change }: SettingsProps) {
   return (
     <>
       <RenderSettings c={c} change={change} />
+      <p>
+        {zh
+          ? '在擋風玻璃上拖曳可環顧四周。向上拖曳可看近處的交通燈，放手回正。標準控制器可用右搖桿。'
+          : 'Drag across the windscreen to look around. Drag up to see a nearby traffic light. Release to centre. On a gamepad, use the right stick.'}
+      </p>
       <div className="tabs">
         <button className={!pad ? 'chosen' : ''} onClick={() => setPad(false)}>
           <Keyboard />

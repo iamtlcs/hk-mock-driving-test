@@ -1853,9 +1853,10 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       lateral = crossGrade(pos, v.width)
     cams.forEach((camera, i) => {
       const reverse = f.gear === 'R' && i === 3
+      const up = i === 0 && !overhead ? (f.lookUp ?? 0) : 0
       const point =
         i === 0
-          ? move(pos, c.van ? 1.42 : 0.26, 0.34)
+          ? move(pos, (c.van ? 1.42 : 0.26) - 0.22 * Math.max(0, up), 0.34)
           : i === 3
             ? move(pos, -v.length / 2)
             : move(pos, 0.6, ((i === 1 ? -1 : 1) * v.width) / 2)
@@ -1866,7 +1867,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       const pitch = -Math.atan(longitudinal * forward + lateral * right)
       const roll = Math.atan(lateral * forward - longitudinal * right)
       camera.position.set(point.x, g + (reverse ? 1.35 : v.eye), point.z)
-      camera.rotation.set(pitch + (reverse ? 0.37 : i ? 0.095 : 0.048), yaw, roll)
+      camera.rotation.set(pitch + (reverse ? 0.37 : i ? 0.095 : 0.048) - up, yaw, roll)
       camera.fov = i ? (reverse ? 0.98 : 0.53) : Math.max(0.82, Math.min(1.47, 1.5 / ratio))
       if (i === 0 && overhead) {
         const focus = preview ? move(pos, 10) : pos
