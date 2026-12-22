@@ -4,7 +4,9 @@ DriveHK is a desktop browser simulator for practising Hong Kong driving tests. D
 
 Choose **Guided practice** for prompts, **Free practice** for retries, or **Mock test** for a simulated assessment.
 
-> **For familiarisation only.** The routes are reconstructions based on data and rules available on 21 December 2026. Conditions may have changed. DriveHK is unofficial and cannot predict or guarantee a pass.
+> **For familiarisation only.** DriveHK is unofficial and cannot replace professional driving lessons. The techniques shown may differ from your instructor’s teaching, and the scoring criteria may differ from those your examiner applies. A simulated score cannot predict or guarantee a pass.
+>
+> The routes are reconstructions based on data and rules available on 21 December 2026. Conditions and test requirements may have changed. Follow current Transport Department guidance and your examiner’s instructions. To the extent permitted by law, we accept no responsibility for your test result or for any loss or damage caused by relying on DriveHK.
 
 ## Preview
 
@@ -33,6 +35,8 @@ npm run dev
 ```
 
 Open the URL shown in the terminal, usually [localhost:5173](http://localhost:5173). Choose your vehicle, transmission and mode, then select **Start driving**.
+
+For the optional Unity Web version and side-by-side frame test, see the [renderer comparison setup](unity-demo/README.md).
 
 ## Basic controls
 

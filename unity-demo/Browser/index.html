@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DriveHK · Unity junction study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #081d30;
+      color: #f7fafc;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+      margin: 0;
+    }
+    main {
+      width: min(1280px, 94%);
+      margin: 3vh auto;
+    }
+    header,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    b {
+      letter-spacing: 0.08em;
+      color: #ffd145;
+      font-size: 14px;
+    }
+    h1 {
+      font-size: clamp(22px, 3vw, 36px);
+      margin: 0 0 0.2em;
+      letter-spacing: -0.04em;
+    }
+    button {
+      font: inherit;
+      color: white;
+      padding: 9px 14px;
+      background: #173650;
+      border: 1px solid #6e869b;
+      border-radius: 7px;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+    }
+    button:active,
+    button[aria-pressed='true'] {
+      background: #ffd145;
+      color: #092744;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    figure {
+      margin: 14px 0;
+      position: relative;
+      aspect-ratio: 16/9;
+      background: #102942;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: 0;
+    }
+    #loading {
+      position: absolute;
+      inset: 0;
+      place-content: center;
+      text-align: center;
+      background: #102942;
+    }
+    #loading:not([hidden]) {
+      display: grid;
+    }
+    p,
+    small {
+      font-size: 14px;
+      color: #c0d3e4;
+    }
+    @media (max-width: 680px) {
+      button {
+        font-size: 13px;
+        padding: 9px;
+      }
+      nav {
+        gap: 5px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <b>DriveHK / UNITY WEB</b>
+        <h1>Caroline Hill Road</h1>
+      </div>
+      <nav>
+        <button id="drive" aria-pressed="false">Practise stopping · T</button>
+        <button data-road="488" aria-pressed="true">Leighton Road · 禮頓道</button>
+        <button data-road="1567" aria-pressed="false">Link Road · 連道</button>
+      </nav>
+    </header>
+    <figure>
+      <canvas
+        tabindex="0"
+        id="street"
+        width="1280"
+        height="720"
+        aria-label="Interactive street view"
+      ></canvas>
+      <div id="loading" role="status">Loading Unity…</div>
+    </figure>
+    <footer>
+      <nav>
+        <button data-axis="Turn" data-value="-1">← Left</button>
+        <button data-axis="Forward" data-value="1">↑ Go</button>
+        <button data-axis="Forward" data-value="-1">↓ Brake / back</button>
+        <button data-axis="Turn" data-value="1">Right →</button>
+        <button id="reset">Reset</button>
+      </nav>
+      <button id="toggle">Compare assets · B</button>
+    </footer>
+    <p>
+      Press T for the Leighton Road drill. Hold W to accelerate, S to brake and A/D to steer.
+      Stop 1–4 m behind the white car for 1.5 seconds. Press R to retry.
+      Choose a road to return to free view. B compares models.
+    </p>
+    <small
+      >Experimental practice only. The December 2026 demo uses approximate geometry and invented scoring thresholds. Instructor techniques and examiner criteria may differ. No pass guarantee. Map data © Government of the Hong Kong Special
+      Administrative Region.</small
+    >
+  </main>
+  <script src="Build/Web.loader.js"></script>
+  <script>
+    const canvas = document.querySelector('canvas'),
+      loading = document.querySelector('#loading')
+    const buttons = document.querySelectorAll('button')
+    buttons.forEach((b) => (b.disabled = true))
+    const ready = new Promise(resolve => window.addEventListener("drivehk-ready", resolve, { once: true }))
+    createUnityInstance(
+      canvas,
+      {
+        dataUrl: 'Build/Web.data',
+        frameworkUrl: 'Build/Web.framework.js',
+        codeUrl: 'Build/Web.wasm',
+        streamingAssetsUrl: 'StreamingAssets',
+        companyName: 'DriveHK',
+        productName: 'Junction Study',
+        productVersion: '1',
+        devicePixelRatio: 1,
+      },
+      (p) => (loading.textContent = 'Loading junctions · ' + Math.round(p * 100) + '%'),
+    )
+      .then(async (player) => {
+        await ready
+        loading.hidden = true
+        const send = (method, value) => player.SendMessage('Driver', method, value)
+        buttons.forEach((b) => (b.disabled = false))
+        const drive = document.querySelector('#drive')
+        const roads = document.querySelectorAll('[data-road]')
+        function mode(active) {
+          for (const el of [drive, ...roads]) el.setAttribute('aria-pressed', el === active)
+          document.querySelector('[data-axis="Forward"][data-value="-1"]').textContent =
+            active === drive ? '↓ Brake' : '↓ Back'
+        }
+        mode(roads[0])
+        drive.onclick = () => {
+          send('Drive')
+          mode(drive)
+        }
+        window.addEventListener('keydown', (event) => {
+          if (event.code === 'Digit1' || event.code === 'Digit2')
+            mode(roads[event.code === 'Digit1' ? 0 : 1])
+          if (event.code === 'KeyT') mode(drive)
+        })
+        for (const b of roads)
+          b.onclick = () => {
+            send('SelectRoad', Number(b.dataset.road))
+            mode(b)
+          }
+        document.querySelector('#toggle').onclick = () => send('ToggleAssets')
+        document.querySelector('#reset').onclick = () => send('ResetView')
+        for (const b of document.querySelectorAll('[data-axis]')) {
+          b.onpointerdown = (e) => {
+            b.setPointerCapture(e.pointerId)
+            send(b.dataset.axis, Number(b.dataset.value))
+          }
+          b.onlostpointercapture = () => send(b.dataset.axis, 0)
+        }
+        window.onblur = () => {
+          send('Turn', 0)
+          send('Forward', 0)
+        }
+        canvas.focus()
+      })
+      .catch((error) => (loading.textContent = String(error)))
+  </script>
+</html>

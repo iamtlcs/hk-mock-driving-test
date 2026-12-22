@@ -154,7 +154,7 @@
   background: #1d2128;
   inset: 28%;
   border-radius: 40%;
-  font-style: italic;
+  font-style: normal;
 }
 .wheel span {
   color: var(--accent);
@@ -197,7 +197,7 @@
   font-size: 16px;
 }
 .direction {
-  background: var(--accent);
+  background: #0656a6;
   padding: 10px;
   display: grid;
   place-items: center;
@@ -242,7 +242,7 @@
   top: 47%;
 }
 .guide {
-  border-bottom: 2px solid #ff594d;
+  border-bottom: 2px solid #ffcc39;
 }
 .dashControls,
 .gearbox {
@@ -271,7 +271,7 @@
   background: #404959;
 }
 .gearbox button.on {
-  background: var(--accent);
+  background: #0656a6;
 }
 .lit {
   color: #64ff94;
@@ -428,7 +428,7 @@
     height: 19%;
   }
   .touch button:active {
-    background: var(--accent);
+    background: #0656a6;
   }
 }
 @media (max-width: 650px) {
@@ -615,6 +615,89 @@
     border-radius: 8px;
   }
   .checkButtons button:active {
-    background: var(--accent);
+    background: #0656a6;
   }
+}
+
+/* Local comparison. Each renderer gets an equal windscreen and mirror strip. */
+.frameMeter {
+  position: absolute;
+  inset: 15% 0 auto;
+  display: flex;
+  justify-content: space-around;
+  z-index: 3;
+  pointer-events: none;
+  font: 600 13px/1.5 system-ui;
+  color: white;
+}
+.frameMeter span {
+  background: #081829eb;
+  padding: 4px 12px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.frameMeter [data-fps='Unity'] {
+  color: #ffdb68;
+}
+.splitStudy .front,
+.splitStudy .secondFront {
+  position: absolute;
+  top: 16%;
+  width: 50%;
+  height: 50%;
+  left: 0;
+}
+.splitStudy .secondFront {
+  left: 50%;
+  border-left: 2px solid #102035;
+}
+.splitStudy .cockpit .post,
+.splitStudy .cockpit .dash {
+  display: none;
+}
+.splitStudy .mirror,
+.splitStudy .secondMirrors {
+  position: absolute;
+  top: 66%;
+  width: 16.66667%;
+  height: 12.5%;
+  border: 2px solid #101721;
+  border-radius: 0;
+  pointer-events: auto;
+}
+.splitStudy .mleft {
+  left: 0;
+}
+.splitStudy .mback {
+  left: 16.66667%;
+}
+.splitStudy .mright {
+  left: 33.33333%;
+}
+.splitStudy .secondMirrors {
+  left: 50%;
+  width: 50%;
+  display: flex;
+  border: none;
+}
+.secondMirrors canvas {
+  width: 33.33333%;
+  height: 100%;
+  border: 2px solid #101721;
+}
+.splitStudy.overhead .secondMirrors {
+  display: none;
+}
+.splitStudy .wheel {
+  top: 79%;
+}
+.splitStudy .mini {
+  top: 1%;
+  right: 28%;
+  width: 11%;
+  height: 12%;
+}
+.splitStudy .guide {
+  bottom: 35%;
+  padding: 6px 10px;
 }

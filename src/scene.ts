@@ -1,9 +1,12 @@
+import { unityWeb } from './unityWeb'
+import { distanceBudget, caps } from './renderSettings'
 import { hawthornEnd, hawthornLabels, centreCone, centreVehicles, bankTrees } from './hawthorn'
 import { stadiumEnd, stadiumLabels } from './stadium'
 import { caroline, siteLabels } from './caroline'
 import { lineStrokes } from './paint'
 import woodland from './woodland.json'
 import { stableTreeBase, forestFloor } from './hills'
+import { AdaptiveDetail } from './landmarkRange'
 import { district } from './landmarks'
 import { detailedCell, roadTriangle } from './elevation'
 import { daylight } from './daylight'
@@ -810,7 +813,12 @@ export type Cameras = {
   right: HTMLCanvasElement
   back: HTMLCanvasElement
 }
-export function createScene(c: Config, screens: Cameras) {
+export type RenderStudy = {
+  unity?: Cameras
+  split?: boolean
+  frame: (engine: 'Unity' | 'Babylon') => void
+}
+export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
   const off = document.createElement('canvas')
   const engine = new Engine(off, true, { preserveDrawingBuffer: false, stencil: false })
   const scene = new Scene(engine)
@@ -1794,12 +1802,12 @@ export function createScene(c: Config, screens: Cameras) {
   const yardMesh = yard.mesh(scene, mat)
   const carMeshes = new Map<string, Mesh[]>()
   const ctxs = Object.values(screens).map((s) => s.getContext('2d')!)
+  const live = study?.unity && unityWeb(scene, skyMesh, cams, study.unity, () => study.frame('Unity'))
+  const babylon = !live || study?.split
+  const detailLevel = new AdaptiveDetail(window.innerWidth < 640)
   let w = 0,
     h = 0,
     wasYard: boolean | undefined,
-    previous = 0,
-    slow = 0,
-    cap = 1440,
     views = 4
   // Test the complete body against every rendered view, even when only a
   // corner is visible. Pad the sphere for the next simulation/render interval.
@@ -1813,17 +1821,20 @@ export function createScene(c: Config, screens: Cameras) {
       (planes, i) => i < views && planes.every((p) => p.dotCoordinate(center) >= -radius),
     )
   }
-  function draw(f: Frame, overhead = false, preview = false) {
+  function draw(f: Frame, overhead = false, preview = false, settings: Config = c) {
     const front = screens.front,
       ratio = Math.max(0.8, front.clientWidth / Math.max(front.clientHeight, 1))
-    const now = performance.now()
-    if (previous && now - previous > 56) slow++
-    else slow = Math.max(0, slow - 1)
-    if (slow >= 5 && cap > 900) {
-      cap = Math.max(900, cap - 270)
-      slow = 0
-    }
-    previous = now
+    const budget = detailLevel.sample(
+      performance.now(),
+      !preview && !overhead && !f.yard && !document.hidden,
+      window.innerWidth < 640,
+    )
+    const cap =
+      settings.resolutionCap && caps.includes(settings.resolutionCap)
+        ? settings.resolutionCap
+        : preview
+          ? 1440
+          : budget.width
     const count = overhead || preview ? 1 : 4
     if (count !== views) {
       scene.activeCameras = cams.slice(0, count)
@@ -1860,7 +1871,7 @@ export function createScene(c: Config, screens: Cameras) {
         ),
       )
     }
-    detail.update(f.p, f.yard)
+    detail.update(f.p, f.yard, distanceBudget(settings.renderingDistance, budget))
     const pos = f.p,
       ground = (p: P) => (f.yard ? 0 : path.height(p))
     const grade = (p: Pose, span: number) => (f.yard ? 0 : path.grade(p, span))
@@ -1927,9 +1938,19 @@ export function createScene(c: Config, screens: Cameras) {
       }
     })
     skyMesh.position.copyFrom(cams[0].position)
-    scene.render()
-    for (let i = 0; i < views; i++)
+    const drawBabylon = babylon && (!live || live.ready())
+    if (drawBabylon) scene.render()
+    live?.push(w, h, views)
+    for (let i = 0; i < views; i++) {
+      // The Unity-only path skips scene.render(), which normally refreshes
+      // these matrices before the traffic visibility check.
+      if (!drawBabylon) {
+        cams[i].getViewMatrix(true)
+        cams[i].getProjectionMatrix(true)
+      }
       Frustum.GetPlanesToRef(cams[i].getTransformationMatrix(), sightLines[i])
+    }
+    if (!drawBabylon) return
     ctxs.forEach((ctx, i) => {
       if (i >= views) return
       const a = ctx.canvas.width,
@@ -1937,14 +1958,21 @@ export function createScene(c: Config, screens: Cameras) {
       ctx.setTransform(i ? -1 : 1, 0, 0, 1, i ? a : 0, 0)
       ctx.drawImage(off, i ? (i - 1) * a : 0, i ? h : 0, a, b, 0, 0, a, b)
     })
+    study?.frame('Babylon')
   }
   return {
     draw,
+    presented: () => !live || live.ready(),
     inView,
+    prepare: (f: Pick<Frame, 'p' | 'yard'>) => {
+      detail.update(f.p, f.yard, distanceBudget(c.renderingDistance, detailLevel.budget))
+      return detail.nearReady()
+    },
     ready: sunlight.ready,
     rendered: () => detail.settled() && (mat.getEffect()?.isReady() ?? false),
-    failed: sunlight.failed,
+    failed: () => sunlight.failed() || !!live?.failed(),
     dispose: () => {
+      live?.dispose()
       scene.dispose()
       engine.dispose()
     },

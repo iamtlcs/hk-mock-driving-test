@@ -24,8 +24,9 @@ import { Session, type View, type Frame, type Report } from './sim'
 import { type Config, clamp, vehicle, area, yardLayout } from './world'
 import { createScene } from './scene'
 import { proximity } from './proximity'
-import { Controls, Modal, ElevationMap, RouteMap, readMap, clock } from './main'
+import { RenderSettings, Controls, Modal, ElevationMap, RouteMap, readMap, clock } from './main'
 
+import { meter, measuring, withUnity, split } from './renderStudy'
 import './drive.css'
 
 function YardMap({ s }: { s: Session }) {
@@ -189,6 +190,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   const ref = useRef<HTMLDivElement>(null),
     keys = useRef(new Set<string>()).current
   const flags = useRef({
+    settings: c,
     overlay: '',
     sound: c.sound,
     overhead: !!replay,
@@ -196,6 +198,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     at: replay?.at ?? 0,
     drag: 0,
   }).current
+  flags.settings = c
   flags.overlay = overlay
   flags.sound = c.sound
   const audio = useRef<ReturnType<typeof AudioFX> | null>(null)
@@ -280,7 +283,21 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     const screens = { front: get('front'), left: get('left'), right: get('right'), back: get('back') }
     let graphics: ReturnType<typeof createScene>
     try {
-      graphics = createScene(c, screens)
+      const unity = split
+        ? {
+            front: get('secondFront'),
+            left: get('secondLeft'),
+            right: get('secondRight'),
+            back: get('secondBack'),
+          }
+        : withUnity
+          ? screens
+          : undefined
+      graphics = createScene(
+        c,
+        screens,
+        measuring ? { unity, split, frame: meter(ref.current!) } : undefined,
+      )
       s.inView = graphics.inView
     } catch (e) {
       console.error(e)
@@ -309,6 +326,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       id = 0,
       lastRender = 0,
       previousButtons: boolean[] = [],
+      preparingSince = performance.now(),
       launched = false
     const has = (k: string) => keys.has(k)
     function input() {
@@ -392,10 +410,30 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       const paused = !!flags.overlay || !!s.blocked || s.done || (s.yardStep === 2 && s.yard)
       if (!launched) {
         if (graphics.failed()) {
-          issue(T('Street textures could not load. Reload to retry.', '街道材質載入失敗，請重新載入。'))
+          if (withUnity)
+            issue(
+              T(
+                'Unity or street data failed to load. Check the local Web build.',
+                '無法載入 Unity 或街道資料，請檢查本機版本。',
+              ),
+            )
+          else
+            issue(
+              T('Street textures could not load. Reload to retry.', '街道材質載入失敗，請重新載入。'),
+            )
           return
         }
-        if (!graphics.ready()) {
+        const buildingsReady = graphics.prepare(current())
+        if (!graphics.ready() || (!buildingsReady && now - preparingSince < 2500)) {
+          id = requestAnimationFrame(render)
+          return
+        }
+        if (!graphics.presented()) {
+          if (now - preparingSince > 120000) {
+            issue(T('Unity did not present a frame. Check the Web build.', 'Unity 未能顯示畫面。'))
+            return
+          }
+          graphics.draw(current(), flags.overhead, false, flags.settings)
           id = requestAnimationFrame(render)
           return
         }
@@ -422,7 +460,12 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       }
       if (!paused || !lastRender) {
         const frame = current()
-        graphics.draw(c.van && frame.look < -1.5 ? { ...frame, look: -0.85 } : frame, flags.overhead)
+        graphics.draw(
+          c.van && frame.look < -1.5 ? { ...frame, look: -0.85 } : frame,
+          flags.overhead,
+          false,
+          flags.settings,
+        )
         lastRender = now
         refresh()
       }
@@ -477,6 +520,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       ref={ref}
       className={
         'cab ' +
+        (split ? 'splitStudy ' : '') +
         (flags.overhead ? 'overhead ' : '') +
         (f.gear === 'R' ? 'reverse ' : '') +
         (s.view !== 'front' ? 'looking ' + s.view : '')
@@ -493,6 +537,22 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
         }}
         onLostPointerCapture={() => (flags.drag = 0)}
       />
+      {split && (
+        <>
+          <canvas className="secondFront" />
+          <div className="secondMirrors">
+            <canvas className="secondLeft" />
+            <canvas className="secondBack" />
+            <canvas className="secondRight" />
+          </div>
+        </>
+      )}
+      {measuring && (
+        <div className="frameMeter">
+          {(!withUnity || split) && <span data-fps="Babylon">Babylon.js</span>}
+          {withUnity && <span data-fps="Unity">Unity Web</span>}
+        </div>
+      )}
       <div className="cockpit">
         <div className="post l" />
         <div className="post r" />
@@ -519,7 +579,10 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       {s.flash && <div className="beam" />}
       {!ready && (
         <div className="loading">
-          {problem || T('Preparing route…', '準備路線…')}
+          {problem ||
+            (withUnity
+              ? T('Loading Unity Web and route…', '載入 Unity Web 及路線中…')
+              : T('Preparing route…', '準備路線…'))}
           {problem && (
             <button className="cta" onClick={exit}>
               OK
@@ -750,7 +813,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               close={() => setOverlay('')}
             >
               {panel === 'controls' ? (
-                <Controls zh={zh} />
+                <Controls c={c} change={change} />
               ) : panel === 'map' ? (
                 <>
                   <ElevationMap
@@ -768,6 +831,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                   <p>
                     {vehicle(c).model} · {area(c.van)[+zh]} · {clock(s.time)}
                   </p>
+                  {panel === 'pause' && <RenderSettings c={c} change={change} />}
                   <div className="pauseList">
                     {panel === 'parked' ? (
                       <button

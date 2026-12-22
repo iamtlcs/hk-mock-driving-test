@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DriveHK · Renderer comparison</title>
+  <link rel="icon" href="/mark.svg" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #091523;
+      color: #f4f7fb;
+      font: 16px/1.5 system-ui;
+    }
+    main {
+      width: min(940px, 93%);
+      margin: 4vh auto;
+    }
+    b {
+      color: #ffda64;
+      letter-spacing: 0.13em;
+      font-size: 13px;
+    }
+    h1 {
+      font-size: clamp(26px, 5vw, 42px);
+      letter-spacing: -0.04em;
+      margin: 0.1em 0;
+    }
+    p {
+      color: #bacbda;
+      margin: 0.3em 0 1.2em;
+    }
+    nav {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button,
+    a {
+      font: inherit;
+      font-weight: 650;
+      padding: 10px 16px;
+      border-radius: 7px;
+      border: 1px solid #456484;
+      color: white;
+      background: #17344d;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    a:first-child,
+    button {
+      color: #051828;
+      background: #ffda64;
+      border-color: transparent;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    figure {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin: 22px 0;
+      gap: 2px;
+    }
+    figure div {
+      position: relative;
+    }
+    img {
+      width: 100%;
+      display: block;
+    }
+    span {
+      background: #091523dc;
+      color: white;
+      padding: 4px 10px;
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      font-size: 13px;
+      border-radius: 5px;
+    }
+    section {
+      border-top: 1px solid #374a5a;
+    }
+    h2 {
+      margin-bottom: 4px;
+    }
+    output {
+      margin-left: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1em 0;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      text-align: right;
+      padding: 10px 4px;
+      border-bottom: 1px solid #30475c;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    #clip {
+      overflow: hidden;
+      margin-top: 1em;
+    }
+    #screen {
+      width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      transform-origin: top left;
+    }
+    canvas {
+      width: 300px;
+      height: 125px;
+    }
+    #front {
+      width: 900px;
+      height: 500px;
+    }
+    @media (max-width: 600px) {
+      table,
+      output {
+        font-size: 12px;
+      }
+      nav a {
+        flex: auto;
+        text-align: center;
+      }
+    }
+  </style>
+  <main>
+    <b>DRIVEHK / WEB LAB</b>
+    <h1>One drive, two renderers</h1>
+    <p>
+      Pick a vehicle and route after launching. Split view shares one simulation and one dashboard. The
+      two renderers share GPU time, so use the separate test below for performance.
+    </p>
+    <nav>
+      <a href="/?renderer=both">Drive side by side</a><a href="/?renderer=unity">Unity Web</a
+      ><a href="/?renderer=babylon">Babylon.js</a>
+    </nav>
+    <figure>
+      <div>
+        <img src="/docs/unity/babylon-488.webp" alt="Leighton Road" /><span>Babylon.js · still</span>
+      </div>
+      <div>
+        <img src="/docs/unity/base-488.webp" alt="Leighton Road" /><span>Unity · editor still</span>
+      </div>
+    </figure>
+    <section>
+      <h2>Leighton Road frame test</h2>
+      <p>
+        Replay the same van approach separately in each renderer with three mirrors, a 900 × 500
+        windscreen and a 200 m building detail setting. Keep this tab visible. First frame includes scene
+        setup and cached downloads. Timing starts after warm-up.
+      </p>
+      <button id="run">Run both tests</button><output id="status" aria-live="polite"></output>
+      <table>
+        <thead>
+          <tr>
+            <th>Renderer</th>
+            <th>Frames</th>
+            <th>Avg FPS</th>
+            <th>1% low</th>
+            <th>p95 ms</th>
+            <th>First frame</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p>
+        Values measure completed canvas frames, including browser overhead. Unity uses the shared
+        JavaScript simulation and scene data. Lighting, shaders and transfer costs differ. The browser
+        and GPU may cache assets between runs.
+      </p>
+      <div id="clip">
+        <div id="screen">
+          <canvas id="front"></canvas><canvas id="left"></canvas><canvas id="back"></canvas
+          ><canvas id="right"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./bench.ts"></script>
+</html>
