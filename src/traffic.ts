@@ -1,3 +1,4 @@
+import type { NativePhysics } from './nativePhysics'
 import {
   type Path,
   type Pose,
@@ -234,6 +235,7 @@ export class Fleet {
     people: Actor[],
     camera?: (a: Actor) => boolean,
     driverLength = path.van ? 5.265 : 4.15,
+    native?: NativePhysics,
   ) {
     if (this.first) {
       this.trips = schedules(path)
@@ -465,8 +467,12 @@ export class Fleet {
         if (hold) space = Math.min(space, distance)
         target = Math.min(target, Math.sqrt((hold ? 0 : 3.1 ** 2) + 5 * distance))
       }
-      let v = trip.speed + clamp(target - trip.speed, -5 * dt, 2 * dt)
-      if (dt > 0) v = Math.min(v, space / dt)
+      let v = native
+        ? native.traffic(trip.speed, target, dt, space)
+        : Math.min(
+            trip.speed + clamp(target - trip.speed, -5 * dt, 2 * dt),
+            dt > 0 ? space / dt : Infinity,
+          )
       if (v < 1e-6) v = 0
       s -= v * dt
       const transfer = trip.continuation && join && s < 255 ? trip.continuation : undefined

@@ -31,11 +31,24 @@ public class LiveRoute : MonoBehaviour
     int frame;
     bool present;
 
+    readonly Plane[][] planes={new Plane[6],new Plane[6],new Plane[6],new Plane[6]};
+    int visibleViews;
+    bool Visible(double[] v)
+    {
+        var center=new Vector3((float)v[0],(float)v[1],(float)v[2]);
+        for(int i=0;i<visibleViews;i++){
+            bool inside=true;
+            foreach(var plane in planes[i]) if(plane.GetDistanceToPoint(center)<-v[3]) {inside=false;break;}
+            if(inside)return true;
+        }
+        return visibleViews==0;
+    }
     void Start()
     {
         WebGLInput.captureAllKeyboardInput=false;
+        VehiclePhysics.Install(Visible);
         street=new Material(Shader.Find("DriveHK/Street"));
-        foreach(string tex in new[]{"asphalt","tree","blocks","shops","traffic","sides","concrete"})
+        foreach(string tex in new[]{"asphalt","tree","blocks","shops","traffic","sides","concrete","stone","grass"})
             street.SetTexture("_"+tex,Resources.Load<Texture2D>(tex));
         RenderSettings.fog=true;
         RenderSettings.fogMode=FogMode.Exponential;
@@ -115,12 +128,14 @@ public class LiveRoute : MonoBehaviour
         frame++;
         present=false;
         if(frame==1) street.SetTexture("_Atlas",Image(0,2048));
+        visibleViews=(int)data[0];
         int at=1;
         for(int i=0;i<4;i++){
             var cam=views[i];
             cam.enabled=i<data[0];
             cam.transform.SetPositionAndRotation(Read3(ref at),Quaternion.Euler(Read3(ref at)*Mathf.Rad2Deg));
             cam.fieldOfView=data[at++]*Mathf.Rad2Deg;
+            if(cam.enabled) GeometryUtility.CalculateFrustumPlanes(cam,planes[i]);
         }
         for(int j=0;j<count;j++){
             int id=(int)data[at++], n=(int)data[at++], k=(int)data[at++];

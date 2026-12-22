@@ -1,3 +1,4 @@
+import type { NativePhysics } from './nativePhysics'
 import { Fleet, actor, clearance, hawthornParking, type Actor } from './traffic'
 export { actor, clearance, type Actor } from './traffic'
 import { Pedestrians } from './pedestrians'
@@ -96,6 +97,7 @@ export function result(events: Finding[]) {
   return false
 }
 export class Session {
+  native?: NativePhysics
   distance = clearance
   path
   drive
@@ -455,6 +457,7 @@ export class Session {
         people,
         this.inView,
         this.drive.v.length,
+        this.native,
       )
     }
     this.actors = a
@@ -924,7 +927,7 @@ export class Session {
     )
       this.assisted = true
     const running = d.running,
-      rate = d.step(this.input, grade, h)
+      rate = this.native ? this.native.powertrain(d, this.input, grade, h) : d.step(this.input, grade, h)
     if (running && !d.running)
       this.record(
         'stall',
@@ -935,7 +938,9 @@ export class Session {
     const previousPose = this.pose
     // Wheel speed measures distance along the slope. Map coordinates are horizontal.
     const dt = h / Math.hypot(1, grade)
-    this.pose = advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
+    this.pose = this.native
+      ? this.native.advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
+      : advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
     this.metres += Math.abs(d.speed) * h
     if (Math.abs(d.speed) > 0.3) this.moving = true
     if (this.signal && this.signal !== 2) {
