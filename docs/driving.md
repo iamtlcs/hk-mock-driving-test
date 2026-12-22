@@ -45,7 +45,8 @@ The [Hiace](hiace-mirrors.jpg), Echo and Prius C have a centred wheel and instru
 | Space, I | Handbrake, restart after stalling |
 | Q, E, X | Left, right and centre mirror |
 | Shift + Q / E | Shoulder check. The Hiace has a restricted left shoulder view |
-| Drag the windscreen | Free look |
+| Drag the windscreen | Look around with a mouse or touch. Release to centre. |
+| Page Up / Page Down | Look up or down. A standard gamepad’s right stick also works if its vertical axis is free. |
 | Z, C, V | Left signal, right signal, cancel |
 | H, F | Hazard lights, flash headlights |
 | M, G, Esc | Map, camera in practice, pause |
