@@ -20,8 +20,8 @@ function passing(van = false) {
 test('a single pass allows more time for observations and evaluates each direction once', () => {
   for (const van of [false, true]) {
     const { session: s, moveAcross } = passing(van)
-    s.checks.right = 3.5
-    s.checks.rightBlind = 4.5
+    s.checks.right = 1.5
+    s.checks.rightBlind = 2.5
     moveAcross(9.1, lane + 0.25)
     s.time = 9.6
     s.indicate(1)
@@ -45,7 +45,7 @@ test('a single pass allows more time for observations and evaluates each directi
 })
 
 test('a recently cancelled signal counts for passing and still expires', () => {
-  for (const delay of [0.12, 0.85, 1.2]) {
+  for (const delay of [0.12, 0.85, 1.2, 1.95, 2.1]) {
     const { session: s, moveAcross } = passing()
     s.time = 1
     s.indicate(1)
@@ -53,7 +53,7 @@ test('a recently cancelled signal counts for passing and still expires', () => {
     s.indicate(0)
     moveAcross(1.8 + delay, lane + 0.45)
     moveAcross(2.8 + delay, lane + 1)
-    assert.equal(s.events.find((e) => e.item === 'indicator')?.grade, delay < 1 ? 'good' : 'minor')
+    assert.equal(s.events.find((e) => e.item === 'indicator')?.grade, delay < 2 ? 'good' : 'minor')
     assert.ok(s.events.some((e) => e.item === 'observation'))
   }
 })
@@ -62,8 +62,8 @@ test('short signal taps count but stale observations still expire', () => {
   const { session: s, moveAcross } = passing()
   s.time = 9.9
   s.indicate(1)
-  s.checks.right = 2.9
-  s.checks.rightBlind = 3.9
+  s.checks.right = 0.9
+  s.checks.rightBlind = 1.9
   moveAcross(10, lane + 0.36)
   moveAcross(10.8, lane + 1)
   assert.ok(s.events.some((e) => e.item === 'indicator' && e.grade === 'good'))

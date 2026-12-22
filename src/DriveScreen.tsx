@@ -1,5 +1,7 @@
+import { recordVideo } from './replayVideo'
 import React, { useEffect, useRef, useState } from 'react'
 import {
+  Download,
   Pause,
   Play,
   Volume2,
@@ -189,6 +191,13 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     [ready, setReady] = useState(false)
   const ref = useRef<HTMLDivElement>(null),
     keys = useRef(new Set<string>()).current
+  const video = useRef<ReturnType<typeof recordVideo> | null>(null)
+  const [videoError, setVideoError] = useState(false)
+  function stopVideo() {
+    video.current?.()
+    video.current = null
+  }
+  useEffect(() => stopVideo, [])
   const flags = useRef({
     settings: c,
     overlay: '',
@@ -222,7 +231,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       return
     }
     if (replay) {
-      if (k === 'Space') {
+      if (k === 'Space' && !video.current) {
         flags.play = !flags.play
         refresh()
       }
@@ -421,6 +430,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
         if (flags.play) flags.at += elapsed
         if (flags.at > replay.frames.at(-1)!.time) {
           flags.at = replay.frames.at(-1)!.time
+          stopVideo()
           flags.play = false
         }
       } else if (!paused) {
@@ -888,7 +898,35 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       )}
       {ready && replay && (
         <div className="playbar">
+          {videoError && <small role="alert">{T('Recording failed', '錄影失敗')}</small>}
+          {typeof MediaRecorder !== 'undefined' &&
+            typeof HTMLCanvasElement.prototype.captureStream === 'function' && (
+              <button
+                onClick={() => {
+                  if (video.current) stopVideo()
+                  else {
+                    setVideoError(false)
+                    const failed = () => {
+                      video.current = null
+                      setVideoError(true)
+                    }
+                    try {
+                      video.current = recordVideo(ref.current!.querySelector('canvas.front')!, failed)
+                      if (flags.at >= replay.frames.at(-1)!.time) flags.at = 0
+                      flags.play = true
+                    } catch {
+                      failed()
+                    }
+                  }
+                  refresh()
+                }}
+              >
+                <Download />
+                {video.current ? T('Stop & save', '停止並儲存') : T('Record clip', '錄影')}
+              </button>
+            )}
           <button
+            disabled={!!video.current}
             onClick={() => {
               if (flags.at >= replay.frames.at(-1)!.time) flags.at = 0
               flags.play = !flags.play
@@ -904,6 +942,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
             <strong className="lit">{f.signal === 1 ? '→' : f.signal === 2 ? '↔' : '←'}</strong>
           )}
           <input
+            disabled={!!video.current}
             aria-label="Replay time"
             type="range"
             min={0}

@@ -34,6 +34,7 @@ import {
 import '@fontsource-variable/inter/wght.css'
 import { previewEye, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
 import { ruleGuide, type Report, type Frame } from './sim'
+import { cloud, listDrives, saveDrive, loadFrames } from './cloud'
 import './style.css'
 const Approach = React.lazy(() => import('./Approach'))
 const DriveScreen = React.lazy(() => import('./DriveScreen'))
@@ -740,13 +741,84 @@ function App() {
     v = vehicle(c),
     r = route(c),
     place = area(van)
-  const [modal, open] = useState(''),
+  const [modal, open] = useState(
+      cloud && new URLSearchParams(location.search).has('code') ? 'history' : '',
+    ),
     [driving, setDriving] = useState(false),
     [report, setReport] = useState<Report>(),
     [replay, setReplay] = useState<number>()
-  const [history, setHistory] = useState(() => getSaved<Report[]>('history', []))
+  const [localDrives, setHistory] = useState(() => getSaved<Report[]>('history', []))
   const [filter, setFilter] = useState(''),
     [warning, setWarning] = useState('')
+  const [account, setAccount] = useState<{ id: string; email?: string }>()
+  const owner = useRef<string | undefined>(undefined)
+  const driveOwner = useRef<string | undefined>(undefined)
+  const [remote, setRemote] = useState<Report[]>([])
+  const [saving, setSaving] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [cloudError, setCloudError] = useState(false)
+  const history = account ? remote : localDrives
+  useEffect(() => {
+    if (!cloud) return
+    const { data } = cloud.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user
+      if (owner.current !== user?.id) {
+        owner.current = user?.id
+        setAccount(user)
+        setRemote([])
+        setReport(undefined)
+        setReplay(undefined)
+        setCloudError(false)
+        open((current) => (current === 'report' ? 'history' : current))
+      }
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+  useEffect(() => {
+    if (!account || modal !== 'history' || saving) return
+    let active = true
+    setLoading(true)
+    setCloudError(false)
+    listDrives(account.id)
+      .then((rows) => {
+        if (active) setRemote(rows)
+      })
+      .catch(() => {
+        if (active) setCloudError(true)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [account, modal, saving])
+  async function signInOut() {
+    if (!cloud) return
+    setCloudError(false)
+    try {
+      const { error } = account
+        ? await cloud.auth.signOut({ scope: 'local' })
+        : await cloud.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: location.origin + '/' },
+          })
+      if (error) throw error
+    } catch {
+      setCloudError(true)
+    }
+  }
+  async function upload(id: string, data: Report) {
+    setSaving(true)
+    setCloudError(false)
+    try {
+      await saveDrive(id, data)
+    } catch {
+      if (owner.current === id) setCloudError(true)
+    } finally {
+      setSaving(false)
+    }
+  }
   function change(x: Partial<Config>) {
     const b = { ...c, ...x }
     setC(b)
@@ -774,20 +846,29 @@ function App() {
     open('')
     setWarning('')
     setReplay(undefined)
+    driveOwner.current = owner.current
     setDriving(true)
   }
   function finish(data: Report) {
     setDriving(false)
     setReport(data)
     open('report')
-    const updated = [{ ...data, frames: [] }, ...history].slice(0, 20)
+    if (driveOwner.current !== owner.current) {
+      setWarning(T('Account changed. This drive was not saved.', '帳戶已更改，未能儲存行程。'))
+      return
+    }
+    if (driveOwner.current) {
+      void upload(driveOwner.current, data)
+      return
+    }
+    const updated = [{ ...data, frames: [] }, ...localDrives].slice(0, 20)
     if (!save('history', updated))
       setWarning(T('Storage full. Report available this session only.', '儲存空間不足。'))
     setHistory(updated)
     replayStore(data.when, data.frames).catch(() =>
       setWarning(T('Replay could not be saved.', '未能儲存重播。')),
     )
-    for (const item of history.slice(19)) void replayStore(item.when, undefined, true)
+    for (const item of localDrives.slice(19)) void replayStore(item.when, undefined, true)
   }
   if (driving || replay !== undefined)
     return (
@@ -1073,6 +1154,29 @@ function App() {
           )}
           {modal === 'history' && (
             <>
+              {cloud && (
+                <div className="account">
+                  <p>
+                    {account
+                      ? account.email
+                      : T(
+                          'Guest drives stay on this device. Sign in to save your latest 20 drives and replays across devices.',
+                          '訪客紀錄只留在本機。登入後可跨裝置儲存最近 20 次行程及重播。',
+                        )}
+                  </p>
+                  <button disabled={saving} onClick={signInOut}>
+                    {account ? T('Sign out', '登出') : T('Sign in with Google', '使用 Google 登入')}
+                  </button>
+                </div>
+              )}
+              {cloudError && (
+                <p role="alert">
+                  {T('Could not connect. Reopen history to retry.', '連線失敗，請重新開啟紀錄再試。')}
+                </p>
+              )}
+              {account && (saving || loading) && (
+                <p role="status">{T('Syncing drives…', '同步行程中…')}</p>
+              )}
               <div className="tabs">
                 {['', '1', '1A', '2', '2A'].map((k) => (
                   <button key={k} className={filter === k ? 'chosen' : ''} onClick={() => setFilter(k)}>
@@ -1080,18 +1184,21 @@ function App() {
                   </button>
                 ))}
               </div>
-              {history.filter((h) => !filter || vehicle(h.c).licence === filter).length === 0 && (
-                <div className="empty">
-                  <History size={38} />
-                  <h2>{T('No drives yet', '尚未有駕駛紀錄')}</h2>
-                  <p>
-                    {T(
-                      'End a drive to save your report on this device.',
-                      '結束行程後，駕駛報告會儲存在本機。',
-                    )}
-                  </p>
-                </div>
-              )}
+              {!(account && (saving || loading || cloudError)) &&
+                history.filter((h) => !filter || vehicle(h.c).licence === filter).length === 0 && (
+                  <div className="empty">
+                    <History size={38} />
+                    <h2>{T('No drives yet', '尚未有駕駛紀錄')}</h2>
+                    <p>
+                      {account
+                        ? T('Your latest 20 drives will appear here.', '這裡會顯示最近 20 次行程。')
+                        : T(
+                            'End a drive to save your report on this device.',
+                            '結束行程後，駕駛報告會儲存在本機。',
+                          )}
+                    </p>
+                  </div>
+                )}
               {history
                 .filter((h) => !filter || vehicle(h.c).licence === filter)
                 .map((h) => (
@@ -1099,7 +1206,18 @@ function App() {
                     key={h.when}
                     className="hist"
                     onClick={async () => {
-                      setReport({ ...h, frames: (await replayStore(h.when).catch(() => [])) || [] })
+                      setWarning('')
+                      setCloudError(false)
+                      let frames: Frame[] = []
+                      try {
+                        frames =
+                          (account ? await loadFrames(account.id, h.when) : await replayStore(h.when)) ||
+                          []
+                      } catch {
+                        setWarning(T('Replay unavailable.', '未能載入重播。'))
+                      }
+                      if (owner.current !== account?.id) return
+                      setReport({ ...h, frames })
                       open('report')
                     }}
                   >
@@ -1133,6 +1251,12 @@ function App() {
                 {modeText[+zh][modes.indexOf(report.c.mode)]}
               </p>
               {warning && <p>{warning}</p>}
+              {saving && <p role="status">{T('Saving drive…', '儲存行程中…')}</p>}
+              {account && cloudError && (
+                <button onClick={() => upload(account.id, report)}>
+                  {T('Drive not saved. Retry', '未能儲存行程，重試')}
+                </button>
+              )}
               {report.events.length === 0 && (
                 <p>{T('No assessment events recorded.', '沒有評核項目。')}</p>
               )}

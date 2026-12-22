@@ -126,12 +126,20 @@ test('signal timing, side and cancellation', () => {
   assert.equal(signalIssue(1, 1, 2, false), 'ok')
   assert.equal(signalIssue(-1, -1, 3, true), 'early')
   const s = new Session(defaults)
+  s.drive.hand = false
   s.drive.speed = 2
   s.indicate(1)
-  s.input.steer = 1
-  for (let i = 0; i < 60; i++) s.step()
-  s.input.steer = 0
-  for (let i = 0; i < 60; i++) s.step()
+  const steer = (value: number, frames: number) => {
+    s.input.steer = value
+    for (let i = 0; i < frames; i++) s.step()
+  }
+  steer(1, 36)
+  for (let i = 0; i < 3; i++) {
+    steer(0, 60)
+    assert.equal(s.signal, 1)
+    steer(1, 4)
+  }
+  steer(0, 100)
   assert.equal(s.signal, 0)
 })
 test('blind spot must be intentional, fresh and possible for the vehicle', () => {

@@ -61,7 +61,7 @@ export type Report = {
 export type View = 'left' | 'right' | 'back' | 'leftBlind' | 'rightBlind' | 'front'
 // Practice tolerances in seconds. These are simulator settings, not exam rules.
 const standardTiming = { mirror: 5, blind: 4, lead: 0.6, cancel: 0.5 }
-const passingTiming = { mirror: 7, blind: 6, lead: 0, cancel: 1 }
+const passingTiming = { mirror: 9, blind: 8, lead: 0, cancel: 2 }
 type Evidence = {
   timing: typeof standardTiming
   time: number
@@ -123,6 +123,7 @@ export class Session {
   signalAt = -99
   signalS = 0
   peak = 0
+  private centredTime = 0
   moving = false
   flash = false
   view: View = 'front'
@@ -343,6 +344,7 @@ export class Session {
       this.signalS = this.progress
     }
     this.peak = 0
+    this.centredTime = 0
   }
   observe(v: View) {
     if (v !== 'front') this.checks[v] = this.time
@@ -953,11 +955,12 @@ export class Session {
     if (Math.abs(d.speed) > 0.3) this.moving = true
     if (this.signal && this.signal !== 2) {
       this.peak = Math.max(this.peak, this.signal * d.steer)
-      if (this.peak > 0.38 && this.signal * d.steer < 0.06 && this.km > 1) {
-        this.lastIndication = this.signal
-        this.lastCancel = this.time
-        this.signal = 0
-      } else if (this.time - this.signalAt > 12 && Math.abs(this.progress - this.signalS) > 65)
+      // Releasing a steering key briefly centres the wheel between taps.
+      // Count only uninterrupted straight travel after steering into the turn.
+      const centred = Math.abs(d.steer) < 0.06 && Math.abs(this.input.steer) < 0.06
+      this.centredTime = this.peak > 0.38 && centred && this.km > 1 ? this.centredTime + h : 0
+      if (this.centredTime >= 0.75) this.indicate(0)
+      else if (this.time - this.signalAt > 12 && Math.abs(this.progress - this.signalS) > 65)
         this.record(
           'cancel',
           'minor',

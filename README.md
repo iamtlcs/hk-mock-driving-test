@@ -70,3 +70,9 @@ Government data © Government of the Hong Kong Special Administrative Region. Se
 **Optional Street View** opens via [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started#street-view-action) without a key. The [Maps Embed API](https://developers.google.com/maps/documentation/embed/embedding-map) uses the optional `VITE_GOOGLE_MAPS_EMBED_KEY` for inline previews. Opening either view sends the simulated location and heading to Google.
 
 [Driving guide and full controls](docs/driving.md) · [Technical reference](docs/reference.md) · [Artwork credits](ARTWORK.md)
+
+## Drive history and video clips
+
+History keeps up to 20 drives on the current device for guests. With [Google sign-in configured](DEPLOYMENT.md#optional-google-login-and-cloud-history), sign in from History to save the latest 20 drives and their replays across devices. Signing in leaves earlier guest drives on the device. Sign out to see them again.
+
+Open a report, select **Replay**, move to the desired start time and choose **Record clip**. Keep the tab visible and choose **Stop & save** or let the replay finish. Supported browsers download a silent WebM or MP4 of the main camera in real time. The dashboard, mirrors and controls are excluded.

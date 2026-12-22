@@ -50,3 +50,26 @@ Open the deployed site, start a drive and check the road, mirrors and buildings.
 | Missing landmarks | Check that requests under `/landmarks/` return the expected files. |
 
 To roll back, restore a known-good deployment in Vercel or revert the affected commits on `main`.
+
+## Optional Google login and cloud history
+
+1. Verify the database region in Supabase before enabling DriveHK. Singapore (`ap-southeast-1`) is the suggested [regional option](https://supabase.com/docs/guides/platform/regions) for Hong Kong. If the project is far away, [create a replacement](https://supabase.com/kb/troubleshooting/change-project-region-eWJo5Z) and migrate any existing data and settings before switching the Vercel integration. Retain the original project for rollback.
+2. Apply [the session migration](supabase/migrations/202612220001_drive_sessions.sql) once with the project CLI using the steps below. It creates an owner-only read policy and an authenticated save function that prunes old drives in the same transaction. Each user keeps the most recent 20 saves, ordered by server time. Deleting an auth user cascades to their drives.
+3. Follow the [Supabase Google setup](https://supabase.com/docs/guides/auth/social-login/auth-google). Create a Google OAuth web client with the app origin and the exact callback URL from the Supabase Google provider settings (normally `https://<project-ref>.supabase.co/auth/v1/callback`). Put the Google client ID and secret in that provider and enable it. In Supabase Auth URL Configuration, set the production Site URL and allow the exact app root URL with its trailing slash. Allow a specific localhost or preview origin only when needed.
+4. In the intended Vercel environment, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from the same target project. Vite exposes these to browsers. Keep secret keys, service role keys, database passwords and Google client secrets out of Vite. Redeploy to pick up changes. Without these variables the site runs in guest mode.
+5. Open History, sign in, finish a short drive and wait for saving to finish. Verify replay on another device, then sign out and check guest history. Guest drives remain on the original device. Cloud saves store a report (up to 1 MiB) and a gzip-compressed replay (up to 12 MiB before base64 encoding). If a save fails, retry from the report before closing it. Video downloads are generated locally.
+
+Run `npm test` for the session retention and isolation checks in local PostgreSQL via PGlite. With Chromium installed and the Vite dev server running, use `node tests/cloud-auth.mjs` for a mocked Google redirect and `node tests/replay-video.mjs` for a canvas download. These checks require no live credentials.
+
+### Link the remote database
+
+The repo includes the Supabase CLI as a development dependency. Run these commands from the repository root after `npm ci`. Complete login in your browser and choose the replacement project by reference.
+
+```sh
+npx supabase login
+npx supabase projects list
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push --remote --dry-run
+```
+
+Check the project and pending migrations before running `npx supabase db push --remote`. For a fresh project the expected migration is `202612220001_drive_sessions.sql`. If you already applied the SQL manually, reconcile migration history before pushing. The CLI link is local to this workspace and does not configure Vercel.

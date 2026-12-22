@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/check-player.mjs",
     "build:unity": "node scripts/build-unity.mjs && npm run build",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.ts && node tests/cloud-db.mjs",
     "preview": "vite preview",
     "test:routes": "tsx tests/route-playback.mjs",
     "test:unity-routes": "node tests/unity-routes.mjs",
@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
+    "@supabase/supabase-js": "^2.121.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "botid": "^1.5.17",
@@ -22,12 +23,14 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "sharp": "^0.35.6",
+    "supabase": "3.7.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"

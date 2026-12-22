@@ -1265,3 +1265,22 @@ article:has(.approach) .yard + p {
     font-size: 13px;
   }
 }
+
+.account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.account p {
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+.account button {
+  padding: 10px 14px;
+  background: #0755a1;
+  color: white;
+  border-radius: 8px;
+}
