@@ -125,3 +125,16 @@ test('loading The Leighton Hill podium preserves the residential towers', () => 
     assert.ok(towers.some((p) => p.replace.van.includes(n)))
   }
 })
+
+test('keep the current building until a complete atlas is available', async () => {
+  const { readyAtlas } = await import('../src/landmarks')
+  const preview = { complete: false, naturalWidth: 512 }
+  const full = { complete: false, naturalWidth: 2048 }
+  assert.equal(readyAtlas(preview, full), undefined)
+  preview.complete = true
+  assert.equal(readyAtlas(preview, full), preview)
+  full.complete = true
+  assert.equal(readyAtlas(preview, full), full)
+  full.naturalWidth = 0
+  assert.equal(readyAtlas(preview, full), preview)
+})

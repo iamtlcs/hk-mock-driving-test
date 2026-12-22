@@ -38,6 +38,15 @@ function image(url: string) {
   img.src = url
   return img
 }
+// Unity uploads an atlas once per resolution. A partial image may already
+// have dimensions but drawImage would leave that entire upload transparent.
+export function readyAtlas<T extends Pick<HTMLImageElement, 'complete' | 'naturalWidth'>>(
+  preview: T,
+  full?: T,
+) {
+  if (full?.complete && full.naturalWidth) return full
+  if (preview.complete && preview.naturalWidth) return preview
+}
 type Resident = {
   mesh?: Mesh
   preview: HTMLImageElement
@@ -128,9 +137,9 @@ export function district(scene: Geometry, van: boolean) {
     for (const entry of loaded.values()) {
       if (entry.failed) continue
       const { mesh, preview, full } = entry
-      if (!entry.wantFull && preview.naturalWidth) entry.full = undefined
-      const texture = entry.full?.naturalWidth ? entry.full : preview
-      if (mesh && texture.naturalWidth) {
+      if (!entry.wantFull && readyAtlas(preview)) entry.full = undefined
+      const texture = readyAtlas(preview, entry.full)
+      if (mesh && texture) {
         mesh.atlas = texture
         mesh.enabled = true
       }
