@@ -1277,11 +1277,7 @@ function App() {
 createRoot(document.getElementById('root')!).render(
   <>
     <App />
-    {import.meta.env.MODE !== 'pages' && (
-      <>
-        <Analytics />
-        <SpeedInsights />
-      </>
-    )}
+    <Analytics />
+    <SpeedInsights />
   </>,
 )

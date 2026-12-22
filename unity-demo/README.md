@@ -10,7 +10,7 @@ Unity owns rendering, lights, shadows, four camera frusta, the 120 Hz vehicle in
 2. Run `npm ci` in the repository root. The build script looks for the Windows Unity Hub installation from Windows or WSL. For another installation, set `UNITY_EDITOR` to the full path of the Unity executable.
 3. Run `npm run build:unity`. It converts [source textures](Textures/) into PNGs in `Assets/Resources`, runs `Demo.Web`, checks the success marker in `UnityWebBuild.log`, validates the player and stages its four files in `public/unity`. Vite then builds `dist/`.
 4. If you already built with **DriveHK → Build Web** in the editor, run `node scripts/build-unity.mjs --stage-only` followed by `npm run build`. Regenerate changed textures with `node scripts/unity-textures.mjs` before an editor build.
-5. Commit changes to the four player files alongside the Unity source. Follow the [deployment instructions](../README.md#deployment) for either host.
+5. Commit changes to the four player files alongside the Unity source. Follow the [deployment instructions](../README.md#deployment) for Vercel.
 
 The player expects the DriveHK page to supply data through the WebGL plugin. Use the app URL to play. See [data sources](../README.md#apis-and-data-sources) and [asset credits](../public/scene/NOTICE.txt).
 
