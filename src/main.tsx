@@ -3,6 +3,7 @@ import { streetView } from './streetView'
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Analytics } from '@vercel/analytics/react'
+import { SpeedInsights } from '@vercel/speed-insights/react'
 import {
   ArrowRight,
   ChevronRight,
@@ -819,7 +820,7 @@ function App() {
       <div className="hero">
         <header className="nav wrap">
           <div className="brand">
-            <img src="/mark.svg" alt="" />
+            <img src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
             Drive<span>HK</span>
           </div>
           <nav>
@@ -887,7 +888,7 @@ function App() {
                     {i + 1}
                   </small>
                   <b>{i ? T('Light goods', '輕型貨車') : T('Private car', '私家車')}</b>
-                  <img src={'/' + model.asset + '.webp'} alt={model.model} />
+                  <img src={import.meta.env.BASE_URL + model.asset + '.webp'} alt={model.model} />
                   {van === b && (
                     <span className="tick">
                       <Check strokeWidth={3} />
@@ -1276,6 +1277,11 @@ function App() {
 createRoot(document.getElementById('root')!).render(
   <>
     <App />
-    <Analytics />
+    {import.meta.env.MODE !== 'pages' && (
+      <>
+        <Analytics />
+        <SpeedInsights />
+      </>
+    )}
   </>,
 )

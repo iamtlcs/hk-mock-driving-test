@@ -3,6 +3,7 @@ import index from './landmarks.json'
 import type { Pose } from './world'
 import { landmarkRange, type DetailBudget } from './landmarkRange'
 
+const landmarksRoot = (import.meta.env?.BASE_URL ?? '/') + 'landmarks/'
 type Page = (typeof index)[number]
 function geometry(page: Page, buffer: ArrayBuffer) {
   const count = page.parts.reduce((n, p) => n + p[3], 0)
@@ -74,7 +75,7 @@ export function district(scene: Geometry, van: boolean) {
     const page = index[i],
       signal = entry.controller.signal
     try {
-      const response = await fetch('/landmarks/' + page.id + '.bin', { signal })
+      const response = await fetch(landmarksRoot + page.id + '.bin', { signal })
       if (!response.ok) throw Error(page.id)
       const data = await response.arrayBuffer()
       if (signal.aborted) return
@@ -119,7 +120,7 @@ export function district(scene: Geometry, van: boolean) {
         if (!entry) {
           entry = {
             controller: new AbortController(),
-            preview: image('/landmarks/preview/' + index[i].id + '.webp'),
+            preview: image(landmarksRoot + 'preview/' + index[i].id + '.webp'),
             failed: false,
             wantFull: full,
           }
@@ -127,7 +128,7 @@ export function district(scene: Geometry, van: boolean) {
           void load(i, entry)
         }
         entry.wantFull = full
-        if (full && !entry.full) entry.full = image('/landmarks/' + index[i].id + '.webp')
+        if (full && !entry.full) entry.full = image(landmarksRoot + index[i].id + '.webp')
       }
       pending = true
     }

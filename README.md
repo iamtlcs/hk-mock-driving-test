@@ -34,6 +34,17 @@ npm run dev
 
 Open the address printed by Vite, usually [localhost:5173](http://localhost:5173). Run `npm test` for the simulation tests and `npm run build` to create the deployable `dist/` folder. See [Unity Web build and verification](unity-demo/README.md) when changing the player.
 
+## Deployment
+
+See the [build and deployment guide](DEPLOYMENT.md) for testing, publishing, troubleshooting and rollback.
+
+Both hosts serve the Unity Web player committed in `public/unity/`. The browser renders the scene and runs the simulation.
+
+- **Vercel** · Connect the repository with `main` as the production branch and the repository root as the project directory. [vercel.json](vercel.json) runs `npm ci` and `npm run build`, then serves `dist/`. Enable Web Analytics and Speed Insights in the Vercel dashboard.
+- **GitHub Pages** · Choose **Settings → Pages → Source → GitHub Actions** once. Publish a GitHub release or run [Deploy DriveHK to GitHub Pages](.github/workflows/pages.yml) manually. It runs `npm run build:pages` from the selected revision and publishes `dist/` with relative asset paths and Vercel telemetry disabled. No ZIP upload is needed.
+
+**Changing Unity code or textures?** Close the Unity Editor and run `npm run build:unity` locally with Unity 6000.7.0f1 and Web Build Support installed. This regenerates textures, compiles and checks the player, then builds the site. Commit the updated player files with your source changes. See the [Unity build guide](unity-demo/README.md) for custom editor paths and testing.
+
 ## APIs and data sources
 
 DriveHK bundles its map data with the app. The [import scripts](scripts/) use [Hong Kong’s CSDI APIs](https://portal.csdi.gov.hk/csdi-webpage/apilist) and government datasets to build the streets. Traffic and pedestrians are simulated locally.

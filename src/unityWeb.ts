@@ -4,7 +4,7 @@ import type { Cameras } from './scene'
 
 type Player = { Quit(): Promise<void> }
 declare const createUnityInstance: (canvas: HTMLCanvasElement, options: object) => Promise<Player>
-const root = '/unity/Web'
+const root = import.meta.env.BASE_URL + 'unity/Web'
 let retiring = Promise.resolve()
 let loading: Promise<void> | undefined
 function loader() {

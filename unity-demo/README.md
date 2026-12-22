@@ -6,15 +6,17 @@ Unity owns rendering, lights, shadows, four camera frusta, the 120 Hz vehicle in
 
 ## Rebuild the player
 
-1. Install Unity 6000.7.0f1 with Web Build Support.
-2. From the repository root, run `node scripts/unity-textures.mjs` to convert the WebP files in [Textures](Textures/) into PNGs under `Assets/Resources`. Unity bundles these in `Web.data`.
-3. Open `unity-demo` in Unity, select Web as the active target and choose **DriveHK → Build Web**. The batch equivalent uses `-batchmode -quit -projectPath /absolute/path/to/unity-demo -buildTarget WebGL -executeMethod Demo.Web`.
-4. Run `npm run build:unity` to stage the player and build the web application. Commit the four files in `public/unity` together when the player changes.
-5. Run `npm run preview -- --port 5173` and `node tests/unity.mjs`. Set `EDGE=1` for an installed Windows Edge or install Playwright Chromium. Use `BASE_URL` to test another port.
+1. Install Unity 6000.7.0f1 with Web Build Support and activate the editor. Close the project before running the batch build.
+2. Run `npm ci` in the repository root. The build script looks for the Windows Unity Hub installation from Windows or WSL. For another installation, set `UNITY_EDITOR` to the full path of the Unity executable.
+3. Run `npm run build:unity`. It converts [source textures](Textures/) into PNGs in `Assets/Resources`, runs `Demo.Web`, checks the success marker in `UnityWebBuild.log`, validates the player and stages its four files in `public/unity`. Vite then builds `dist/`.
+4. If you already built with **DriveHK → Build Web** in the editor, run `node scripts/build-unity.mjs --stage-only` followed by `npm run build`. Regenerate changed textures with `node scripts/unity-textures.mjs` before an editor build.
+5. Commit changes to the four player files alongside the Unity source. Follow the [deployment instructions](../README.md#deployment) for either host.
 
 The player expects the DriveHK page to supply data through the WebGL plugin. Use the app URL to play. See [data sources](../README.md#apis-and-data-sources) and [asset credits](../public/scene/NOTICE.txt).
 
 ## Verify the player
+
+Run `npm run preview -- --port 5173` after a production build and `node tests/unity.mjs` in a second terminal. Use `EDGE=1` for Windows Edge or install Playwright Chromium. Stop the preview before starting the development server on that port.
 
 With the development server running on port 5173, use `npm run test:unity-routes` to drive both routes against the compiled Unity physics. It runs the same automatic steering and pedal inputs as `npm run test:routes` and checks route completion, kerb contact and actor overlap. This test skips rendering to run faster.
 

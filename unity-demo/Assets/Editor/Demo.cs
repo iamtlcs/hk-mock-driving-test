@@ -9,5 +9,6 @@ public static class Demo
         var result=BuildPipeline.BuildPlayer(new[]{"Assets/Demo.unity"},"Build/Web",BuildTarget.WebGL,BuildOptions.None);
         if(result.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
             throw new System.Exception("Web build failed");
+        UnityEngine.Debug.Log("DRIVEHK WEB BUILT");
     }
 }
