@@ -4,6 +4,8 @@ import { elevation } from './elevation'
 import raw from './routes.json'
 
 export type Config = {
+  renderingDistance?: number
+  resolutionCap?: number
   van: boolean
   manual: boolean
   clutchAssist?: boolean

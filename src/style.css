@@ -3,7 +3,7 @@
 }
 :root {
   color-scheme: dark;
-  --accent: #ff4941;
+  --accent: #75c7ff;
   --sub: #a4abb7;
   --edge: #30353f;
   --surface: #191e26;
@@ -60,7 +60,7 @@ button:active:not(:disabled) {
 }
 .home {
   min-height: 100svh;
-  background: linear-gradient(120deg, #13171f, #0f1219 50%, #12151d);
+  background: #f2f5f8;
   display: flex;
   flex-direction: column;
 }
@@ -76,7 +76,8 @@ button:active:not(:disabled) {
   flex: 1 0 auto;
   min-height: clamp(355px, 53svh, 720px);
   overflow: hidden;
-  background: radial-gradient(ellipse at 75% 50%, #202b39, #0d1118 70%);
+  background: #092744;
+  --accent: #ffd145;
 }
 .heroRoute {
   position: absolute;
@@ -123,7 +124,7 @@ footer,
 }
 .brand {
   font-weight: 850;
-  font-style: italic;
+  font-style: normal;
   font-size: 27px;
   letter-spacing: -1.35px;
 }
@@ -131,9 +132,10 @@ footer,
   width: 36px;
   margin-right: 8px;
 }
-.brand span,
-h1 span,
 .red {
+  color: #ff7069;
+}
+.hero .brand span {
   color: var(--accent);
 }
 nav {
@@ -189,13 +191,21 @@ nav button:hover:after {
   font-size: 16px;
 }
 .heroText {
+  background: #064d98;
+  border: 3px solid #fff;
+  outline: 5px solid #064d98;
+  border-radius: 16px;
+  padding-inline: clamp(14px, 3vw, 46px);
+  margin-block: 10px 26px;
+  isolation: isolate;
+  overflow: hidden;
   position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: start;
-  padding: 32px 0 40px;
+  padding-block: 26px;
 }
 .eyebrow {
   display: flex;
@@ -211,21 +221,21 @@ nav button:hover:after {
   background: var(--accent);
 }
 h1 {
-  font:
-    italic 800 clamp(75px, min(8.5vw, 12svh), 135px)/0.91 'Barlow Condensed',
-    sans-serif;
-  margin: 15px 0 26px -0.03em;
-  letter-spacing: -0.022em;
-  text-transform: uppercase;
+  font-size: min(6.2vw, 10svh, 88px);
+  font-weight: 720;
+  line-height: 1;
+  margin: 14px 0 20px;
+  letter-spacing: -0.045em;
 }
 h1.traditional {
-  font: italic 900 clamp(56px, 7vw, 104px)/1.1 sans-serif;
+  line-height: 1.1;
+  letter-spacing: 0.035em;
 }
 .heroLink {
   font-weight: 600;
   color: white;
-  text-shadow: 0 1px 3px #111;
-  padding: 6px 0;
+  border-top: 1px solid #ffffff60;
+  padding: 10px 0 6px;
 }
 .heroLink svg:first-child {
   color: var(--accent);
@@ -233,16 +243,19 @@ h1.traditional {
   height: 21px;
 }
 .heroLink span {
-  color: #acadb4;
+  color: #bbd8fa;
   margin: 0 3px;
 }
 .heroLink svg:last-child {
   width: 15px;
 }
 .heroLink:hover {
-  color: #ffc4c1;
+  color: #ffe286;
 }
 .setup {
+  color: #112b46;
+  --accent: #0656a6;
+  --sub: #476078;
   display: grid;
   grid-template-columns: 1.38fr 0.89fr 1.03fr;
   column-gap: clamp(24px, 3.25vw, 58px);
@@ -261,8 +274,13 @@ h1.traditional {
   font-weight: 680;
 }
 .setup em {
-  font: italic 700 19px/1 'Barlow Condensed';
-  color: var(--accent);
+  font:
+    720 13px/1 'Inter Variable',
+    sans-serif;
+  background: var(--accent);
+  color: white;
+  padding: 5px 6px;
+  border-radius: 4px;
   letter-spacing: 0.6px;
 }
 .vehicleCards,
@@ -276,9 +294,9 @@ h1.traditional {
   gap: 14px;
 }
 .setup button[aria-pressed] {
-  background: linear-gradient(115deg, #20252f, #191e27);
-  border: 1px solid #333944;
-  border-radius: 12px;
+  background: white;
+  border: 1px solid #bfcedc;
+  border-radius: 7px;
   position: relative;
   text-align: left;
 }
@@ -287,7 +305,7 @@ h1.traditional {
 }
 .setup button[aria-pressed='true'] {
   border-color: var(--accent);
-  background: linear-gradient(120deg, #3c2228, #291d25);
+  background: #e4f0ff;
   box-shadow: inset 0 0 0 0.5px var(--accent);
 }
 .vehicleCards button {
@@ -321,6 +339,7 @@ h1.traditional {
   font-size: 12px;
 }
 .tick {
+  color: white;
   position: absolute;
   right: 13px;
   top: 13px;
@@ -342,7 +361,7 @@ h1.traditional {
   font-weight: 600;
 }
 .gridOptions svg {
-  color: #b0b6c3;
+  color: #526b83;
   font-size: 17px;
 }
 .trans svg {
@@ -364,7 +383,7 @@ h1.traditional {
 }
 footer {
   grid-column: 1/-1;
-  border-top: 1px solid #ffffff1c;
+  border-top: 1px solid #bdccda;
   margin-top: clamp(23px, 3.6vh, 43px);
   padding-top: clamp(20px, 3svh, 38px);
   gap: 16px;
@@ -388,8 +407,9 @@ footer {
   gap: 7px;
 }
 .summary div button:hover,
-.info:hover {
-  color: white;
+.info:hover,
+.setup .yardBtn:hover {
+  color: var(--accent);
 }
 .summary button span {
   font-size: 10px;
@@ -422,19 +442,19 @@ footer {
 .cta {
   font-weight: 720;
   font-size: 17px;
-  background: var(--accent);
+  background: #ffcc39;
   padding: 0 28px;
   min-height: 56px;
-  border-radius: 11px;
-  color: white;
+  border-radius: 7px;
+  color: #102942;
   gap: 24px;
   min-width: 26%;
   box-shadow:
     inset 0 1px #ffffff29,
-    0 5px 24px #ff302417;
+    0 5px 24px #10294212;
 }
 .cta:hover {
-  background: #ff5c53;
+  background: #ffdb68;
 }
 .cta svg {
   transition: transform 0.18s;
@@ -460,15 +480,75 @@ dialog::backdrop {
   background: #050912b8;
   backdrop-filter: blur(7px);
 }
+dialog:has(.noticeCheck) {
+  background: #092744;
+  border: 1px solid #52708a;
+  border-radius: 14px;
+}
+.noticeLanguage {
+  flex-shrink: 0;
+  margin-left: auto;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #ffffff45;
+  border-radius: 7px;
+  gap: 6px;
+}
+.noticeLanguage:hover {
+  background: #ffffff19;
+}
 .practiceDisclaimer strong {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #ffada6;
+  color: #ffd145;
 }
 .practiceDisclaimer p {
-  color: #d4dae4;
+  color: #e1eaf2;
   font-size: 15px;
+  line-height: 1.55;
+}
+.practiceDisclaimer p:last-child {
+  border-top: 1px solid #ffffff30;
+  padding-top: 14px;
+}
+.noticeCheck {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.noticeCheck input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: #ffd145;
+  cursor: inherit;
+}
+.noticeCheck:has(:disabled) {
+  color: #bdcfe1;
+  cursor: default;
+}
+.noticeCheck + .cta:disabled {
+  background: #234461;
+  color: #d0deec;
+  gap: 9px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 410px) {
+  article header:has(.noticeLanguage) h2 {
+    font-size: 17px;
+  }
+  .noticeLanguage svg {
+    display: none;
+  }
+  .noticeCheck + .cta {
+    padding: 0 8px;
+    gap: 8px;
+  }
 }
 .practiceDisclaimer time {
   white-space: nowrap;
@@ -640,10 +720,10 @@ kbd {
     min-height: 48svh;
   }
   .heroText {
-    padding: 20px 0 27px;
+    padding-block: 18px;
   }
   h1 {
-    font-size: min(7.7vw, 11svh);
+    font-size: min(6.2vw, 10svh);
     margin: 11px 0 20px;
   }
   footer {
@@ -682,6 +762,7 @@ kbd {
     padding: 13px;
   }
   .tick {
+    color: white;
     right: 8px;
     top: 10px;
   }
@@ -706,7 +787,7 @@ kbd {
     min-height: 375px;
   }
   .heroText {
-    padding: 24px 0;
+    padding-block: 24px;
   }
   .nav {
     height: 62px;
@@ -724,7 +805,7 @@ kbd {
     gap: 7px;
   }
   h1 {
-    font-size: 74px;
+    font-size: 6.4vw;
   }
   .wrap {
     width: 92%;
@@ -782,7 +863,7 @@ kbd {
     stroke-width: 2px;
   }
   .heroText {
-    justify-content: end;
+    justify-content: center;
   }
   .eyebrow {
     font-size: 10px;
@@ -794,7 +875,7 @@ kbd {
   }
   h1,
   h1.traditional {
-    font-size: clamp(41px, 10vw, 65px);
+    font-size: clamp(28px, 8vw, 54px);
     margin: 10px 0 19px;
   }
   .heroLink {
@@ -1059,6 +1140,17 @@ article:has(.approach) .yard + p {
   }
 }
 
+.touchHelp {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .keyboardHelp {
+    display: none;
+  }
+  .touchHelp {
+    display: block;
+  }
+}
 .manualHelp {
   grid-column: 1/-1;
   display: flex;
@@ -1083,11 +1175,11 @@ article:has(.approach) .yard + p {
   margin: 0;
 }
 .manualHelp span {
-  color: #c4c9d2;
+  color: var(--sub);
   flex: 1 1 480px;
 }
 .manualHelp button {
-  color: #ff9b93;
+  color: var(--accent);
 }
 .manualHelp + footer {
   margin-top: 16px;
@@ -1108,4 +1200,12 @@ article:has(.approach) .yard + p {
   .home:has(.manualHelp) .hero {
     min-height: 42svh;
   }
+}
+.renderSettings select {
+  min-width: 110px;
+  border: 1px solid #526379;
+}
+.renderSettings p {
+  font-size: 13px;
+  margin: 10px 0 18px;
 }

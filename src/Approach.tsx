@@ -32,23 +32,26 @@ export default function Approach({
       setStatus('error')
       return
     }
-    let frame = 0
+    let frame = 0,
+      requestedAt = performance.now()
     const draw = () => {
       if (graphics.failed()) {
         setStatus('error')
         return
       }
-      if (graphics.ready()) {
-        const { distance: s, overhead, look, landmark } = request.current
-        const path = route(c),
-          p = path.laneAt(s)
-        const eye = previewEye(c.van, landmark)
+      const { distance: s, overhead, look, landmark } = request.current
+      const path = route(c),
+        p = path.laneAt(s)
+      const eye = previewEye(c.van, landmark)
+      const pose = eye && !overhead ? move(eye, c.van ? -1.42 : -0.26, -0.34) : p
+      const nearbyReady = graphics.prepare({ p: pose, yard: false })
+      if (graphics.ready() && (nearbyReady || performance.now() - requestedAt >= 2500)) {
         const snapshot =
           c.van && eye ? new Session({ ...c, yard: false }, s).frame() : previewPeople(path, p, s)
         graphics.draw(
           {
             ...snapshot,
-            p: eye && !overhead ? move(eye, c.van ? -1.42 : -0.26, -0.34) : p,
+            p: pose,
             s,
             speed: 0,
             gear: 'N',
@@ -70,6 +73,7 @@ export default function Approach({
     }
     redraw.current = () => {
       cancelAnimationFrame(frame)
+      requestedAt = performance.now()
       frame = requestAnimationFrame(draw)
     }
     const observer = new ResizeObserver(redraw.current)

@@ -1,3 +1,4 @@
+import { levels, caps } from './renderSettings'
 import { streetView } from './streetView'
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -29,8 +30,6 @@ import {
   Milestone,
 } from 'lucide-react'
 import '@fontsource-variable/inter/wght.css'
-import '@fontsource/barlow-condensed/latin-700-italic.css'
-import '@fontsource/barlow-condensed/latin-800-italic.css'
 import { previewEye, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
 import { ruleGuide, type Report, type Frame } from './sim'
 import './style.css'
@@ -101,10 +100,10 @@ export function RouteMap({
     >
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {r.links.map((l, i) => (
-          <polyline key={i} stroke="#546075" strokeWidth={3 * scale} points={line(l.points)} />
+          <polyline key={i} stroke="#799ab9" strokeWidth={3 * scale} points={line(l.points)} />
         ))}
         <polyline stroke="#090e15" strokeWidth={8 * scale} points={line(all)} />
-        <polyline stroke="#ff534a" strokeWidth={4 * scale} points={line(all)} />
+        <polyline stroke="#ffcc39" strokeWidth={4 * scale} points={line(all)} />
       </g>
       {!zoom &&
         r.legs.map((l, i) => (
@@ -115,7 +114,7 @@ export function RouteMap({
         cy={-pts[0].z}
         r={scale * 6}
         fill="#fff"
-        stroke="#ec3d36"
+        stroke="#09539e"
         strokeWidth={scale * 3}
       />
       {sample && (
@@ -422,11 +421,13 @@ export function ElevationMap({
 }
 export function Modal({
   title,
+  headerAction,
   close,
   children,
 }: {
   title: string
-  close: () => void
+  headerAction?: React.ReactNode
+  close?: () => void
   children: React.ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -441,18 +442,21 @@ export function Modal({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
-        close()
+        close?.()
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close()
+        if (e.target === e.currentTarget) close?.()
       }}
     >
       <article>
         <header>
           <h2>{title}</h2>
-          <button className="icon" aria-label="Close" onClick={close}>
-            <X />
-          </button>
+          {headerAction}
+          {close && (
+            <button className="icon" aria-label="Close" onClick={close}>
+              <X />
+            </button>
+          )}
         </header>
         {children}
       </article>
@@ -475,10 +479,44 @@ export const bindings = [
   ['G', 'Overhead / cockpit', '俯視 / 駕駛座'],
   ['M / Esc', 'Map / pause', '地圖 / 暫停'],
 ]
-export function Controls({ zh }: { zh: boolean }) {
+type SettingsProps = { c: Config; change: (patch: Partial<Config>) => void }
+
+export function RenderSettings({ c, change }: SettingsProps) {
+  const { zh } = c
+  return (
+    <section className="renderSettings">
+      {(['renderingDistance', 'resolutionCap'] as const).map((key) => {
+        const distance = key === 'renderingDistance'
+        const options = distance ? levels.map((level) => level.radius) : caps
+        return (
+          <label className="axis" key={key}>
+            {distance ? (zh ? '渲染距離' : 'Rendering distance') : zh ? '解像度上限' : 'Resolution cap'}
+            <select value={c[key] ?? 0} onChange={(e) => change({ [key]: Number(e.target.value) })}>
+              <option value={0}>{zh ? '自動' : 'Auto'}</option>
+              {options.map((value) => (
+                <option key={value} value={value}>
+                  {value} {distance ? 'm' : 'px'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )
+      })}
+      <p>
+        {zh
+          ? '自動模式會根據畫面流暢度調整建築物的顯示距離及畫面寬度上限。'
+          : 'Auto adjusts building distance and maximum render width to match your frame rate.'}
+      </p>
+    </section>
+  )
+}
+
+export function Controls({ c, change }: SettingsProps) {
+  const { zh } = c
   const [pad, setPad] = useState(false)
   return (
     <>
+      <RenderSettings c={c} change={change} />
       <div className="tabs">
         <button className={!pad ? 'chosen' : ''} onClick={() => setPad(false)}>
           <Keyboard />
@@ -622,17 +660,82 @@ function PracticeDisclaimer({ zh }: { zh: boolean }) {
       </strong>
       <p>
         {zh
-          ? 'DriveHK 只供你熟習香港路試路線及駕駛操作，並非官方應試指南。模擬評分只供參考，不能預測或保證你在實際路試中合格。'
-          : 'Use DriveHK to get familiar with Hong Kong driving test routes and manoeuvres. This is not an official exam guide. A simulated score cannot predict or guarantee a pass.'}
+          ? 'DriveHK 是非官方模擬器，只供熟習香港路試路線及駕駛操作，不能取代合資格駕駛教師的專業指導。'
+          : 'DriveHK is an unofficial simulator for practising Hong Kong driving test routes and manoeuvres. It cannot replace professional driving lessons.'}
       </p>
       <p>
-        {zh ? '本版本於 ' : 'We built this version on '}
+        {zh
+          ? '模擬器示範的技巧可能與駕駛教師所教的不同，模擬評分準則亦可能與考牌主任在實際路試中採用的準則有別。模擬成績不能預測或保證你會合格。'
+          : 'The techniques shown may differ from those your driving instructor teaches. Our scoring criteria may differ from those your examiner applies. A simulated score cannot predict or guarantee a pass.'}
+      </p>
+      <p>
+        {zh ? '本版本只採用截至 ' : 'We used road data and rules available to us on '}
         <time dateTime={contentCutoff}>{date}</time>
         {zh
-          ? ' 製作，只採用當時可取得的道路資料和規則。部分資料可能較舊，路況及考試要求亦可能已更改。應考前請查閱運輸署最新指引。'
-          : ' using only the road data and rules available to us at the time. Some sources are older. Check the latest Transport Department guidance before your test.'}
+          ? ' 可取得的道路資料及規則。路況及考試要求可能已更改。請依照運輸署最新指引，並在路試時遵從考牌主任的指示。'
+          : '. Road conditions and test requirements may have changed. Follow current Transport Department guidance and your examiner’s instructions during the test.'}
+      </p>
+      <p>
+        {zh
+          ? '在法律許可的範圍內，我們對你的路試結果及因依賴 DriveHK 而引致的任何損失或損害概不負責。'
+          : 'To the extent permitted by law, we accept no responsibility for your test result or for any loss or damage caused by relying on DriveHK.'}
       </p>
     </div>
+  )
+}
+const readingSeconds = 3
+function DisclaimerCheck({
+  zh,
+  action,
+  onConfirm,
+}: {
+  zh: boolean
+  action: string
+  onConfirm: () => void
+}) {
+  const [seconds, setSeconds] = useState(readingSeconds)
+  const [checked, setChecked] = useState(false)
+  useEffect(() => {
+    if (!seconds) return
+    // Count only time spent with the notice visible.
+    let timer: number
+    function schedule() {
+      window.clearTimeout(timer)
+      if (!document.hidden) timer = window.setTimeout(() => setSeconds(seconds - 1), 1000)
+    }
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', schedule)
+    }
+  }, [seconds])
+  return (
+    <>
+      <PracticeDisclaimer zh={zh} />
+      <label className="noticeCheck">
+        <input
+          type="checkbox"
+          disabled={seconds > 0}
+          checked={checked}
+          onChange={(e) => setChecked(e.target.checked)}
+        />
+        {zh ? '我已閱讀並明白以上免責聲明。' : 'I have read and understood this disclaimer.'}
+      </label>
+      <button className="cta full" disabled={seconds > 0 || !checked} onClick={onConfirm}>
+        {seconds > 0 ? (
+          <>
+            <Clock3 aria-hidden="true" />
+            {zh ? `${seconds} 秒後可勾選方格` : `Checkbox unlocks in ${seconds}s`}
+          </>
+        ) : (
+          <>
+            {action}
+            <ArrowRight aria-hidden="true" />
+          </>
+        )}
+      </button>
+    </>
   )
 }
 function App() {
@@ -642,7 +745,9 @@ function App() {
     v = vehicle(c),
     r = route(c),
     place = area(van)
-  const [modal, open] = useState(''),
+  // A fresh page load always shows the notice, even with saved preferences.
+  // Starting a drive requires a separate acknowledgement via pendingStart.
+  const [modal, open] = useState('welcome'),
     [driving, setDriving] = useState(false),
     [report, setReport] = useState<Report>(),
     [replay, setReplay] = useState<number>()
@@ -658,6 +763,7 @@ function App() {
     document.documentElement.lang = zh ? 'zh-HK' : 'en'
   }, [zh])
   const titles: Record<string, string> = {
+    welcome: T('DriveHK disclaimer', 'DriveHK 免責聲明'),
     history: T('Drive history', '駕駛紀錄'),
     controls: T('Controls', '操作指南'),
     route: T('Route preview', '路線預覽'),
@@ -667,9 +773,10 @@ function App() {
   const [practiceStart, setPracticeStart] = useState<number>()
   const [pendingStart, setPendingStart] = useState<{ distance?: number; retry?: Config }>()
   const start = (distance?: number) => setPendingStart({ distance })
+  const displaySettings = { renderingDistance: c.renderingDistance, resolutionCap: c.resolutionCap }
   const confirmStart = () => {
     if (!pendingStart) return
-    if (pendingStart.retry) change({ ...pendingStart.retry, sound, zh })
+    if (pendingStart.retry) change({ ...pendingStart.retry, sound, zh, ...displaySettings })
     setPracticeStart(pendingStart.distance)
     setPendingStart(undefined)
     open('')
@@ -696,7 +803,7 @@ function App() {
         <DriveScreen
           c={
             replay !== undefined
-              ? { ...report!.c, zh, sound }
+              ? { ...report!.c, zh, sound, ...displaySettings }
               : practiceStart !== undefined
                 ? { ...c, mode: 'guided', yard: false }
                 : c
@@ -765,7 +872,6 @@ function App() {
             {T('Hong Kong', '香港模擬')}
             <br />
             {T('Driving Test', '駕駛考試')}
-            <span>.</span>
           </h1>
           <button className="heroLink" onClick={() => open('route')}>
             <MapPin />
@@ -842,7 +948,12 @@ function App() {
           <div className="manualHelp">
             {c.mode === 'mock' ? (
               <strong>
-                {T('Mock test · Hold Shift to shift and stop', '模擬路試 · 轉波及停車時按住 Shift')}
+                <span className="keyboardHelp">
+                  {T('Mock test · Hold Shift to shift and stop', '模擬路試 · 轉波及停車時按住 Shift')}
+                </span>
+                <span className="touchHelp">
+                  {T('Hold Clutch to shift and stop', '轉波及停車時按住極力子')}
+                </span>
               </strong>
             ) : (
               <label>
@@ -854,7 +965,10 @@ function App() {
                 {T('Clutch assist', '極力子輔助')}
               </label>
             )}
-            <span>
+            <span className="touchHelp">
+              {T('Hold Bite and Gas for a gentle start.', '按住半聯動和油門緩慢起步。')}
+            </span>
+            <span className="keyboardHelp">
               {T(
                 'Hold B + W for a gentle start. A controller with analogue triggers may make speed easier to control.',
                 '按住 B + W 緩慢起步。使用有類比扳機的控制器或會較易控制車速。',
@@ -900,8 +1014,22 @@ function App() {
         </footer>
       </section>
       {modal && (
-        <Modal title={titles[modal]} close={() => open('')}>
-          {modal === 'controls' && <Controls zh={zh} />}
+        <Modal
+          title={titles[modal]}
+          close={modal === 'welcome' ? undefined : () => open('')}
+          headerAction={
+            modal === 'welcome' && (
+              <button className="noticeLanguage" onClick={() => change({ zh: !zh })}>
+                <Globe />
+                {zh ? 'EN' : '繁中'}
+              </button>
+            )
+          }
+        >
+          {modal === 'welcome' && (
+            <DisclaimerCheck zh={zh} action={T('Continue', '繼續')} onConfirm={() => open('')} />
+          )}
+          {modal === 'controls' && <Controls c={c} change={change} />}
           {modal === 'route' && (
             <>
               <ElevationMap c={c} key={String(c.van)} onPractise={start}>
@@ -1055,8 +1183,8 @@ function App() {
               <PracticeDisclaimer zh={zh} />
               <p>
                 {T(
-                  'Independent practice simulator. Street layouts are simplified. Route instructions, timing, dimensions and assessment are estimates. Use a qualified driving instructor for training.',
-                  '獨立練習模擬器。道路、交通燈、車輛及評分均為模擬，只供參考，請跟隨合資格駕駛教師學習。',
+                  'Street layouts are simplified. Route instructions, signal timings and vehicle dimensions are estimates.',
+                  '街道布局經過簡化，路線指示、交通燈時間及車輛尺寸均為估算。',
                 )}
               </p>
               <p>
@@ -1136,11 +1264,7 @@ function App() {
       )}
       {pendingStart && (
         <Modal title={T('Before you drive', '開始駕駛前')} close={() => setPendingStart(undefined)}>
-          <PracticeDisclaimer zh={zh} />
-          <button className="cta full" onClick={confirmStart}>
-            {T('I understand · Start driving', '我明白，開始駕駛')}
-            <ArrowRight />
-          </button>
+          <DisclaimerCheck zh={zh} action={T('Start driving', '開始駕駛')} onConfirm={confirmStart} />
         </Modal>
       )}
     </main>

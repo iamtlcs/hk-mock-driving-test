@@ -4,6 +4,7 @@
 
 ## Vehicles and modes
 
+- In **Controls** or the pause menu, set **Rendering distance** for detailed buildings and **Resolution cap** for the maximum rendered width in pixels. Each defaults to **Auto** and adapts independently to frame rate. Changes apply on resume and are saved in this browser.
 - Choose the vehicle class, transmission and mode. **Route & parking** opens the local map and switches the practice yard on or off. Mock test starts with the yard by default. **Esc** opens the pause menu, including checkpoint recovery and **End drive & view report**.
 - Class 2 manual and automatic use Hiace reference dimensions at So Kon Po. Class 1 uses an Echo manual or a Prius C automatic in Happy Valley. The model names describe reference vehicles, with approximate physics and illustrations. See the course listings from [Hung Chun](https://www.hungchun.com/私家車/) and [Tak On](https://www.driving.com.hk/primary-vehicles).
 - Guided mode gives situational prompts. Free practice allows retries and omits coaching prompts. Mock test hides coaching, keeps the overhead camera for replay, and stores the assessment at the end. Navigation speech uses installed browser voices, preferring Cantonese. Text remains available without voice support.

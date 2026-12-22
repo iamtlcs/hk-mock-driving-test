@@ -5,7 +5,8 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import type { Scene } from '@babylonjs/core/scene'
 import { retainingWall } from './hills'
 import index from './landmarks.json'
-import type { P } from './world'
+import type { Pose } from './world'
+import { landmarkRange, type DetailBudget } from './landmarkRange'
 
 type Page = (typeof index)[number]
 const vertexSource = `
@@ -109,7 +110,11 @@ function geometry(page: Page, buffer: ArrayBuffer) {
 
 type Resident = {
   mesh?: Mesh
-  texture?: Texture
+  preview?: Texture
+  full?: Texture
+  wantFull: boolean
+  fullFailed?: boolean
+  previewFailed?: boolean
   material?: ShaderMaterial
   failed: boolean
   controller: AbortController
@@ -125,7 +130,8 @@ export function district(scene: Scene, van: boolean, concrete: Texture) {
     entry.controller.abort()
     entry.mesh?.dispose()
     entry.material?.dispose()
-    entry.texture?.dispose()
+    entry.preview?.dispose()
+    entry.full?.dispose()
     loaded.delete(i)
   }
   scene.onDisposeObservable.add(() => {
@@ -139,17 +145,17 @@ export function district(scene: Scene, van: boolean, concrete: Texture) {
       entry.failed = true
     }
     try {
-      const texture = new Texture(
-        prefix + '.webp',
+      entry.preview = new Texture(
+        '/landmarks/preview/' + page.id + '.webp',
         scene,
         false,
         false,
         Texture.TRILINEAR_SAMPLINGMODE,
         null,
-        fail,
+        () => {
+          entry.previewFailed = true
+        },
       )
-      texture.anisotropicFilteringLevel = 2
-      entry.texture = texture
       const response = await fetch(prefix + '.bin', { signal })
       if (!response.ok) throw Error('Building mesh unavailable')
       const data = await response.arrayBuffer()
@@ -165,7 +171,7 @@ export function district(scene: Scene, van: boolean, concrete: Texture) {
         },
       )
       material.backFaceCulling = false
-      material.setTexture('atlas', texture)
+      material.setTexture('atlas', entry.preview)
       material.setTexture('concrete', concrete)
       entry.material = material
       const mesh = new Mesh(page.id, scene)
@@ -178,45 +184,93 @@ export function district(scene: Scene, van: boolean, concrete: Texture) {
     }
   }
 
-  let settled = true
-  let last: P | undefined
-  let previousLimit = -1
-  function update(pos: P, yard: boolean) {
-    const limit = yard ? 0 : window.innerWidth < 640 ? 4 : 7
-    if (settled && last && limit === previousLimit && Math.hypot(pos.x - last.x, pos.z - last.z) < 2)
-      return
-    previousLimit = limit
-    last = { x: pos.x, z: pos.z }
-    // A small retention margin keeps the boundary stable while manoeuvring.
-    const nearby = yard
-      ? []
-      : index
-          .map(({ bounds: [x, z, X, Z] }, i) => ({
-            i,
-            d:
-              Math.hypot(Math.max(x - pos.x, 0, pos.x - X), Math.max(z - pos.z, 0, pos.z - Z)) -
-              (loaded.has(i) ? 10 : 0),
-          }))
-          .filter((p) => p.d < 142)
-          .sort((a, b) => a.d - b.d)
-          .slice(0, limit)
-    settled = true
-    for (const [i, e] of loaded) if (!nearby.some((p) => p.i === i)) release(i, e)
-    for (const { i } of nearby)
-      if (!loaded.has(i)) {
-        const entry = { controller: new AbortController(), failed: false }
-        loaded.set(i, entry)
-        void load(i, entry)
+  let nearReady = true
+  let last: Pose | undefined
+  let previousBudget: DetailBudget | undefined
+  let pending = false
+  function update(pos: Pose, yard: boolean, budget: DetailBudget) {
+    if (yard) {
+      if (last) {
+        for (const [i, e] of loaded) release(i, e)
+        last = undefined
       }
-    for (const [i, m] of fallback) m.setEnabled(!yard && !loaded.get(i)?.mesh?.isEnabled())
-    for (const [i, entry] of loaded) {
-      const { mesh, material, texture } = entry
-      if (entry.failed) continue
-      if (mesh && material && texture?.isReady() && material.isReady(mesh)) {
-        mesh.setEnabled(true)
-        fallback.get(i)?.setEnabled(false)
-      } else settled = false
+      for (const m of fallback.values()) if (m.isEnabled()) m.setEnabled(false)
+      nearReady = true
+      pending = false
+      return
     }
+    if (
+      !last ||
+      budget !== previousBudget ||
+      Math.hypot(pos.x - last.x, pos.z - last.z) >= 2 ||
+      Math.abs(pos.a - last.a) > 0.22
+    ) {
+      previousBudget = budget
+      last = { ...pos }
+      const selected = landmarkRange(
+        pos,
+        budget,
+        (i) => loaded.has(i),
+        (i) => !!loaded.get(i)?.full,
+      )
+      for (const [i, e] of loaded) if (!selected.some((p) => p.i === i)) release(i, e)
+      for (const { i, full } of selected) {
+        let entry = loaded.get(i)
+        if (!entry) {
+          entry = { controller: new AbortController(), failed: false, wantFull: full }
+          loaded.set(i, entry)
+          void load(i, entry)
+        }
+        entry.wantFull = full
+        if (full && !entry.full) {
+          const e = entry
+          e.fullFailed = false
+          e.full = new Texture(
+            '/landmarks/' + index[i].id + '.webp',
+            scene,
+            false,
+            false,
+            Texture.TRILINEAR_SAMPLINGMODE,
+            null,
+            () => {
+              e.fullFailed = true
+            },
+          )
+          e.full.anisotropicFilteringLevel = 2
+        }
+      }
+      pending = true
+    }
+    if (!pending) return
+    pending = false
+    nearReady = true
+    for (const entry of loaded.values()) {
+      const { mesh, material, preview } = entry
+      // Keep displaying the sharp page until its lighter replacement is usable.
+      if (!entry.wantFull && entry.full && (preview?.isReady() || entry.previewFailed)) {
+        if (preview?.isReady()) material?.setTexture('atlas', preview)
+        else mesh?.setEnabled(false)
+        entry.full.dispose()
+        entry.full = undefined
+      }
+      const full = entry.full
+      if (entry.failed) continue
+      const texture = full?.isReady() ? full : preview
+      const waitingFull = full && !entry.fullFailed && texture !== full
+      if (waitingFull || (!entry.wantFull && full)) pending = true
+      if (mesh && material && texture?.isReady()) {
+        mesh.metadata = {driveAtlas: texture.url}
+        material.setTexture('atlas', texture)
+        if (material.isReady(mesh)) {
+          mesh.setEnabled(true)
+          continue
+        }
+      }
+      if (entry.previewFailed && !waitingFull && texture === preview) continue
+      pending = true
+      if (entry.wantFull) nearReady = false
+    }
+    for (const [i, m] of fallback) m.setEnabled(!loaded.get(i)?.mesh?.isEnabled())
   }
-  return { substitutes, fallback, update, settled: () => settled }
+  return { substitutes, fallback, update, settled: () => !pending, nearReady: () => nearReady }
 }
