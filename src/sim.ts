@@ -24,7 +24,7 @@ import {
   insideYard,
 } from './world'
 export type Grade = 'good' | 'note' | 'minor' | 'serious'
-export type Finding = {
+type Finding = {
   time: number
   street: string
   grade: Grade
@@ -143,7 +143,6 @@ export class Session {
   wrong = false
   lost = 0
   laneBase = lane
-  lastSteer = 0
   lastTurn = -1
   lastStop = -1
   nextFrame = 0

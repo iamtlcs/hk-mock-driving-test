@@ -1,9 +1,7 @@
-"""Bake smooth ground normals and CEDD retaining-wall coverage for both routes.
+"""Place woodland trees away from roads, buildings and CEDD retaining walls.
 
 Run python scripts/hills.py path/to/cache after scripts/elevation.py.
-Coordinates are local HK1980 east/north metres. Red and green encode the two
-horizontal components of the unit normal. Blue is a wall likelihood, so a
-steep rock face need not turn into concrete simply because it is steep.
+Coordinates are local HK1980 east/north metres.
 """
 
 import json
@@ -143,17 +141,9 @@ def woodland(cache, cover):
 def main():
     h = ground()
     dz, dx = np.gradient(gaussian_filter(h, 0.64))
-    length = np.sqrt(dx * dx + dz * dz + 1)
     cache = Path(sys.argv[1])
     cover = walls(features(cache, "slopes", SLOPES), h, dx, dz)
     woodland(cache, cover)
-    rgb = np.stack(
-        [128 - 124 * dx / length, 128 - 124 * dz / length, 255 * cover], axis=-1
-    )
-    # Lossless to preserve the steep direction changes at switchbacks.
-    Image.fromarray(np.rint(rgb).astype("uint8")).save(
-        ROOT / "public/scene/relief.png", optimize=True
-    )
 
 
 if __name__ == "__main__":

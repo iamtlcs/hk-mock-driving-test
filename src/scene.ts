@@ -1792,23 +1792,22 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
     const h = Math.round(w / ratio / 4) * 4
     if (wasYard !== f.yard) {
       wasYard = f.yard
-      yardMesh.setEnabled(f.yard)
-      staticMeshes.forEach((m) => m.setEnabled(!f.yard))
+      yardMesh.enabled = f.yard
+      for (const m of staticMeshes) m.enabled = !f.yard
     }
     for (const signal of pedestrianSignals) {
       const t = (f.time + signal.s * 0.068) % 29
       const walk = t >= 17.3 && t < 27
-      signal.red.setEnabled(!f.yard && !walk)
-      signal.green.setEnabled(!f.yard && walk && (t < 23.5 || Math.floor(t * 4) % 2 === 0))
+      signal.red.enabled = !f.yard && !walk
+      signal.green.enabled = !f.yard && walk && (t < 23.5 || Math.floor(t * 4) % 2 === 0)
     }
     for (const light of lights) {
       const ph = phase(light.s, f.time)
-      light.lamps.forEach((l, i) =>
-        l.setEnabled(
+      light.lamps.forEach((lamp, i) => {
+        lamp.enabled =
           !f.yard &&
-            [ph === 'red' || ph === 'ready', ph === 'amber' || ph === 'ready', ph === 'green'][i],
-        ),
-      )
+          [ph === 'red' || ph === 'ready', ph === 'amber' || ph === 'ready', ph === 'green'][i]
+      })
     }
     detail.update(f.p, f.yard, distanceBudget(settings.renderingDistance, budget))
     const pos = f.p,
@@ -1841,7 +1840,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       if (!list[index])
         list.push(index ? scene.add(list[0].buffers, list[0].bounds) : model(a, step).mesh(scene))
       const m = list[index]
-      m.setEnabled(true)
+      m.enabled = true
       m.position.set(a.x, ground(a) + (a.lift ?? 0), a.z)
       m.rotation.y = a.a
       if (human) {
@@ -1853,7 +1852,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       }
     }
     for (const [type, arr] of carMeshes)
-      for (let i = used[type] ?? 0; i < arr.length; i++) arr[i].setEnabled(false)
+      for (let i = used[type] ?? 0; i < arr.length; i++) arr[i].enabled = false
     // Rotate all sight lines with the chassis, including the reverse camera.
     const longitudinal = grade(pos, v.wheelbase),
       lateral = crossGrade(pos, v.width)

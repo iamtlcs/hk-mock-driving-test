@@ -93,7 +93,7 @@ export const area = (v: boolean) =>
   v
     ? ['So Kon Po', '掃桿埔', 'Broadwood Road', '樂活道']
     : ['Happy Valley', '跑馬地', 'Blue Pool Road', '藍塘道']
-export type Segment = Pose & {
+type Segment = Pose & {
   end: P
   len: number
   s: number
@@ -102,7 +102,7 @@ export type Segment = Pose & {
   oneWay: boolean
 }
 type Leg = { role?: string; name: string; zh: string; dir: number; points: number[][] }
-export type Control = Pose & {
+type Control = Pose & {
   s: number
   kind: 'stop' | 'give' | 'light' | 'zebra' | 'box'
   signalKey?: number

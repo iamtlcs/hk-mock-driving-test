@@ -458,7 +458,7 @@ export function Modal({
     </dialog>
   )
 }
-export const bindings = [
+const bindings = [
   ['W ↑ / S ↓', 'Accelerate / brake', '油門 / 腳掣'],
   ['A ← / D →', 'Steer left / right', '左轉 / 右轉'],
   ['Space', 'Toggle handbrake', '手掣'],
@@ -550,7 +550,7 @@ export function Controls({ c, change }: SettingsProps) {
     </>
   )
 }
-export type Mapping = Record<string, { axis: number; min: number; max: number }>
+type Mapping = Record<string, { axis: number; min: number; max: number }>
 export const readMap = () => getSaved<Mapping>('axes', {})
 function PadSettings({ zh }: { zh: boolean }) {
   const [m, setM] = useState(readMap),

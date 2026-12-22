@@ -58,9 +58,7 @@ export class Drive {
           ? 'N'
           : this.c.manual
             ? String(this.gear)
-            : this.c.van
-              ? 'D'
-              : 'D'
+            : 'D'
   }
   change(g: number, digitalPress = false) {
     this.pendingGear = undefined

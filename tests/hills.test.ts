@@ -1,26 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import sharp from 'sharp'
 import { stableTreeBase, forestFloor } from '../src/hills'
 import { routes } from '../src/world'
-import grid from '../src/elevation.json'
 import trees from '../src/woodland.json'
 
-test('the one-metre relief field separates the Broadwood wall, crest and approach', async () => {
-  const { data, info } = await sharp('public/scene/relief.png')
-    .raw()
-    .toBuffer({ resolveWithObject: true })
-  assert.equal(info.width, (grid.rows[0].length - 1) * grid.step)
-  assert.equal(info.height, (grid.rows.length - 1) * grid.step)
-  assert.equal(info.channels, 3)
-  const at = (x: number, z: number) => {
-    const n = 3 * ((z - grid.z) * info.width + (x - grid.x))
-    return { steepness: Math.hypot(data[n] - 128, data[n + 1] - 128) / 124, wall: data[n + 2] / 255 }
-  }
-  assert.ok(at(85, 1028).wall > 0.85)
-  assert.ok(at(85, 1028).steepness > 0.9)
-  assert.ok(at(88, 1028).wall < 0.15)
-  assert.ok(at(79, 1030).steepness < 0.2)
+test('the Broadwood approach stays gentle beside the steep bank in the Unity terrain', () => {
+  const { height } = routes.find((route) => route.van)!
+  const slope = (x: number, z: number) =>
+    Math.hypot(
+      height({ x: x + 1, z }) - height({ x: x - 1, z }),
+      height({ x, z: z + 1 }) - height({ x, z: z - 1 }),
+    ) / 2
+  assert.ok(slope(85, 1028) > 1)
+  assert.ok(slope(79, 1030) < 0.2)
 })
 
 test('trees avoid the face and sit on the same triangles as the distant hills', () => {

@@ -36,9 +36,6 @@ export class Mesh {
     readonly buffers: Buffers,
     readonly bounds: number[],
   ) {}
-  setEnabled(value: boolean) {
-    this.enabled = value
-  }
 }
 export class Geometry {
   private serial = 0
