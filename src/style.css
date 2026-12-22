@@ -485,18 +485,6 @@ dialog:has(.noticeCheck) {
   border: 1px solid #52708a;
   border-radius: 14px;
 }
-.noticeLanguage {
-  flex-shrink: 0;
-  margin-left: auto;
-  min-height: 38px;
-  padding: 0 10px;
-  border: 1px solid #ffffff45;
-  border-radius: 7px;
-  gap: 6px;
-}
-.noticeLanguage:hover {
-  background: #ffffff19;
-}
 .practiceDisclaimer strong {
   display: flex;
   align-items: center;
@@ -539,12 +527,6 @@ dialog:has(.noticeCheck) {
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 410px) {
-  article header:has(.noticeLanguage) h2 {
-    font-size: 17px;
-  }
-  .noticeLanguage svg {
-    display: none;
-  }
   .noticeCheck + .cta {
     padding: 0 8px;
     gap: 8px;

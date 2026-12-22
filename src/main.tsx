@@ -421,13 +421,11 @@ export function ElevationMap({
 }
 export function Modal({
   title,
-  headerAction,
   close,
   children,
 }: {
   title: string
-  headerAction?: React.ReactNode
-  close?: () => void
+  close: () => void
   children: React.ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -442,21 +440,18 @@ export function Modal({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
-        close?.()
+        close()
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close?.()
+        if (e.target === e.currentTarget) close()
       }}
     >
       <article>
         <header>
           <h2>{title}</h2>
-          {headerAction}
-          {close && (
-            <button className="icon" aria-label="Close" onClick={close}>
-              <X />
-            </button>
-          )}
+          <button className="icon" aria-label="Close" onClick={close}>
+            <X />
+          </button>
         </header>
         {children}
       </article>
@@ -684,15 +679,7 @@ function PracticeDisclaimer({ zh }: { zh: boolean }) {
   )
 }
 const readingSeconds = 3
-function DisclaimerCheck({
-  zh,
-  action,
-  onConfirm,
-}: {
-  zh: boolean
-  action: string
-  onConfirm: () => void
-}) {
+function DisclaimerCheck({ zh, onConfirm }: { zh: boolean; onConfirm: () => void }) {
   const [seconds, setSeconds] = useState(readingSeconds)
   const [checked, setChecked] = useState(false)
   useEffect(() => {
@@ -730,7 +717,7 @@ function DisclaimerCheck({
           </>
         ) : (
           <>
-            {action}
+            {zh ? '開始駕駛' : 'Start driving'}
             <ArrowRight aria-hidden="true" />
           </>
         )}
@@ -745,9 +732,7 @@ function App() {
     v = vehicle(c),
     r = route(c),
     place = area(van)
-  // A fresh page load always shows the notice, even with saved preferences.
-  // Starting a drive requires a separate acknowledgement via pendingStart.
-  const [modal, open] = useState('welcome'),
+  const [modal, open] = useState(''),
     [driving, setDriving] = useState(false),
     [report, setReport] = useState<Report>(),
     [replay, setReplay] = useState<number>()
@@ -763,7 +748,6 @@ function App() {
     document.documentElement.lang = zh ? 'zh-HK' : 'en'
   }, [zh])
   const titles: Record<string, string> = {
-    welcome: T('DriveHK disclaimer', 'DriveHK 免責聲明'),
     history: T('Drive history', '駕駛紀錄'),
     controls: T('Controls', '操作指南'),
     route: T('Route preview', '路線預覽'),
@@ -1040,21 +1024,7 @@ function App() {
         </footer>
       </section>
       {modal && (
-        <Modal
-          title={titles[modal]}
-          close={modal === 'welcome' ? undefined : () => open('')}
-          headerAction={
-            modal === 'welcome' && (
-              <button className="noticeLanguage" onClick={() => change({ zh: !zh })}>
-                <Globe />
-                {zh ? 'EN' : '繁中'}
-              </button>
-            )
-          }
-        >
-          {modal === 'welcome' && (
-            <DisclaimerCheck zh={zh} action={T('Continue', '繼續')} onConfirm={() => open('')} />
-          )}
+        <Modal title={titles[modal]} close={() => open('')}>
           {modal === 'controls' && <Controls c={c} change={change} />}
           {modal === 'route' && (
             <>
@@ -1290,7 +1260,7 @@ function App() {
       )}
       {pendingStart && (
         <Modal title={T('Before you drive', '開始駕駛前')} close={() => setPendingStart(undefined)}>
-          <DisclaimerCheck zh={zh} action={T('Start driving', '開始駕駛')} onConfirm={confirmStart} />
+          <DisclaimerCheck zh={zh} onConfirm={confirmStart} />
         </Modal>
       )}
     </main>

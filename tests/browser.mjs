@@ -19,7 +19,24 @@ try {
   page.setDefaultTimeout(60000)
   await page.goto(process.env.BASE_URL || 'http://localhost:4173/', { waitUntil: 'networkidle' })
   const click = async (label) => page.getByText(label, { exact: true }).first().click()
-  const readNotice = async (dialog, action) => {
+  const verifyHome = async () => {
+    await page.getByRole('button', { name: 'Start driving', exact: true }).waitFor()
+    assert.equal(await page.getByRole('dialog').count(), 0)
+    assert.equal(await page.locator('.driveNav').count(), 0)
+  }
+  const acknowledge = async () => {
+    const dialog = page.getByRole('dialog', { name: 'Before you drive' })
+    await dialog.waitFor()
+    assert.equal(await page.locator('.driveNav').count(), 0)
+    assert.equal(await dialog.locator('time').getAttribute('datetime'), '2026-12-21')
+    const text = await dialog.innerText()
+    assert.match(text, /techniques shown may differ from those your driving instructor teaches/)
+    assert.match(text, /scoring criteria may differ from those your examiner applies/)
+    assert.match(text, /cannot predict or guarantee a pass/)
+    assert.match(
+      text,
+      /To the extent permitted by law, we accept no responsibility for your test result/,
+    )
     const box = dialog.getByRole('checkbox')
     const button = dialog.locator('button.cta')
     assert.ok(await box.isDisabled())
@@ -32,38 +49,11 @@ try {
     await box.uncheck()
     assert.ok(await button.isDisabled())
     await box.check()
-    await dialog.getByRole('button', { name: action, exact: true }).click()
+    await dialog.getByRole('button', { name: 'Start driving', exact: true }).click()
     await dialog.waitFor({ state: 'hidden' })
   }
-  const acknowledge = async (welcome = false) => {
-    const dialog = page.getByRole('dialog', {
-      name: welcome ? 'DriveHK disclaimer' : 'Before you drive',
-    })
-    await dialog.waitFor()
-    assert.equal(await page.locator('.driveNav').count(), 0)
-    assert.equal(await dialog.locator('time').getAttribute('datetime'), '2026-12-21')
-    const text = await dialog.innerText()
-    assert.match(text, /techniques shown may differ from those your driving instructor teaches/)
-    assert.match(text, /scoring criteria may differ from those your examiner applies/)
-    assert.match(text, /cannot predict or guarantee a pass/)
-    assert.match(
-      text,
-      /To the extent permitted by law, we accept no responsibility for your test result/,
-    )
-    await readNotice(dialog, welcome ? 'Continue' : 'Start driving')
-  }
-  await page
-    .getByRole('dialog', { name: 'DriveHK disclaimer' })
-    .getByRole('button', { name: '繁中' })
-    .click()
-  const welcomeZh = page.getByRole('dialog', { name: 'DriveHK 免責聲明' })
-  assert.match(await welcomeZh.innerText(), /在法律許可的範圍內，.*概不負責/)
-  await page.keyboard.press('Escape')
-  await page.mouse.click(2, 2)
-  assert.ok(await welcomeZh.isVisible())
-  assert.equal(await welcomeZh.getByRole('button', { name: 'Close' }).count(), 0)
-  await readNotice(welcomeZh, '繼續')
-  assert.equal(await page.locator('.driveNav').count(), 0)
+  await verifyHome()
+  await click('繁中')
   await page.getByText('開始駕駛').waitFor()
   await click('開始駕駛')
   const notice = page.getByRole('dialog', { name: '開始駕駛前' })
@@ -225,7 +215,7 @@ try {
     console.log('Verified', model, manual ? 'manual' : 'automatic')
   }
   await page.reload({ waitUntil: 'networkidle' })
-  await acknowledge(true)
+  await verifyHome()
   await click('History')
   assert.equal(await page.locator('.hist').count(), 4)
   await page.locator('.hist').first().click()
@@ -250,7 +240,7 @@ try {
   await page.getByText('Turn left onto Caroline Hill Road').waitFor()
   console.log('Verified history, saved replay and yard')
   await page.reload({ waitUntil: 'networkidle' })
-  await acknowledge(true)
+  await verifyHome()
   await click('Private car')
   await page.locator('.heroLink').click()
   await places.selectOption({ label: 'Uphill left · Hawthorn Road' })

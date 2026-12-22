@@ -21,7 +21,6 @@ try {
       await dialog.locator('button.cta').click()
     }
     await page.goto((process.env.BASE_URL ?? 'http://localhost:5173') + '/')
-    await notice()
     if (mode === 'car') await page.getByText('Private car', { exact: true }).first().click()
     await page.getByText('Automatic', { exact: true }).first().click()
     await page.getByText('Start driving', { exact: true }).first().click()
