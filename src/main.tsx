@@ -944,6 +944,32 @@ function App() {
             })}
           </div>
         </div>
+        <section className="trafficChoice" aria-labelledby="trafficLabel">
+          <h3 id="trafficLabel">
+            <em>04</em>
+            {T('Traffic', '車流量')}
+          </h3>
+          <div role="group" aria-labelledby="trafficLabel">
+            {(['low', 'medium', 'high'] as const).map((level, i) => (
+              <button
+                type="button"
+                key={level}
+                aria-pressed={(c.traffic ?? 'medium') === level}
+                onClick={() => change({ traffic: level })}
+              >
+                <span aria-hidden="true">
+                  {[1, 2, 3].map((n) => (
+                    <i key={n} className={n <= i + 1 ? 'active' : ''} />
+                  ))}
+                </span>
+                {zh ? ['低', '中', '高'][i] : ['Low', 'Medium', 'High'][i]}
+              </button>
+            ))}
+          </div>
+          <small>
+            {T('Varies moving traffic and roadside parking.', '調整行駛中的車輛及路旁停泊車輛的數量。')}
+          </small>
+        </section>
         {manual && (
           <div className="manualHelp">
             {c.mode === 'mock' ? (

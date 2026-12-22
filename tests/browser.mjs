@@ -78,7 +78,13 @@ try {
   assert.ok(
     await page.evaluate(async () => !!(await document.fonts.load('bold 14px HK', '駕駛')).length),
   )
+  const traffic = page.locator('.trafficChoice')
+  await traffic.getByRole('button', { name: '高' }).click()
   await click('EN')
+  assert.equal(await traffic.locator('[aria-pressed=true]').innerText(), 'High')
+  await traffic.getByRole('button', { name: 'Low' }).click()
+  assert.equal(await traffic.locator('[aria-pressed=true]').innerText(), 'Low')
+  await traffic.getByRole('button', { name: 'Medium' }).click()
   const assist = page.getByRole('checkbox', { name: 'Clutch assist' })
   assert.ok(await assist.isChecked())
   await assist.uncheck()

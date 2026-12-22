@@ -1209,3 +1209,77 @@ article:has(.approach) .yard + p {
   font-size: 13px;
   margin: 10px 0 18px;
 }
+
+.trafficChoice {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+}
+.trafficChoice h3 {
+  margin: 0;
+}
+.trafficChoice > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.trafficChoice button {
+  min-height: 42px;
+  padding: 0 16px;
+  font-size: 14px;
+  gap: 9px;
+  font-weight: 600;
+}
+.trafficChoice small {
+  color: var(--sub);
+  font-size: 13px;
+}
+.trafficChoice button span {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+}
+.trafficChoice i {
+  width: 4px;
+  height: 6px;
+  background: currentColor;
+  opacity: 0.16;
+  border-radius: 1px;
+}
+.trafficChoice i:nth-child(2) {
+  height: 10px;
+}
+.trafficChoice i:last-child {
+  height: 14px;
+}
+.trafficChoice .active {
+  opacity: 1;
+}
+.trafficChoice [aria-pressed='true'] {
+  color: var(--accent);
+}
+@media (max-width: 900px) {
+  .trafficChoice {
+    margin: 0;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+  .trafficChoice > div {
+    flex: 1;
+  }
+  .trafficChoice small {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .trafficChoice h3 {
+    flex-basis: 100%;
+  }
+  .trafficChoice button {
+    padding: 0 5px;
+    gap: 6px;
+    font-size: 13px;
+  }
+}
