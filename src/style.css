@@ -628,7 +628,7 @@ a {
   color: #ffbe69;
 }
 .finding.serious small {
-  color: var(--accent);
+  color: #ff7069;
 }
 .stats,
 .preview {
