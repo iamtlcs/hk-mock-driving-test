@@ -45,6 +45,7 @@ export type Frame = {
   steer: number
 }
 export type Report = {
+  trafficSeed?: number
   c: Config
   when: number
   time: number
@@ -147,7 +148,7 @@ export class Session {
   cool = new Map<string, number>()
   departure = false
   nextActor = 0
-  fleet = new Fleet()
+  fleet: Fleet
   inView?: (a: Actor) => boolean
   pedestrians = new Pedestrians()
   trafficTick = 0
@@ -160,7 +161,9 @@ export class Session {
   constructor(
     public c: Config,
     public practiceStart?: number,
+    readonly trafficSeed = 0,
   ) {
+    this.fleet = new Fleet(trafficSeed)
     this.path = route(c)
     this.drive = new Drive(c)
     this.yard = c.yard
@@ -500,7 +503,7 @@ export class Session {
     this.pedestrians = new Pedestrians()
     this.nextActor = this.time
     this.trafficTick = this.time
-    this.fleet = new Fleet()
+    this.fleet = new Fleet(this.trafficSeed)
     this.pendingTurn = undefined
     this.lastCancel = -9
     this.checks = { left: -99, right: -99, back: -99, leftBlind: -99, rightBlind: -99, front: 0 }
@@ -1056,6 +1059,7 @@ export class Session {
     return {
       c: this.c,
       when: this.startTime,
+      trafficSeed: this.trafficSeed,
       time: this.time,
       metres: this.metres,
       done: this.done,

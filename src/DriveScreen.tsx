@@ -179,7 +179,9 @@ type Props = {
 export default function DriveScreen({ c, exit, finish, replay, change, practiceStart }: Props) {
   const { zh } = c,
     T = (a: string, b: string) => (zh ? b : a)
-  const [s] = useState(() => new Session(c, practiceStart)),
+  const [s] = useState(
+      () => new Session(c, practiceStart, crypto.getRandomValues(new Uint32Array(1))[0]),
+    ),
     [, tick] = useState(0),
     refresh = () => tick((v) => v + 1)
   const [overlay, setOverlay] = useState(''),

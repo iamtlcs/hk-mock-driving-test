@@ -12,7 +12,7 @@ import {
   lane,
 } from './world'
 export type Actor = Pose & {
-  kind: 'taxi' | 'bus' | 'van' | 'walker' | 'cart' | 'car' | 'cone'
+  kind: 'taxi' | 'bus' | 'school' | 'coach' | 'van' | 'walker' | 'cart' | 'car' | 'cone'
   id?: number
   style?: number
   lift?: number
@@ -25,6 +25,8 @@ const shape = {
   taxi: [1.72, 4.5],
   van: [1.94, 5.2],
   bus: [2.45, 10.5],
+  school: [2.02, 6.35],
+  coach: [2.45, 10.1],
   walker: [0.56, 0.55],
   cart: [0.82, 1.75],
   car: [1.76, 4],
@@ -56,7 +58,9 @@ export function clearance(a: Pose, w: number, l: number, b: Actor) {
 // The same actor stays in the simulation, the collision checks and the replay.
 // Only the initial scene can place a vehicle directly inside a camera view.
 type Trip = {
-  kind: 'bus' | 'taxi' | 'car'
+  kind: 'bus' | 'school' | 'coach' | 'taxi' | 'car'
+  cruise: number
+  interval: number
   start: number
   end: number
   s: number
@@ -100,7 +104,10 @@ function carolineExit(path: Path, start: number) {
   }
 }
 
-function schedules(path: Path) {
+function schedules(path: Path, seed: number) {
+  // Each drive samples once. Pausing or drawing more frames never changes a trip.
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+
   const runs: { start: number; end: number; carsOnly: boolean }[] = []
   for (const k of path.segs) {
     if (k.oneWay || path.repeated.has(k)) continue
@@ -108,14 +115,29 @@ function schedules(path: Path) {
     if (last && last.end === k.s) last.end += k.len
     else runs.push({ start: k.s, end: k.s + k.len, carsOnly: path.carsOnly.has(k) })
   }
-  const trips: Trip[] = path.busRuns.map(({ start, end }) => ({
-    start,
-    end,
-    kind: 'bus',
-    s: end * 0.7 + start * 0.3,
-    speed: 5.1,
-    next: 0,
-  }))
+  const trips: Trip[] = []
+  for (const { start, end } of path.busRuns) {
+    const add = (kind: Trip['kind'], fraction: number, base: number, wait: number) => {
+      const cruise = base * (0.9 + 0.2 * random())
+      trips.push({
+        start,
+        end,
+        kind,
+        s: start + (end - start) * (fraction + 0.024 * (random() - 0.5)),
+        speed: cruise,
+        cruise,
+        interval: wait * (0.8 + 0.4 * random()),
+        next: 0,
+      })
+    }
+    add('bus', 0.7, 5.1, 23)
+    // Fictional school trips share the wide two-way Sing Woo corridor.
+    // Do not take coaches around Blue Pool's hairpin or onto Stadium Path.
+    if (!path.van && path.legs.findLast((l) => l.s <= start)?.name === 'Sing Woo Road') {
+      add('school', 0.245, 6.1, 42)
+      add('coach', 0.45, 5.35, 65)
+    }
+  }
   for (const { start, end, carsOnly } of runs) {
     // A short gap between one-way streets cannot support a traffic stream.
     if (end - start < 65) continue
@@ -132,15 +154,18 @@ function schedules(path: Path) {
     const continuation = shared ? { start: shared.start, offset: shared.end - start } : undefined
     const count = Math.ceil((end - start) / 115)
     for (let i = 0; i < count; i++) {
-      const s = end - ((i + 0.2) * (end - start)) / count
+      const s = end - ((i + 0.2 + (random() - 0.5) * 0.19) * (end - start)) / count
+      const cruise = 6.0 + random() * 2.15
       trips.push({
         start,
         end,
         exit,
         continuation,
         s,
-        kind: carsOnly || trips.length % 3 === 0 ? 'car' : 'taxi',
-        speed: 7.3,
+        kind: carsOnly || random() < 0.52 ? 'car' : 'taxi',
+        speed: cruise,
+        cruise,
+        interval: 3 + random() * 5,
         next: 0,
       })
     }
@@ -213,6 +238,7 @@ function conflicts(a: Actor, b: Actor) {
 }
 
 export class Fleet {
+  constructor(private seed = 0) {}
   private trips: Trip[] = []
   private fork: ReturnType<typeof forkTraffic> = []
   private queueSince = -1
@@ -238,7 +264,7 @@ export class Fleet {
     native?: NativePhysics,
   ) {
     if (this.first) {
-      this.trips = schedules(path)
+      this.trips = schedules(path, this.seed)
       this.fork = forkTraffic(path)
     }
     const seen = (a: Actor) => {
@@ -402,8 +428,7 @@ export class Fleet {
       })
     for (const [id, trip] of this.trips.entries()) {
       const { kind, end, current } = trip
-      const bus = kind === 'bus',
-        free = bus ? 5.1 : 7.3,
+      const free = trip.cruise,
         half = shape[kind][1] / 2
       if (!current && time < trip.next) continue
       if (current) reserved.delete(current)
@@ -419,7 +444,7 @@ export class Fleet {
         if (time - trip.hiddenSince >= 0.6) {
           trip.joined = false
           trip.current = undefined
-          trip.next = time + (bus ? 23 : 5)
+          trip.next = time + trip.interval
           trip.s = end - half - 2
           trip.speed = free
           continue

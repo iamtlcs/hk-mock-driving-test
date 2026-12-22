@@ -178,3 +178,49 @@ for (const [van, position] of [
     },
   )
 }
+
+test('traffic varies across drives and a saved seed reproduces the fleet', () => {
+  for (const van of [true, false]) {
+    const start = (seed: number) => new Session({ ...defaults, van }, undefined, seed)
+    const s = start(2141)
+    assert.equal(s.report().trafficSeed, 2141)
+    assert.deepEqual(vehicles(s.actors), vehicles(start(2141).actors))
+    const separate = start(23532)
+    assert.notDeepEqual(
+      [...vehicles(s.actors).values()].map((a) => [a.x, a.z, a.v]),
+      [...vehicles(separate.actors).values()].map((a) => [a.x, a.z, a.v]),
+    )
+  }
+})
+
+test('Happy Valley school vehicles travel the Sing Woo corridor and stay out of So Kon Po', () => {
+  const school = (a: Actor) => a.kind === 'school' || a.kind === 'coach'
+  for (const seed of [0, 19, 315, 944768, 0xffffffff]) {
+    const van = new Session({ ...defaults, van: true }, undefined, seed)
+    assert.ok(!van.actors.some(school))
+    const s = new Session({ ...defaults, van: false }, undefined, seed)
+    const initial = s.actors.filter(school)
+    assert.deepEqual(
+      initial.map((a) => a.kind),
+      ['school', 'coach'],
+    )
+    const { start, end } = s.path.busRuns[0]
+    assert.equal(s.path.legs.findLast((l) => l.s <= start)?.name, 'Sing Woo Road')
+    const corridor = []
+    for (let d = start; d <= end; d += 2) corridor.push(s.path.laneAt(d, 2.16))
+    for (let i = 1; i <= 700; i++) {
+      s.time = i * 0.1
+      s.traffic()
+      for (const a of s.actors.filter(school)) {
+        assert.ok(corridor.some((p) => dist(p, a) < 1.1))
+        if (i === 30)
+          assert.ok(
+            dist(
+              initial.find((b) => b.kind === a.kind)!,
+              a,
+            ) > 6,
+          )
+      }
+    }
+  }
+})

@@ -1,3 +1,4 @@
+import { schoolBody, schoolLabel } from './school'
 import { unityWeb } from './unityWeb'
 import { distanceBudget, caps } from './renderSettings'
 import { hawthornEnd, hawthornLabels, centreCone, centreVehicles, bankTrees } from './hawthorn'
@@ -177,7 +178,10 @@ function atlas(van: boolean, names: { name: string; zh: string }[]) {
   ctx.restore()
   siteLabels(ctx)
   if (van) stadiumLabels(ctx)
-  else hawthornLabels(ctx)
+  else {
+    hawthornLabels(ctx)
+    schoolLabel(ctx)
+  }
   return texture
 }
 export type XYZ = [number, number, number]
@@ -476,7 +480,8 @@ function model(a: Actor, step = 0) {
       b.box(move(p, 0.27), 0.24, 0.07, 0.69, 0.75, 'a78661')
     }
   } else {
-    vehicleBody(b, a)
+    if (a.kind === 'coach' || a.kind === 'school') schoolBody(b, a)
+    else vehicleBody(b, a)
   }
   return b
 }
@@ -1790,7 +1795,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   const live = unityWeb(scene, labelsAtlas, cams, screens, onFrame)
   const detailLevel = new AdaptiveDetail(window.innerWidth < 640)
   function inView(a: Actor) {
-    const height = a.kind === 'bus' ? 4.15 : 2.3
+    const height = a.kind === 'bus' ? 4.15 : a.kind === 'coach' ? 3.44 : a.kind === 'school' ? 2.58 : 2.3
     return (
       live
         .physics()
