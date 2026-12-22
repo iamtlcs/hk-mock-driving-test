@@ -212,25 +212,23 @@ def corridor(route, margins):
             vals = gaussian_filter1d(median_filter(vals, size=5, mode="nearest"), 1.15)
             boundaries.append(np.clip(vals, 3.36, 7.45))
         left, right = boundaries
-        start, end = pts[:-1], pts[1:]
-        patches.extend(
-            sh.polygons(
-                np.stack(
-                    [
-                        start - left[:, None] * n,
-                        start + right[:, None] * n,
-                        end + right[:, None] * n,
-                        end - left[:, None] * n,
-                    ],
-                    axis=1,
-                )
-            )
-        )
-        patches.extend(sh.buffer(sh.points(pts), 3.34, quad_segs=6))
+        # One cross-section at each station. Adjacent trapezoids share the
+        # same endpoints, including on curves and where the survey widens.
+        normals_at_pts = np.vstack([n[0], n[:-1]+n[1:], n[-1]])
+        normals_at_pts /= np.maximum(.001, np.linalg.norm(normals_at_pts,axis=1))[:,None]
+        def edge(width, sign):
+            half = np.r_[width[0], (width[:-1]+width[1:])*.5, width[-1]]
+            return pts + sign*half[:,None]*normals_at_pts
+        lo, hi = edge(left,-1), edge(right,1)
+        strips = sh.polygons(np.stack([lo[:-1],hi[:-1],hi[1:],lo[1:]],axis=1))
+        patches.extend(sh.make_valid(strips))
+        # Small corner radii can fold the inside edge over itself.
+        bend = np.r_[True, (n[1:]*n[:-1]).sum(axis=1)<.97, True]
+        patches.extend(sh.buffer(sh.points(pts[bend]), 3.34, quad_segs=12))
         if line is lines[0]:
             widths = np.column_stack((left, right)).round(2).tolist()
             midpoints, normals = mid, n
-    road = sh.union_all(patches, grid_size=0.01).buffer(0.8).buffer(-0.8).simplify(0.12)
+    road = sh.union_all(patches, grid_size=0.01).buffer(0.8).buffer(-0.8).simplify(0.035)
     # Round the inside kerb of the Holly to Hawthorn uphill turn. Keep
     # the straight approaches, junction position and surveyed widths.
     for prev, leg in zip(route["legs"], route["legs"][1:]):
@@ -512,7 +510,7 @@ def compile_route(
         [sh.Polygon(a["outline"]) for b in boxes for a in b["approaches"]]
     )
     road = (
-        sh.union_all([road, box_area, mouths]).buffer(0.3).buffer(-0.3).simplify(0.10)
+        sh.union_all([road, box_area, mouths]).buffer(0.3).buffer(-0.3).simplify(0.035)
     )
     road = sh.union_all(
         [
@@ -644,7 +642,18 @@ def compile_route(
     lines = sh.line_merge(walklines.intersection(area))
     for piece in sh.get_parts(lines):
         if piece.length > 8 and piece.distance(path) < 9:
-            walks.append(vertices(piece.simplify(0.06)))
+            # Round short changes of heading without cutting across a
+            # kerb, fence or doorway. Keep both ends at the survey points.
+            points = sh.get_coordinates(piece.simplify(.06))
+            for _ in range(2):
+                delta = np.diff(points,axis=0)
+                inset = delta*np.minimum(.25,.45/np.maximum(.001,np.linalg.norm(delta,axis=1)))[:,None]
+                pairs = np.stack([points[:-1]+inset,points[1:]-inset],axis=1)
+                rounded = np.vstack([points[0],pairs.reshape(-1,2),points[-1]])
+                if not area.buffer(.01).covers(sh.LineString(rounded)):
+                    break
+                points = rounded
+            walks.append(points.round(2).tolist())
     if junction:
         footway = sh.LineString([stadium(3,-9.78),stadium(24,-9.78)])
         assert area.contains(footway)

@@ -1223,11 +1223,20 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
     for (const t of triangles) roadTriangle(point(t[0]), point(t[1]), point(t[2]), emit)
   }
   for (const ring of path.street.kerbs) {
+    // Adjacent kerbstones must share both ends of the joint even on bends.
+    const joint = (i: number, side: number) => {
+      const n = ring.length - 1
+      const mid = point(ring[i % n])
+      const incoming = segment(point(ring[(i + n - 1) % n]), mid).a
+      const outgoing = segment(mid, point(ring[(i + 1) % n])).a
+      const angle = Math.atan2(Math.sin(outgoing - incoming), Math.cos(outgoing - incoming)) / 2
+      return move({ ...mid, a: incoming + angle }, 0, (side * 0.105) / Math.max(0.67, Math.cos(angle)))
+    }
     let distance = 0
     for (let i = 1; i < ring.length; i++) {
       const p = segment(point(ring[i - 1]), point(ring[i])),
         len = dist(p, point(ring[i]))
-      const n = Math.ceil(len / 1.4)
+      const n = Math.ceil(len / 0.72)
       for (let j = 0; j < n; j++) {
         const u = move(p, (len * j) / n),
           v = move(p, (len * (j + 1)) / n)
@@ -1236,10 +1245,10 @@ export function createScene(c: Config, screens: Cameras, study?: RenderStudy) {
           k = ramp(v) + 0.01
         b.quad(xyz(u, -0.28), xyz(v, -0.28), xyz(v, k), xyz(u, h), '77756f')
         b.quad(
-          xyz(move(u, 0, -0.105), h),
-          xyz(move(v, 0, -0.105), k),
-          xyz(move(v, 0, 0.105), k),
-          xyz(move(u, 0, 0.105), h),
+          xyz(j === 0 ? joint(i - 1, -1) : move(u, 0, -0.105), h),
+          xyz(j === n - 1 ? joint(i, -1) : move(v, 0, -0.105), k),
+          xyz(j === n - 1 ? joint(i, 1) : move(v, 0, 0.105), k),
+          xyz(j === 0 ? joint(i - 1, 1) : move(u, 0, 0.105), h),
           'cbc6b8',
         )
         distance += len / n

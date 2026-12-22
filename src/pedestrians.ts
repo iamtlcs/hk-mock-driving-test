@@ -23,10 +23,18 @@ export function pavementWalkers(path: Path, near: Pose, time: number) {
       const back = t >= period
       const u = Math.min(end, t % period)
       const s = (j * length) / count + 0.25 + (back ? end - u : u)
-      const k = parts.find((k) => s <= k.start + k.len) ?? parts.at(-1)!
-      const pos = move(k, s - k.start)
+      const at = (d: number) => {
+        const k = parts.find((k) => d <= k.start + k.len) ?? parts.at(-1)!
+        return move(k, d - k.start)
+      }
+      const pos = at(s)
+      const before = at(Math.max(0, s - 0.48)),
+        after = at(Math.min(length, s + 0.48))
+      pos.a = Math.atan2(after.x - before.x, after.z - before.z)
       if (dist(near, pos) > 90) continue
-      if (back) pos.a += Math.PI
+      // Turn on the spot during the pause instead of flipping by 180°.
+      const tTurn = clamp(((t % period) - end) / (speed * 2), 0, 1)
+      pos.a += Math.PI * (Number(back) + tTurn * tTurn * (3 - 2 * tTurn))
       people.push(walker(pos, u < end ? speed : 0, id, 0.126))
     }
   })
