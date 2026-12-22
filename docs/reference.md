@@ -12,6 +12,14 @@ A fixed 120 Hz vehicle model handles steering, gearing, clutch torque, braking, 
 
 The scoring model uses one serious fault or three minor faults in the same category. Guidance and assessment references include the [Transport Department driving test guide](https://www.td.gov.hk/filemanager/en/publication/guide%20to%20private%20car%20and%20light%20goods%20vehicle%20driving%20test_eng_202511.pdf), [Road Users' Code](https://www.td.gov.hk/en/road_safety/road_users_code/index.html) and [box junction guidance](https://www.td.gov.hk/en/road_safety/road_users_code/index/chapter_5_for_all_drivers/traffic_light_junctions_/). Results are practice feedback only.
 
+## Streets beyond the route
+
+The road mesh extends up to 225 m from each route, roughly two or three blocks. The generator combines iB1000 road margins with street centrelines, simplifies building outlines with surveyed roof levels out to 265 m, and refines the terrain around mapped slope boundaries. Heights come from the existing LiDAR and terrain grids. The outer streets are scenery. Only selected branches support driving and route recovery.
+
+- [Sing Woo Crescent](sing-woo-crescent.webp) continues uphill between the gates on Sing Woo Road. The fitted crest keeps the retaining bank out of the carriageway.
+- [Blue Pool Road](blue-pool-approach.webp) has separate approaches around the [shelter island and crossing](blue-pool-zebra.webp). The bilingual direction board, shelter and [corner garden](blue-pool-garden.webp) approximate the July 2023 and January 2024 reference views. The zigzags use Transport Department marking axes.
+- The [school minivan](school-minivan.webp), [coach](school-coach.webp) and [green minibus](green-minibus.webp) share the Sing Woo corridor. See [vehicle references](../ARTWORK.md#happy-valley-traffic) for the artwork and service assumptions.
+
 ## Junctions and traffic
 
 For the two connected junctions on western Caroline Hill Road, choose **Light goods → Route & parking → Street landmarks** and select an approach. **Practise this turn · Guided** starts a short distance before it. The [cockpit view](caroline-guided.jpg) shows the approach to the left slip.
