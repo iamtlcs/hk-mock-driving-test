@@ -823,8 +823,9 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   // Every painted surface follows the same height function as the tyre contacts.
   // Subdivide in both directions at junctions where crossfall changes.
   const surface = (b: Batch, p: Pose, lift: number, w: number, l: number, color: string, tile = 0) => {
-    const cols = Math.ceil(w / 2.3),
-      rows = Math.ceil(l / 2.3)
+    const spacing = tile === 48 ? 0.5 : 1.0
+    const cols = Math.ceil(w / spacing),
+      rows = Math.ceil(l / spacing)
     const vertex = (u: number, v: number) => xyz(move(p, (v - 0.5) * l, (u - 0.5) * w), lift)
     for (let i = 0; i < cols; i++)
       for (let j = 0; j < rows; j++) {
@@ -833,7 +834,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
           v0 = j / rows,
           v1 = (j + 1) / rows
         b.quad(vertex(u0, v0), vertex(u1, v0), vertex(u1, v1), vertex(u0, v1), color, tile)
-        if (tile === 25)
+        if (tile === 25 || tile === 48)
           b.mapFace(1, 1, [
             [u0, 1 - v0],
             [u1, 1 - v0],
@@ -1034,7 +1035,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       return
     planted.push(p)
     const b = batch(p),
-      y = (forest ? forestFloor(p, c.van, path.height) : path.height(p)) - 0.92
+      y = (forest ? forestFloor(p, c.van, path.height, fine) : path.height(p)) - 0.92
     drawTree(b, p, y, size)
   }
   if (c.van) stadiumEnd(path, batch)
@@ -1100,21 +1101,19 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
     path.boxes.some(
       (box) => insideBox(p, box.keepout) || box.approaches.some((a) => insideBox(p, a.outline)),
     )
-  // Use TD arrow positions and bearings on each arm of the two junctions.
-  for (const {
-    code,
-    pos: [x, z],
-    a,
-  } of path.street.arrows) {
-    const p = { x, z, a },
-      b = batch(p)
+  // Share the same curved arrow stencil on surveyed and inferred lanes.
+  const paintArrow = (p: Pose, code: number) => {
+    const b = batch(p)
     const at = (s: number, side: number) => xyz(move(p, s, side), 0.058)
     const white = 'f7f6ee'
     const straight = [1017, 1023, 1025].includes(code)
     const left = [1019, 1023, 1027].includes(code)
     const right = [1021, 1025, 1027].includes(code)
     const end = straight ? 0.58 : -0.05
-    b.quad(at(-2, -0.16), at(-2, 0.16), at(end, 0.1), at(end, -0.1), white)
+    for (let i = 0; i < 4; i++) {
+      const edge = (j: number, side: number) => at(-2 + ((end + 2) * j) / 4, side * (0.16 - 0.015 * j))
+      b.quad(edge(i, -1), edge(i, 1), edge(i + 1, 1), edge(i + 1, -1), white)
+    }
     if (straight) b.quad(at(0.52, -0.36), at(0.52, 0.36), at(2, 0), at(2, 0), white)
     for (const side of [-1, 1]) {
       if (side < 0 ? !left : !right) continue
@@ -1136,24 +1135,23 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
     }
   }
 
-  const arrowStems: P[] = []
+  const surveyed = path.street.arrows.map(({ code, pos: [x, z], a }) => {
+    const p = { x, z, a }
+    paintArrow(p, code)
+    return p
+  })
+  const turns: { p: Pose; code: number }[] = []
   for (const l of path.legs) {
     if (!l.dir || (c.van && (l.name === 'Leighton Road' || l.s === path.legs[6].s))) continue
     if (path.controls.some((k) => k.kind === 'give' && Math.abs(l.s - 22 - (k.s - 4)) < 4)) continue
-    const p = path.at(l.s - 22, lane),
-      h = 0.08
-    if (inJunction(p) || inJunction(move(p, 2))) continue
-    if (!arrowStems.some((q) => dist(p, q) < 0.1)) {
-      surface(batch(p), p, h, 0.2, 2.8, 'f9f7ef')
-      arrowStems.push(p)
-    }
-    surface(batch(p), move(p, 1.28, l.dir * 0.64), h, 1.4, 0.2, 'f9f7ef')
-    for (const i of [-1, 1]) {
-      const arrow = move(p, 1.28 + 0.28 * i, l.dir * 1.03)
-      arrow.a += i * l.dir * 0.9
-      surface(batch(p), arrow, h, 0.2, 0.93, 'f9f7ef')
-    }
+    const p = path.laneAt(l.s - 22)
+    if (inJunction(p) || inJunction(move(p, 2)) || surveyed.some((q) => dist(p, q) < 3.5)) continue
+    const overlap = turns.find((t) => dist(p, t.p) < 3.5 && Math.cos(t.p.a - p.a) > 0.8)
+    const code = l.dir > 0 ? 1021 : 1019
+    if (!overlap) turns.push({ p, code })
+    else if (overlap.code !== code) overlap.code = 1027
   }
+  for (const { p, code } of turns) paintArrow(p, code)
   const point = ([x, z]: number[]) => ({ x, z })
   const segment = (p: P, q: P) => ({ ...p, a: Math.atan2(q.x - p.x, q.z - p.z) })
   const sideCrossings = path.street.sideCrossings.map((row) => {
@@ -1174,9 +1172,25 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
     }
     return 0.016 + 0.11 * h
   }
+  // Refine the terrain underneath streets too. A 10 m chord on a hillside
+  // can otherwise protrude through the lower road or a raised footpath.
+  const cells = new Set<number>()
+  const gridZ = c.van ? 300 : -235
+  const cellKey = (x: number, z: number) => x * 4096 + z
+  const fine = (p: P) => cells.has(cellKey(p.x, p.z)) || detailedCell(p)
+  function markSurface(p: P) {
+    const x = Math.round(p.x / 10) * 10,
+      z = gridZ + Math.round((p.z - gridZ) / 10) * 10
+    cells.add(cellKey(x, z))
+    if (Math.abs(x - p.x) > 3) cells.add(cellKey(x + Math.sign(p.x - x) * 10, z))
+    if (Math.abs(z - p.z) > 3) cells.add(cellKey(x, z + Math.sign(p.z - z) * 10))
+  }
   // Drape both sides of the mapped kerb over the same terrain grid.
   for (const [paved, triangles] of [geo.road, geo.pavement].entries()) {
-    const vertex = (p: P) => xyz(p, paved ? ramp(p) : 0.005)
+    const vertex = (p: P) => {
+      markSurface(p)
+      return xyz(p, paved ? ramp(p) : 0.005)
+    }
     const emit = (a: P, b: P, d: P) =>
       batch(a).quad(
         vertex(a),
@@ -1591,9 +1605,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
           }
         }
       } else {
-        surface(b, move(k, -0.5, -left / 2), 0.052, left - 0.22, 0.2, 'ffffff')
-        const a = (z: number, x: number) => xyz(move(k, z, lane + x), 0.07)
-        b.quad(a(-6, -1.12), a(-6, 1.12), a(-2, 1.12), a(-2, -1.12), 'fffdf4', 48)
+        surface(b, move(k, -4, lane), 0.055, 2.24, 4, 'fffdf4', 48)
       }
       const postS = k.s - 1.5
       const p =
@@ -1657,16 +1669,16 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   for (let x = -530; x < 890; x += 10)
     for (let z = c.van ? 300 : -235; z < (c.van ? 1730 : 1000); z += 10) {
       const b = batch({ x, z }),
-        n = detailedCell({ x, z }) ? 10 : 1
+        n = fine({ x, z }) ? 10 : 1
       const vertex = (i: number, j: number): XYZ => {
         const u = x - 5 + (10 * i) / n,
           v = z - 5 + (10 * j) / n
         let h = path.height({ x: u, z: v })
         if (n > 1) {
-          if ((i === 0 || i === n) && !detailedCell({ x: 2 * u - x, z })) {
+          if ((i === 0 || i === n) && !fine({ x: 2 * u - x, z })) {
             const below = path.height({ x: u, z: z - 5 })
             h = below + ((path.height({ x: u, z: z + 5 }) - below) * j) / n
-          } else if ((j === 0 || j === n) && !detailedCell({ x, z: 2 * v - z })) {
+          } else if ((j === 0 || j === n) && !fine({ x, z: 2 * v - z })) {
             const left = path.height({ x: x - 5, z: v })
             h = left + ((path.height({ x: x + 5, z: v }) - left) * i) / n
           }

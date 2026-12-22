@@ -3,11 +3,11 @@ import { detailedCell } from './elevation'
 
 // Match the diagonal split of the ground quads on the distant 10 m grid.
 // Sampling only the smooth height field can leave a trunk above the mesh.
-export function forestFloor(p: P, van: boolean, height: (p: P) => number) {
+export function forestFloor(p: P, van: boolean, height: (p: P) => number, fine = detailedCell) {
   const offset = van ? 0 : 5
   const x = 10 * Math.round(p.x / 10),
     z = 10 * Math.round((p.z - offset) / 10) + offset
-  if (detailedCell({ x, z })) return height(p)
+  if (fine({ x, z })) return height(p)
   const u = (p.x - x + 5) / 10,
     v = (p.z - z + 5) / 10
   const third = u > v ? { x: x + 5, z: z - 5 } : { x: x - 5, z: z + 5 }
