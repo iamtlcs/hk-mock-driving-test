@@ -72,6 +72,21 @@ function surveyedHeight(p: P) {
 
 export function elevation(p: P) {
   const y = surveyedHeight(p)
+  // At Sing Woo Crescent the wall and the carriageway share 5 m
+  // elevation cells. Fit a crest through the lane centres, then project
+  // down the outgoing tangent so both kerbs follow the same grade.
+  if (p.x > 430 && p.x < 482 && p.z > 169 && p.z < 218) {
+    const along = 0.893 * (473 - p.x) + 0.45 * (p.z - 187)
+    const across = 0.45 * (p.x - 473) + 0.893 * (p.z - 187)
+    const approach = fade((p.z - 169) / 8) * fade((194 - p.z) / 5) * fade((9 - Math.abs(p.x - 473)) / 4)
+    const exit = fade((along + 5) / 6) * fade((43 - along) / 12) * fade((10 - Math.abs(across)) / 5)
+    const weight = 1 - (1 - approach) * (1 - exit)
+    const rise = 42.78 - 0.018 * Math.max(0, 185 - p.z)
+    const run = Math.max(0, along)
+    const fall = 42.78 - 0.058 * run - 0.002 * run * run
+    const crest = rise + (fall - rise) * fade((p.z - 181) / 7) * fade(run / 5)
+    return y + (crest - y) * weight
+  }
   // Smooth the LiDAR rise at the base of the Shan Kwong retaining wall.
   // Blend into the lower carriageway without lowering the bank behind it.
   if (p.x < 320 || p.x > 334 || p.z < 19 || p.z > 61) return y
@@ -94,19 +109,23 @@ export function detailedCell(p: P) {
 
 // A long, flat triangle is cheap. On bends and crests, refine until the
 // chord follows the same surface used by the tyres to within 5 mm.
-export function roadTriangle(a: P, b: P, c: P, emit: (a: P, b: P, c: P) => void) {
+export function roadTriangle(a: P, b: P, c: P, emit: (a: P, b: P, c: P) => void, background = false) {
   const ab = Math.hypot(a.x - b.x, a.z - b.z),
     bc = Math.hypot(b.x - c.x, b.z - c.z),
     ca = Math.hypot(c.x - a.x, c.z - a.z)
   const longest = Math.max(ab, bc, ca)
-  if (longest <= 2.15) {
+  if (longest <= (background ? 6 : 2.15)) {
+    const tolerance = background ? 0.1 : 0.005
     const error = (u: P, v: P) =>
       Math.abs(elevation({ x: (u.x + v.x) / 2, z: (u.z + v.z) / 2 }) - (elevation(u) + elevation(v)) / 2)
-    if (longest <= 0.25 || (error(a, b) <= 0.005 && error(b, c) <= 0.005 && error(c, a) <= 0.005))
+    if (
+      longest <= 0.125 ||
+      (error(a, b) <= tolerance && error(b, c) <= tolerance && error(c, a) <= tolerance)
+    )
       return emit(a, b, c)
   }
   const [u, v, w] = longest === ab ? [a, b, c] : longest === bc ? [b, c, a] : [c, a, b]
   const m = { x: (u.x + v.x) / 2, z: (u.z + v.z) / 2 }
-  roadTriangle(u, m, w, emit)
-  roadTriangle(m, v, w, emit)
+  roadTriangle(u, m, w, emit, background)
+  roadTriangle(m, v, w, emit, background)
 }

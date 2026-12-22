@@ -10,6 +10,7 @@ from zipfile import ZipFile
 import numpy as np
 import shapely as sh
 from pyogrio.raw import read
+from neighbourhood import district, REACH
 from scipy.ndimage import gaussian_filter1d, median_filter
 
 SRC = Path(__file__).resolve().parents[1] / "src"
@@ -61,10 +62,10 @@ def sheets():
         yield db
 
 
-def layer(db, name, field):
+def layer(db, name, field, bounds=BOUNDS):
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message="Measured .*geometry types.*")
-        _, _, raw, cols = read(db, layer=name, columns=[field], bbox=BOUNDS)
+        _, _, raw, cols = read(db, layer=name, columns=[field], bbox=bounds)
     lines = sh.transform(sh.force_2d(sh.from_wkb(raw)), lambda p: p - ORIGIN)
     return zip(cols[0], lines)
 
@@ -492,6 +493,10 @@ def compile_route(
     route,
     boxes,
     margins,
+    streets,
+    buildings,
+    slopes,
+    zigzags,
     network,
     lamps,
     trees,
@@ -505,6 +510,9 @@ def compile_route(
 ):
     foot = [l for attr, l in network if attr["FeatureType"] in (1, 7)]
     road, path, full, widths = corridor(route, margins)
+    car = route["legs"][0]["name"] == "Hawthorn Road"
+    approach_road = road
+    road, outer = district(full, road, margins, streets, car)
     box_area = sh.union_all([sh.Polygon(b["outline"]).buffer(1.2) for b in boxes])
     mouths = sh.union_all(
         [sh.Polygon(a["outline"]) for b in boxes for a in b["approaches"]]
@@ -519,7 +527,30 @@ def compile_route(
         ]
     )
     sh.prepare(road)
+    # Include the adjacent blocks without changing the itinerary or scoring.
+    district_limit = full.buffer(REACH)
+    surround = outer.buffer(1.55).difference(outer).difference(road.buffer(1.5))
+    near_surface = outer.intersection(road.buffer(4.5))
+
+    def mesh(poly):
+        return tile_mesh(poly.simplify(0.2))
+
     out = furniture(road, full, lamps, trees)
+    out.update(
+        outerRoad=mesh(outer),
+        outerPaving=mesh(surround),
+        outerBuildings=[
+            [roof, vertices(poly.exterior.simplify(0.6))]
+            for roof, poly in buildings
+            if 191 < full.distance(poly) < REACH + 40
+            and poly.area > 30
+            and poly.geom_type == "Polygon"
+        ],
+        banks=[
+            vertices(l) for l in slopes if l.intersects(district_limit) and l.length > 4
+        ],
+        zigzags=[vertices(l) for l in zigzags if l.distance(full) < 20],
+    )
     near = full.buffer(11)
     walklines = sh.union_all([l for l in foot if l.intersects(near)]).intersection(near)
     # Infer the footway's outer edge from the walking network where available.
@@ -530,8 +561,29 @@ def compile_route(
         # Pavement continues behind the gate as far as the scaffold.
         pavement = pavement.union(sh.Polygon([stadium(s,x) for s,x in
             [(-6,-6),(-6,-11.7),(30,-11.7),(30,-7)]]))
-    pavement = pavement.buffer(0.39).buffer(-0.39).simplify(0.14).difference(road)
+    if car:
+        # Paved splitter (between the two zebras) and garden promenade.
+        pavement = pavement.union(
+            sh.Polygon([(91, 610), (96, 618), (112, 600), (125, 588), (100, 599)])
+        )
+        pavement = pavement.union(
+            sh.Polygon([(60, 583), (70, 577), (105, 579), (112, 592), (76, 607)])
+        )
+    pavement = (
+        pavement.buffer(0.39)
+        .buffer(-0.39)
+        .simplify(0.14)
+        .difference(road)
+        .difference(near_surface)
+    )
     crossings = crossing_rows(path, network, road)
+    # A transect through a side-street mouth can run all the way up
+    # that street. Keep the original approach span at those crossings.
+    ids = {c["id"] for c in crossings}
+    crossings.extend(
+        c for c in crossing_rows(path, network, approach_road) if c["id"] not in ids
+    )
+    crossings.sort(key=lambda c: c["s"])
     gaps = sh.union_all([sh.LineString(c["ends"]).buffer(2.3) for c in crossings])
     # Only the crossing on the itinerary has an active signal cycle and
     # walkers. Carry the seven other surveyed stripes around the islands.
@@ -666,8 +718,11 @@ def compile_route(
         assert pavement.contains(frontage.buffer(.24))
         walks.append(vertices(frontage))
     out["skyline"] = [
-        [z, vertices(l)] for z, l in towers if 193 < full.distance(l) < 490
+        [z, vertices(l)] for z, l in towers if REACH + 40 < full.distance(l) < 490
     ]
+    # Artificial seam edges at the detail boundary are not raised kerbs.
+    seam = road.boundary.intersection(outer.buffer(0.27))
+    out["seams"] = [vertices(l) for l in sh.get_parts(seam) if l.length > 0.1]
     out.update(
         sideCrossings=side_crossings,
         arrows=[],
@@ -756,7 +811,25 @@ def main():
     towers = []
     utilities = []
     outlines = []
+    context_bounds = (836450, 813750, 837900, 815750)
+    street_lines, buildings, slopes = [], [], []
     for db in sheets():
+        street_lines.extend(
+            l
+            for k, l in layer(db, "StreetCentreLines", "STREETTYPE", context_bounds)
+            if k in ("SER", "MAR")
+        )
+        for roof, shape in layer(db, "Building", "ROOFLEVEL", context_bounds):
+            if roof and np.isfinite(roof):
+                buildings.extend(
+                    (round(float(roof), 1), p) for p in sh.get_parts(shape)
+                )
+        slopes.extend(
+            p.exterior.simplify(0.45)
+            for k, l in layer(db, "BMSslope", "BMSSLOPETYPE", context_bounds)
+            for p in sh.get_parts(l)
+            if p.geom_type == "Polygon"
+        )
         for roof, shape in layer(db, "Building", "ROOFLEVEL"):
             if not roof or not np.isfinite(roof) or roof < 48 or shape.area < 135:
                 continue
@@ -765,7 +838,9 @@ def main():
         outlines.extend(layer(db, "CartoBuildingLine", "BUILDINGLINETYPE"))
         margins.extend(
             l
-            for t, l in layer(db, "CartoTransLine", "TRANSPORTATIONLINETYPE")
+            for t, l in layer(
+                db, "CartoTransLine", "TRANSPORTATIONLINETYPE", context_bounds
+            )
             if t == "RM"
         )
         trees.extend((p, 9) for _, p in layer(db, "Tree", "TREETYPE"))
@@ -773,6 +848,13 @@ def main():
     for kind, p in utilities:
         if kind == "LPO" and all(p.distance(q) > 5 for q, _ in lamps):
             lamps.append((p, 0))
+    streets = sh.STRtree(street_lines)
+    zigzags = [
+        l
+        for name in ["DTAD_RD_MARK_LINE", "DTAD_RD_MARK_LINE_C"]
+        for code, l in layer(TD, name, "LINETYPE")
+        if code in ("ZIGZAGL", "ZIGZAGR")
+    ]
     margins = sh.STRtree(margins)
     rails = [line for _, line in layer(TD, "DTAD_RAILING_LINE", "LINETYPE")]
     # Keep each feature whole until clipping so dashed runs retain their
@@ -814,6 +896,10 @@ def main():
             route,
             boxes[key]["boxes"],
             margins,
+            streets,
+            buildings,
+            slopes,
+            zigzags,
             network,
             lamps,
             trees,
@@ -832,6 +918,12 @@ def main():
         key: {
             k: row.pop(k)
             for k in (
+                "outerRoad",
+                "outerPaving",
+                "outerBuildings",
+                "banks",
+                "zigzags",
+                "seams",
                 "skyline",
                 "lamps",
                 "trees",

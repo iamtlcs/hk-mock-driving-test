@@ -1,4 +1,5 @@
 import { human, walkFrames, walkScale } from './people'
+import { bluePool, directionPanel, singWoo } from './bluePool'
 import { schoolBody, schoolLabel } from './school'
 import { unityWeb } from './unityWeb'
 import { distanceBudget, caps } from './renderSettings'
@@ -182,6 +183,7 @@ function atlas(van: boolean, names: { name: string; zh: string }[]) {
   else {
     hawthornLabels(ctx)
     schoolLabel(ctx)
+    directionPanel(ctx)
   }
   return texture
 }
@@ -717,11 +719,11 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
 
   // Actual roof levels and simplified footprints extend the skyline beyond
   // the detailed corridor. Do not project distant shadows onto the road.
-  for (const [roof, ring] of geo.skyline) {
+  for (const [roof, ring] of [...geo.outerBuildings, ...geo.skyline]) {
     const pts = (ring as number[][]).map(([x, z]) => ({ x, z }))
     const top = Number(roof)
-    const ground = path.height(pts[0]) - 8
-    if (ground > top - 12) continue
+    const ground = Math.min(...pts.map(path.height)) - 5
+    if (ground > top - 6) continue
     const tile = 1 + (Math.abs(Math.round(pts[0].x)) % 4)
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1],
@@ -865,6 +867,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   }
   const plant = (p: Pose, size: number, mapped = false, forest = false) => {
     if (
+      path.onRoad(p) ||
       (c.van &&
         forward(start, p) > -8 &&
         forward(start, p) < 34 &&
@@ -910,6 +913,8 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   if (c.van) stadiumEnd(path, batch)
   else {
     hawthornEnd(path, batch)
+    bluePool(path, batch, plant)
+    singWoo(path, batch, plant)
     for (const [x, z, height] of bankTrees) plant({ x, z, a: rand() * Math.PI }, height, true)
   }
   for (const {
@@ -1014,6 +1019,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
     if (!l.dir || (c.van && (l.name === 'Leighton Road' || l.s === path.legs[6].s))) continue
     if (path.controls.some((k) => k.kind === 'give' && Math.abs(l.s - 22 - (k.s - 4)) < 4)) continue
     const p = path.laneAt(l.s - 22)
+    if (!c.van && l.s > 950 && l.s < 990) continue
     if (inJunction(p) || inJunction(move(p, 2)) || surveyed.some((q) => dist(p, q) < 3.5)) continue
     const overlap = turns.find((t) => dist(p, t.p) < 3.5 && Math.cos(t.p.a - p.a) > 0.8)
     const code = l.dir > 0 ? 1021 : 1019
@@ -1030,7 +1036,13 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       span = dist(start, end)
     return { left, right, span, center: move(left, span / 2) }
   })
-  const cuts = [...path.uniqueCrossings, ...sideCrossings].flatMap((c) => [c.left, c.right])
+  const splitCrossing = c.van
+    ? []
+    : [{ left: { x: 101.92, z: 611.28, a: 0.823 }, right: { x: 105.37, z: 614.48, a: 0.823 } }]
+  const cuts = [...path.uniqueCrossings, ...sideCrossings, ...splitCrossing].flatMap((c) => [
+    c.left,
+    c.right,
+  ])
   const ramp = (p: P) => {
     let h = 1
     for (const end of cuts) {
@@ -1054,6 +1066,33 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
     if (Math.abs(x - p.x) > 3) cells.add(cellKey(x + Math.sign(p.x - x) * 10, z))
     if (Math.abs(z - p.z) > 3) cells.add(cellKey(x, z + Math.sign(p.z - z) * 10))
   }
+  // Use the same LiDAR surface for surrounding streets. Outside the practice
+  // corridor use coarser triangles and refine the 10 m terrain near cut slopes.
+  const context = new Set<number>()
+  const markContext = ({ x, z }: P) =>
+    context.add(cellKey(10 * Math.round(x / 10), gridZ + 10 * Math.round((z - gridZ) / 10)))
+  for (const bank of geo.banks) {
+    for (let i = 1; i < bank.length; i++) {
+      const p = segment(point(bank[i - 1]), point(bank[i]))
+      for (let d = 0; d < dist(p, point(bank[i])); d += 5) markContext(move(p, d))
+    }
+  }
+  for (const [paved, triangles] of [geo.outerRoad, geo.outerPaving].entries()) {
+    const vertex = (p: P) => {
+      markContext(p)
+      return xyz(p, paved ? 0.1 : 0.005)
+    }
+    const emit = (a: P, b: P, d: P) =>
+      batch(a).quad(
+        vertex(a),
+        vertex(b),
+        vertex(d),
+        vertex(d),
+        paved ? 'a79683' : 'ffffff',
+        paved ? 31 : 43,
+      )
+    for (const t of triangles) roadTriangle(point(t[0]), point(t[1]), point(t[2]), emit, true)
+  }
   // Drape both sides of the mapped kerb over the same terrain grid.
   for (const [paved, triangles] of [geo.road, geo.pavement].entries()) {
     const vertex = (p: P) => {
@@ -1071,6 +1110,12 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       )
     for (const t of triangles) roadTriangle(point(t[0]), point(t[1]), point(t[2]), emit)
   }
+  const seams = geo.seams.flatMap((line) =>
+    line.slice(1).map((end, i) => {
+      const p = segment(point(line[i]), point(end))
+      return { ...p, length: dist(p, point(end)) }
+    }),
+  )
   for (const ring of path.street.kerbs) {
     // Adjacent kerbstones must share both ends of the joint even on bends.
     const joint = (i: number, side: number) => {
@@ -1089,6 +1134,18 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       for (let j = 0; j < n; j++) {
         const u = move(p, (len * j) / n),
           v = move(p, (len * (j + 1)) / n)
+        const mid = move(p, (len * (j + 0.5)) / n)
+        if (
+          seams.some(
+            (s) =>
+              Math.abs(s.x - mid.x) < 30 &&
+              Math.abs(s.z - mid.z) < 30 &&
+              Math.abs(lateral(s, mid)) < 0.14 &&
+              forward(s, mid) > -0.1 &&
+              forward(s, mid) < s.length + 0.1,
+          )
+        )
+          continue
         const b = batch(u),
           h = ramp(u) + 0.01,
           k = ramp(v) + 0.01
@@ -1320,6 +1377,28 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   }
   for (const { center, span } of sideCrossings) yellowCrossing(center, span)
   const pedestrianSignals: { s: number; red: Mesh; green: Mesh }[] = []
+  // Draw from surveyed TD zigzag axes on both approaches, including
+  // the centre row. Do not extend a generic sawtooth through the junction.
+  for (const line of geo.zigzags) {
+    for (let j = 1; j < line.length; j++) {
+      const p = segment(point(line[j - 1]), point(line[j]))
+      const len = dist(p, point(line[j])),
+        n = Math.max(2, Math.round(len / 1.85))
+      let last = p
+      for (let i = 1; i <= n; i++) {
+        const next = move(p, (i * len) / n, i === n ? 0 : i % 2 ? -0.21 : 0.21)
+        const stroke = segment(last, next),
+          length = dist(last, next)
+        surface(batch(p), move(stroke, length / 2), 0.055, 0.105, length + 0.025, 'eceadc')
+        last = next
+      }
+    }
+  }
+  for (const { left, right } of splitCrossing) {
+    const span = dist(left, right)
+    for (let d = 0.46; d < span - 0.14; d += 1)
+      surface(batch(left), move(left, d), 0.06, 3.25, 0.5, 'f5f2e8')
+  }
   for (const c of path.uniqueCrossings) {
     const { center, span } = c
     const b = batch(center)
@@ -1385,11 +1464,6 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
           b.round(pole, base + j * 0.36, 0.067, 0.067, 0.36, j % 2 ? 'f2eee1' : '282d33')
         b.round(pole, base + 2.16, 0.09, 0.185, 0.16, 'ffb71e')
         b.round(pole, base + 2.32, 0.185, 0.075, 0.16, 'ffb71e')
-        for (let j = 0; j < 7; j++) {
-          const z = move(center, sign * (span / 2 - 0.52), sign * (3.1 + j * 1.6))
-          z.a += Math.PI / 2 + (j % 2 ? -0.31 : 0.31)
-          surface(b, z, 0.062, 0.12, 1.69, 'faf8eb')
-        }
       }
     }
   }
@@ -1535,22 +1609,28 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   }
   // The ground also covers the space between the upper and lower roads.
   base.plane({ x: 100, z: 800, a: 0 }, -18, 4200, 4200, '7a887e')
+  const density = (x: number, z: number) => (fine({ x, z }) ? 10 : context.has(cellKey(x, z)) ? 5 : 1)
   for (let x = -530; x < 890; x += 10)
     for (let z = c.van ? 300 : -235; z < (c.van ? 1730 : 1000); z += 10) {
       const b = batch({ x, z }),
-        n = fine({ x, z }) ? 10 : 1
+        n = density(x, z)
       const vertex = (i: number, j: number): XYZ => {
         const u = x - 5 + (10 * i) / n,
           v = z - 5 + (10 * j) / n
         let h = path.height({ x: u, z: v })
         if (n > 1) {
-          if ((i === 0 || i === n) && !fine({ x: 2 * u - x, z })) {
-            const below = path.height({ x: u, z: z - 5 })
-            h = below + ((path.height({ x: u, z: z + 5 }) - below) * j) / n
-          } else if ((j === 0 || j === n) && !fine({ x, z: 2 * v - z })) {
-            const left = path.height({ x: x - 5, z: v })
-            h = left + ((path.height({ x: x + 5, z: v }) - left) * i) / n
+          // Match every edge vertex to the neighbouring coarser chord.
+          const align = (t: number, steps: number, at: (s: number) => number) => {
+            if (steps >= n) return h
+            const v = (t * steps) / n,
+              k = Math.floor(v)
+            if (k === v) return h
+            return at(k / steps) * (k + 1 - v) + at((k + 1) / steps) * (v - k)
           }
+          if (i === 0 || i === n)
+            h = align(j, density(2 * u - x, z), (t) => path.height({ x: u, z: z - 5 + 10 * t }))
+          else if (j === 0 || j === n)
+            h = align(i, density(x, 2 * v - z), (t) => path.height({ x: x - 5 + 10 * t, z: v }))
         }
         return [u, h - 0.8, v]
       }

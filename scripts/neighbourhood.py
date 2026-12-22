@@ -1,0 +1,73 @@
+"""Off-route context from Lands Department iB1000. Units are local HK1980 metres."""
+
+import shapely as sh
+
+REACH = 225
+
+
+def faces(window, margins, streets):
+    # A road margin encloses both streets and entire city blocks. Keep only
+    # faces carrying street centre lines. Local windows close open sheet edges.
+    def clip(tree):
+        return sh.intersection(tree.geometries[tree.query(window)], window)
+
+    axes = sh.union_all(clip(streets))
+    if axes.is_empty:
+        return sh.Polygon()
+    edges = sh.union_all([*clip(margins), window.boundary], grid_size=0.01)
+    parts = sh.get_parts(sh.polygonize(sh.get_parts(edges)))
+    # The centreline dataset connects through the long raised splitter
+    # between Blue Pool's two arms. The two surveyed crossings end here.
+    island = sh.Point(103, 607)
+    return sh.union_all(
+        [
+            p
+            for p in parts
+            if p.area > 4
+            and not (p.area < 400 and p.contains(island))
+            and axes.intersection(p).length > max(2, p.area / 24)
+        ]
+    )
+
+
+def district(full, road, margins, streets, car):
+    limit = full.buffer(REACH).simplify(2)
+    tiles = []
+    for x in range(-550, 900, 100):
+        for z in range(-250, 1750, 100):
+            tile = sh.box(x, z, x + 100, z + 100)
+            if not limit.intersects(tile):
+                continue
+            patch = faces(sh.box(x - 16, z - 16, x + 116, z + 116), margins, streets)
+            tiles.append(patch.intersection(tile))
+    surface = sh.union_all(tiles, grid_size=0.01).intersection(limit)
+    # Keep custom survey editions of the test centres and Caroline Hill.
+    protect = (
+        sh.box(312, 17, 370, 58)
+        if car
+        else sh.union_all([sh.box(84, 1230, 183, 1396), sh.box(308, 983, 365, 1035)])
+    )
+    surface = surface.difference(protect)
+    # The through lane may have been widened slightly for wheel clearance.
+    # Keep these adjustments. Replace the two forks with complete RM faces.
+    near = full.buffer(28, quad_segs=6)
+    if car:
+        # Include the full bend before changing detail level. Clipping at
+        # 28 m here cuts the inside of Sing Woo Crescent at a tangent.
+        near = near.union(sh.box(420, 140, 516, 212))
+    # Only widen an approach where a side-street axis actually joins it.
+    # This excludes parallel roads on other levels and open survey faces.
+    side = sh.union_all(streets.geometries[streets.query(near)]).difference(
+        full.buffer(4)
+    )
+    approaches = surface.intersection(near).intersection(side.buffer(5.1))
+    merged = road.union(approaches)
+    if car:
+        for window in [sh.box(28, 535, 158, 660), sh.box(395, 105, 525, 232)]:
+            surveyed = faces(window, margins, streets)
+            core = window.buffer(-5).intersection(near)
+            merged = merged.difference(core).union(surveyed.intersection(core))
+    merged = merged.buffer(0.45).buffer(-0.45).simplify(0.066)
+    # Separate far mesh avoids adding every district kerb to collision queries.
+    beyond = surface.difference(near).simplify(0.18)
+    return merged, beyond
