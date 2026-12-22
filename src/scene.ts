@@ -685,11 +685,14 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   }))
   const v = vehicle(c),
     batches = new Map<string, Batch>()
-  const batch = (p: P) => {
-    const key = Math.floor(p.x / 75) + ',' + Math.floor(p.z / 75)
-    if (!batches.has(key)) batches.set(key, new Batch())
-    return batches.get(key)!
+  const blocks = new Map<string, Batch>()
+  const cell = (p: P, size: number, cells: Map<string, Batch>) => {
+    const key = Math.floor(p.x / size) + ',' + Math.floor(p.z / size)
+    if (!cells.has(key)) cells.set(key, new Batch())
+    return cells.get(key)!
   }
+  const batch = (p: P) => cell(p, 75, batches)
+  const building = (p: P) => (c.van ? cell(p, 180, blocks) : batch(p))
   const xyz = (p: P, h: number): XYZ => [p.x, path.height(p) + h, p.z]
   // Every painted surface follows the same height function as the tyre contacts.
   // Subdivide in both directions at junctions where crossfall changes.
@@ -722,13 +725,16 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   for (const [roof, ring] of [...geo.outerBuildings, ...geo.skyline]) {
     const pts = (ring as number[][]).map(([x, z]) => ({ x, z }))
     const top = Number(roof)
-    const ground = Math.min(...pts.map(path.height)) - 5
+    // Outside the terrain grid, clamping to a hillside at its edge can
+    // put a distant building's base above its roof. Extend to the ground plane.
+    const offGrid = c.van && pts.some((p) => p.x < -535 || p.x > 885 || p.z < 295 || p.z > 1725)
+    const ground = offGrid ? -18 : Math.min(...pts.map(path.height)) - 5
     if (ground > top - 6) continue
     const tile = 1 + (Math.abs(Math.round(pts[0].x)) % 4)
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1],
         q = pts[i]
-      batch(p).quad(
+      building(p).quad(
         [p.x, ground, p.z],
         [q.x, ground, q.z],
         [q.x, top, q.z],
@@ -754,7 +760,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
     }
     const group = detail.substitutes.get(buildingIndex)
     if (group !== undefined && !lowDetail.has(group)) lowDetail.set(group, new Batch())
-    const b = group === undefined ? batch(center) : lowDetail.get(group)!,
+    const b = group === undefined ? building(center) : lowDetail.get(group)!,
       tile = 1 + Math.floor(rand() * 4),
       bottom = path.height(center),
       top = bottom + ht
@@ -1639,8 +1645,14 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
           b.quad(vertex(i, j), vertex(i + 1, j), vertex(i + 1, j + 1), vertex(i, j + 1), 'ffffff', 44)
     }
   base.mesh(scene)
-  for (const [i, b] of lowDetail) detail.fallback.set(i, b.mesh(scene))
+  const blockMesh = (b: Batch) => {
+    const mesh = b.mesh(scene)
+    if (c.van) mesh.range = 1060
+    return mesh
+  }
+  for (const [i, b] of lowDetail) detail.fallback.set(i, blockMesh(b))
   const staticMeshes = [...batches.values()].map((b) => b.mesh(scene))
+  staticMeshes.push(...[...blocks.values()].map(blockMesh))
   if (!c.van) {
     // Scenery behind the centre fence, outside the traffic simulation.
     for (const [i, p] of [...centreVehicles, centreCone].entries()) {

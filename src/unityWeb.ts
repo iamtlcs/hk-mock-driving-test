@@ -72,7 +72,8 @@ export function unityWeb(
         const [x, z, X, Z] = m.bounds
         const dx = m.position.x - eye.x,
           dz = m.position.z - eye.z
-        if (x + dx > 505 || X + dx < -505 || z + dz > 505 || Z + dz < -505) continue
+        const r = m.range
+        if (x + dx > r || X + dx < -r || z + dz > r || Z + dz < -r) continue
         const id = m.id
         const size = m.atlas?.naturalWidth ?? 0
         if (at + 14 > data.length) {

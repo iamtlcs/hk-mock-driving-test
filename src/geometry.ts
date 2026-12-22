@@ -29,6 +29,8 @@ export class Mesh {
   readonly scaling = new Triple(1, 1, 1)
   atlas?: HTMLImageElement
   enabled = true
+  // Keep the larger Unity camera range reserved for lightweight city blocks.
+  range = 505
   constructor(
     readonly id: number,
     readonly buffers: Buffers,

@@ -52,3 +52,26 @@ test('the retaining wall does not tip the surface of Sing Woo Crescent sideways'
     assert.ok(Math.abs(edge(2) - edge(-2)) < 0.16)
   }
 })
+
+test('light goods skyline includes the curved stands and blocks beyond the old map edges', () => {
+  const blocks = geometry.van.skyline as [number, number[][]][]
+  assert.ok(
+    blocks.some(
+      ([roof, ring]) =>
+        roof > 40 &&
+        roof < 48 &&
+        ring.some(([x, z]) => x < -350 && z > 780 && z < 950) &&
+        ring.some(([x, z]) => x > -260 && z < 700),
+    ),
+  )
+  for (const [x, z] of [
+    [-650, 1050],
+    [-130, 1650],
+    [60, 200],
+  ]) {
+    assert.ok(
+      blocks.some(([roof, ring]) => roof > 40 && ring.some(([u, v]) => Math.hypot(x - u, z - v) < 150)),
+      `missing skyline near ${x},${z}`,
+    )
+  }
+})

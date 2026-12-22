@@ -69,7 +69,8 @@ public class LiveRoute : MonoBehaviour
             var cam=views[i]=i==0 ? GetComponent<Camera>() : new GameObject("Mirror "+i).AddComponent<Camera>();
             cam.depth=i;
             cam.nearClipPlane=.09f;
-            cam.farClipPlane=i==0 ? 495 : 195;
+            // The skyline beyond the racecourse uses simplified, separately culled meshes.
+            cam.farClipPlane=i==0 ? 1050 : 195;
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.backgroundColor=RenderSettings.fogColor;
             cam.rect=i==0 ? new Rect(0,.2f,1,.8f) : new Rect((i-1)/3f,0,1/3f,.2f);

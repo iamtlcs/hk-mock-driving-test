@@ -21,7 +21,7 @@ CACHE.mkdir(parents=True, exist_ok=True)
 BOUNDS = (836650, 813930, 837740, 815560)
 
 
-def csdi(name, dataset):
+def csdi(name, dataset, bounds=BOUNDS, fields="*"):
     file = CACHE / (name + ".json")
     if file.exists():
         return json.loads(file.read_text())
@@ -30,8 +30,8 @@ def csdi(name, dataset):
         + dataset
         + "/MapServer/0/query?geometryType=esriGeometryEnvelope&inSR=2326&outSR=2326"
         "&spatialRel=esriSpatialRelIntersects&f=json&returnGeometry=true&geometry="
-        + ",".join(map(str, BOUNDS))
-        + "&outFields=*&orderByFields=OBJECTID&resultRecordCount=1500"
+        + ",".join(map(str, bounds))
+        + f"&outFields={fields}&orderByFields=OBJECTID&resultRecordCount=1500"
     )
     rows = []
     while True:
@@ -44,6 +44,35 @@ def csdi(name, dataset):
             break
     file.write_text(json.dumps(rows))
     return rows
+
+
+def van_skyline(full, path):
+    # Complete building rings avoid clipping the racecourse grandstands at
+    # sheet boundaries. The foreground and its texture indices stay unchanged.
+    rows = csdi(
+        "stadium-skyline", "landsd_rcd_1637211194312_35158",
+        (835900, 813650, 838400, 816300), "TopHeight",
+    )
+    blocks = []
+    for obj in rows:
+        a = obj["attributes"]
+        roof = a["TopHeight"]
+        if not roof:
+            continue
+        for ring in obj["geometry"]["rings"]:
+            poly = sh.Polygon(np.asarray(ring)[:, :2] - ORIGIN)
+            # ArcGIS exterior rings are clockwise, holes counterclockwise.
+            if poly.exterior.is_ccw or poly.area < 45:
+                continue
+            if full.distance(poly) <= REACH + 40:
+                continue
+            distance = path.distance(poly)
+            if distance > 1050 or (distance > 520 and (roof < 35 or poly.area < 100)):
+                continue
+            # Keep long, curved stands and irregular towers recognisable.
+            shape = poly.simplify(1.5 if distance < 520 else 3)
+            blocks.append([round(roof, 1), sh.get_coordinates(shape.exterior).round(1).tolist()])
+    return blocks
 
 
 def sheets():
@@ -717,7 +746,7 @@ def compile_route(
                                   (347.52,51.4),(348.18,53.0),(348.86,54.6)])
         assert pavement.contains(frontage.buffer(.24))
         walks.append(vertices(frontage))
-    out["skyline"] = [
+    out["skyline"] = van_skyline(full, path) if not car else [
         [z, vertices(l)] for z, l in towers if REACH + 40 < full.distance(l) < 490
     ]
     # Artificial seam edges at the detail boundary are not raised kerbs.
