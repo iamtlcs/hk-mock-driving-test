@@ -209,6 +209,17 @@ function build(van: boolean) {
       if (s <= 526) return curve(crossing, merge, (s - 504) / 22, 8, 6)
       return curve(merge, at(550, r), (s - 526) / 24, 6, 9)
     }
+    // Near the Leighton Road crossing the survey switches reference
+    // lines over 6.55 m (707–714 m). Follow the curving lanes through
+    // that switch. Keep the original distances for lights and scoring.
+    if (van && s > 632 && s < 724) {
+      const crest = { x: -27.1, z: 1436.35, a: -Math.PI / 2 }
+      const centre =
+        s <= 678
+          ? curve(at(632), crest, (s - 632) / 46, 16, 15)
+          : curve(crest, at(724), (s - 678) / 46, 16.4, 15.1)
+      return move(centre, 0, r)
+    }
     // Take the right-hand lane on the Link Road approach to the return.
     if (van && s > 1550 && s < 1628 && r <= 0) {
       const right = move({ x: 144.65, z: 1266.7, a: 0.046 }, 0, r + 1.92)

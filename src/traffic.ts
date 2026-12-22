@@ -491,6 +491,32 @@ export class Fleet {
       } else if (current) t.current = { ...current, v: 0 }
       if (t.current) occupied.push(t.current)
     }
+    // Ease out and back over several car lengths. Turn the body along
+    // the actual passing path instead of sliding sideways while parallel
+    // to the kerb. The box taxi and local traffic share the same line.
+    const parked = occupied.flatMap((a) => {
+      if (a.parkedAt === undefined) return []
+      const centre = a.parkedAt
+      const outside = lateral(path.laneAt(centre, 0), a) + a.w / 2 + 1.45
+      return [{ centre, outside }]
+    })
+    const lanePose = (pos: number, side: number) => {
+      if (!parked.some(({ centre }) => Math.abs(centre - pos) < 29)) return path.laneAt(pos, side)
+      const sample = (s: number) => {
+        let offset = side
+        for (const { centre, outside } of parked) {
+          // Parked cars are at least 42 m apart. Add the small overlapping
+          // tails so a second pass never snaps back to the lane centre.
+          const u = clamp((29 - Math.abs(s - centre)) / 22, 0, 1)
+          offset += Math.max(0, outside - side) * u * u * (3 - 2 * u)
+        }
+        return path.laneAt(s, offset)
+      }
+      const p = sample(pos),
+        before = sample(pos - 0.5),
+        after = sample(pos + 0.5)
+      return { ...p, a: Math.atan2(after.x - before.x, after.z - before.z) }
+    }
     // The box exercise starts with a waiting taxi. Once released it keeps
     // driving until it has actually left all the views.
     const box = path.controls.find((c) => c.box && c.box.exit - c.s > 5)
@@ -508,12 +534,7 @@ export class Fleet {
         const onLane = path.laneAt(pos)
         let side = lane
         if (this.cart) side += 1.55 * clamp((15 - dist(onLane, this.cart)) / 10, 0, 1)
-        for (const a of occupied) {
-          if (a.kind !== 'van' && a.parkedAt === undefined) continue
-          const gap = dist(onLane, a)
-          side = Math.max(side, lane + 2.25 * clamp((19 - gap) / 12, 0, 1))
-        }
-        return path.laneAt(pos, side)
+        return lanePose(pos, side)
       }
       const v =
         this.queueSince < 0 || time - this.queueSince < 18
@@ -540,23 +561,15 @@ export class Fleet {
     }
 
     // Measure gaps along the lane so that the queue follows curves.
-    const parked = occupied.filter((a) => a.parkedAt !== undefined)
     const at = (s: number) => {
       const pos = flow.station(s)
       let side = path.van ? -1.92 : lane
-      for (const a of parked) {
-        const gap = Math.abs(a.parkedAt! - pos)
-        if (gap < 20) {
-          const outside = lateral(path.laneAt(a.parkedAt!, 0), a) + a.w / 2 + 1.45
-          side += Math.max(0, outside - side) * clamp((20 - gap) / 13, 0, 1)
-        }
-      }
       if (pos > 310 && pos < 395)
         side += 1.55 * clamp((15 - dist(path.laneAt(pos), this.cart ?? path.laneAt(345))) / 10, 0, 1)
-      const p = path.laneAt(pos, side)
+      const p = lanePose(pos, side)
       if (path.van && pos > 1580) {
         const blend = (pos - 1580) / 11
-        const q = path.laneAt(pos - flow.length, side)
+        const q = lanePose(pos - flow.length, side)
         return {
           x: p.x + (q.x - p.x) * blend,
           z: p.z + (q.z - p.z) * blend,

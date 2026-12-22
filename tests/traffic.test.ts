@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defaults, dist, forward, lateral, routes, move, phase } from '../src/world'
+import { angle, defaults, dist, forward, lateral, routes, move, phase } from '../src/world'
 import { Session, clearance, type Actor } from '../src/sim'
 import geometry from '../src/streetMeshes.json'
 
@@ -325,3 +325,30 @@ for (const path of routes) {
     }
   })
 }
+
+test('Leighton traffic follows the bend and steers around a car parked at 730 m', () => {
+  const s = new Session({ ...defaults, van: true, traffic: 'high' }, undefined, 22)
+  const obstacle = s.parked.find((a) => a.parkedAt === 730)!
+  assert.ok(obstacle)
+  const before = s.path.laneAt(672)
+  const entered = new Set<number>()
+  const passed = new Set<number>()
+  let last = vehicles(s.actors)
+  for (let i = 1; i <= 1200; i++) {
+    s.time = i / 20
+    s.traffic()
+    const next = vehicles(s.actors)
+    for (const [id, a] of next) {
+      if (id > -5) continue
+      if (dist(a, before) < 2) entered.add(id)
+      if (!entered.has(id) || passed.has(id)) continue
+      const prev = last.get(id)!
+      assert.ok(Math.abs(angle(a.a - prev.a)) < 0.025, 'abrupt heading change')
+      assert.ok(Math.abs(lateral(prev, a)) < 0.025, 'slid across the lane')
+      assert.ok(clearance(a, a.w, a.l, obstacle) > 0.4, 'clipped parked car')
+      if (forward(obstacle, a) > 31) passed.add(id)
+    }
+    last = next
+  }
+  assert.ok(passed.size >= 3, 'expected several complete passes')
+})
