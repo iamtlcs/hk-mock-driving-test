@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 import numpy as np
 import shapely as sh
+from shapely.ops import substring
 from pyogrio.raw import read
 from neighbourhood import district, REACH
 from scipy.ndimage import gaussian_filter1d, median_filter
@@ -518,6 +519,33 @@ def streetside(route, assets, road, pavement, walls, gaps, obstacles, out):
     return obstacles
 
 
+def leighton_footways(path):
+    # Walking centre lines stop at entrances and sometimes follow the far
+    # side of a shop arcade. Span those gaps up to the ground-floor walls.
+    # Distances are metres along the van route. Positive buffers face left.
+    frontages = [
+        (700, 814, -13.8),  # Percival refuge to the tram junction
+        (705, 785, 7.2),
+        (780, 851, 15.2),   # recessed shops behind the colonnade
+        (846, 975, 9.4),    # Wong Nai Chung Road shopfronts
+        (928, 942, 16.6),   # recessed entrance
+        (988, 1031, -8.7),
+        (1030, 1084, -7.9), # stop at the racecourse planting strip
+        (978, 1071, 9.3),
+        (1087, 1110, 7.4),
+    ]
+    bands = [
+        substring(path, start, end).buffer(width, single_sided=True)
+        for start, end, width in frontages
+    ]
+    # Taper the straight footway from the last building to the planter wall.
+    run = substring(path, 1070, 1088)
+    a, b = np.array(run.coords)[[0, -1]]
+    left = (b - a)[::-1] * [-1, 1] / np.linalg.norm(b - a)
+    bands.append(sh.Polygon([a, b, b + 7.4 * left, a + 9.3 * left]))
+    return sh.union_all(bands)
+
+
 def compile_route(
     route,
     boxes,
@@ -590,6 +618,7 @@ def compile_route(
         # Pavement continues behind the gate as far as the scaffold.
         pavement = pavement.union(sh.Polygon([stadium(s,x) for s,x in
             [(-6,-6),(-6,-11.7),(30,-11.7),(30,-7)]]))
+        pavement = pavement.union(leighton_footways(path))
         # Pave the entire Percival refuge and both shopfront corners.
         pavement = pavement.union(sh.box(-57,1436,-31,1456))
     if car:

@@ -1,7 +1,7 @@
 import { tramway } from '../src/tramScene'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { move, routes, type Pose } from '../src/world'
+import { insideBox, move, routes, type Pose } from '../src/world'
 import { broadwood } from '../src/broadwood'
 import geometry from '../src/streetMeshes.json'
 
@@ -100,4 +100,26 @@ test('tram poles, bus shelter and church furniture stay clear of the carriageway
   })
   broadwood(path, batch, () => {})
   tramway(path, batch)
+})
+
+test('paving reaches the Leighton and Wong Nai Chung frontages without grass seams', () => {
+  const path = routes.find((p) => p.van)!
+  const spans = [
+    [719, 778, 7, 12], // shops across the tram rails
+    [798, 838, -5, -13], // colonnade
+    [930, 939, -6, -14], // recessed entrance
+    [996, 1020, 5, 6.4], // racecourse frontage
+    [1045, 1100, -6, -7.2], // approach to the planters
+  ]
+  for (const [start, end, inner, outer] of spans) {
+    for (let s = start; s <= end; s++) {
+      for (let i = 0; i <= 8; i++) {
+        const p = path.at(s, inner + ((outer - inner) * i) / 8)
+        assert.ok(
+          geometry.van.pavement.some((t) => insideBox(p, t)),
+          JSON.stringify({ s, p }),
+        )
+      }
+    }
+  }
 })
