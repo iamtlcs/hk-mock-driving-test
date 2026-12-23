@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { historyLimit, packFrames, unpackFrames } from './replayCodec'
+import { historyLimit, unpackFrames } from './replayCodec'
 import type { Report } from './sim'
 
 const url = import.meta.env.VITE_SUPABASE_URL
@@ -25,14 +25,36 @@ export async function listDrives(owner: string) {
   }))
 }
 
-export async function saveDrive(owner: string, report: Report) {
-  const { frames, ...summary } = report
+export type Upload = { owner: string; summary: Omit<Report, 'frames'>; recording: Blob }
+
+export async function saveDrive(
+  { owner, summary, recording }: Upload,
+  signal: AbortSignal,
+  retry = false,
+) {
+  // A lost response can follow a successful commit. Avoid another file upload.
+  if (retry) {
+    const { data, error } = await cloud!
+      .from('drive_sessions')
+      .select('started_ms')
+      .eq('owner_id', owner)
+      .eq('started_ms', summary.when)
+      .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(15000)]))
+      .maybeSingle()
+    if (error) throw error
+    if (data) return
+  }
   const body = new FormData()
   body.set('owner', owner)
   body.set('summary', JSON.stringify(summary))
-  body.set('recording', await packFrames(frames), 'replay.json.gz')
-  const { error } = await cloud!.functions.invoke('drive-replays', { body })
+  body.set('recording', recording, 'replay.json.gz')
+  const { data, error } = await cloud!.functions.invoke('drive-replays', {
+    body,
+    signal,
+    timeout: 60000,
+  })
   if (error) throw error
+  if (data?.ok !== true) throw new Error('Missing save confirmation')
 }
 
 export async function loadFrames(owner: string, when: number) {

@@ -1290,3 +1290,39 @@ article:has(.approach) .yard + p {
   color: white;
   border-radius: 8px;
 }
+.saveNotice {
+  background: #102e48;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  line-height: 1.45;
+}
+.saveNotice small {
+  display: block;
+  color: #d4e4ee;
+}
+.saveNotice button {
+  color: #fff;
+  background: #0755a1;
+  padding: 10px 12px;
+  margin: 8px 8px 0 0;
+  border-radius: 8px;
+}
+.saveNotice button + button {
+  background: #374458;
+}
+.saveNotice strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.saveNotice[data-risk='backed-up'] {
+  border-left: 4px solid #ffcc66;
+  background: #322a1c;
+}
+.saveNotice[data-risk='unsaved'] {
+  border-left: 4px solid #ff7676;
+  background: #3b1f26;
+}
+.saveNotice[data-risk='unsaved'] strong {
+  color: #ffb2b2;
+}

@@ -34,8 +34,9 @@ import {
 import '@fontsource-variable/inter/wght.css'
 import { previewEye, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
 import { ruleGuide, type Report, type Frame } from './sim'
-import { cloud, listDrives, saveDrive, loadFrames, type HistoryEntry } from './cloud'
+import { cloud, listDrives, loadFrames, type HistoryEntry } from './cloud'
 import { historyLimit } from './replayCodec'
+import { PendingDrives, type SaveStatus } from './pendingDrives'
 import './style.css'
 const Approach = React.lazy(() => import('./Approach'))
 const DriveScreen = React.lazy(() => import('./DriveScreen'))
@@ -71,14 +72,15 @@ async function openReplayDatabase() {
 const db = openReplayDatabase().catch(() => null)
 async function replayStore(key: number, frames?: Frame[], remove = false) {
   const database = await db
-  if (!database) return
-  const obj = database.transaction('replays', 'readwrite').objectStore('replays')
-  if (remove) return void obj.delete(key)
-  if (frames) return void obj.put(frames, key)
+  if (!database) throw new Error('Replay storage unavailable')
   return new Promise<Frame[]>((resolve, reject) => {
-    const req = obj.get(key)
-    req.onsuccess = () => resolve(req.result || [])
-    req.onerror = () => reject(req.error)
+    const tx = database.transaction('replays', 'readwrite')
+    const obj = tx.objectStore('replays')
+    const read = !remove && !frames ? obj.get(key) : undefined
+    if (remove) obj.delete(key)
+    else if (frames) obj.put(frames, key)
+    tx.oncomplete = () => resolve(read?.result || [])
+    tx.onabort = () => reject(tx.error)
   })
 }
 export function RouteMap({
@@ -712,8 +714,8 @@ function RetentionNotice({ zh, signedIn }: { zh: boolean; signedIn: boolean }) {
       <p>
         <strong>{zh ? '雲端紀錄' : 'Cloud history'}</strong>
         {zh
-          ? '最多保留最近 10 份報告（15 日）及 3 段重播（7 日）。超出上限時，最舊的紀錄會提早被取代。'
-          : ' keeps the latest 10 reports for up to 15 days and the latest 3 replays for up to 7 days. New drives can replace older ones sooner.'}
+          ? '最多保留最近 10 份報告（15 日）及 3 段重播（7 日）。超出上限時，最舊的紀錄會提早被取代。上傳未完成的行程會暫存在本機，同一帳戶可於 7 日內繼續上傳。'
+          : ' keeps the latest 10 reports for up to 15 days and the latest 3 replays for up to 7 days. New drives can replace older ones sooner. Pending uploads are backed up on this device when possible. Return with the same account within 7 days to resume.'}
       </p>
     )
   return (
@@ -815,7 +817,8 @@ function App() {
   useEffect(() => {
     const previous = getSaved<Report[]>('history', [])
     if (previous.length > historyLimit && save('history', previous.slice(0, historyLimit))) {
-      for (const item of previous.slice(historyLimit)) void replayStore(item.when, undefined, true)
+      for (const item of previous.slice(historyLimit))
+        void replayStore(item.when, undefined, true).catch(() => {})
     }
   }, [])
   const [filter, setFilter] = useState(''),
@@ -824,7 +827,20 @@ function App() {
   const owner = useRef<string | undefined>(undefined)
   const driveOwner = useRef<string | undefined>(undefined)
   const [remote, setRemote] = useState<HistoryEntry[]>([])
-  const [saving, setSaving] = useState(false)
+  const queue = useRef<PendingDrives | undefined>(undefined)
+  const [uploads, setUploads] = useState<SaveStatus[]>([])
+  const pending = uploads.filter((job) => job.state !== 'saved')
+  const saving = pending.some((job) => job.state === 'saving')
+  const [guestSave, setGuestSave] = useState<{ when: number; state: 'saving' | 'local' | 'failed' }>()
+  useEffect(() => {
+    if (guestSave?.state !== 'saving') return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [guestSave])
   const [loading, setLoading] = useState(false)
   const [cloudError, setCloudError] = useState(false)
   const history: HistoryEntry[] = account ? remote : localDrives
@@ -842,7 +858,15 @@ function App() {
     const { data } = cloud.auth.onAuthStateChange((_event, session) => {
       const user = session?.user
       if (owner.current !== user?.id) {
+        queue.current?.stop()
+        queue.current = undefined
+        setUploads([])
+        setGuestSave(undefined)
         owner.current = user?.id
+        if (user) {
+          queue.current = new PendingDrives(user.id, setUploads)
+          void queue.current.start()
+        }
         setAccount(user)
         setRemote([])
         setReport(undefined)
@@ -851,7 +875,10 @@ function App() {
         open((current) => (current === 'report' ? 'history' : current))
       }
     })
-    return () => data.subscription.unsubscribe()
+    return () => {
+      queue.current?.stop()
+      data.subscription.unsubscribe()
+    }
   }, [])
   useEffect(() => {
     if (!account || modal !== 'history' || saving) return
@@ -874,6 +901,17 @@ function App() {
   }, [account, modal, saving])
   async function signInOut() {
     if (!cloud) return
+    if (
+      account &&
+      pending.some((job) => !job.backedUp) &&
+      !window.confirm(
+        T(
+          'An unsaved drive has no backup. Signing out will lose it. Sign out anyway?',
+          '有行程尚未儲存且沒有備份，登出後將會遺失。仍要登出嗎？',
+        ),
+      )
+    )
+      return
     setCloudError(false)
     try {
       const { error } = account
@@ -887,16 +925,98 @@ function App() {
       setCloudError(true)
     }
   }
-  async function upload(id: string, data: Report) {
-    setSaving(true)
-    setCloudError(false)
-    try {
-      await saveDrive(id, data)
-    } catch {
-      if (owner.current === id) setCloudError(true)
-    } finally {
-      setSaving(false)
+  function uploadNotice(job: SaveStatus) {
+    const messages = {
+      paused: T(
+        'Sync paused. Resume here or reopen the app to sync automatically.',
+        '已暫停同步。可在此繼續，或重新開啟網站自動同步。',
+      ),
+      saving: T('Saving drive…', '儲存行程中…'),
+      saved: T('Saved to cloud', '已儲存至雲端'),
+      offline: T(
+        'Waiting for connection. Upload resumes when online.',
+        '等待網絡連線，連線後會自動上傳。',
+      ),
+      retrying: T('Upload interrupted. Retrying automatically…', '上傳中斷，正在自動重試…'),
+      failed: T('Cloud save not confirmed. Please retry.', '未能確認雲端儲存，請重試。'),
+      auth: T(
+        'Sign back in with the same account to finish saving.',
+        '請用同一帳戶重新登入以完成儲存。',
+      ),
+      rejected: T(
+        'This recording could not be uploaded. Save a video from Replay before leaving.',
+        '未能上傳此重播。離開前請從重播儲存影片。',
+      ),
     }
+    const stopped = job.state !== 'saved' && job.state !== 'saving'
+    const canDefer = job.backedUp && ['offline', 'retrying', 'failed'].includes(job.state)
+    const deadline = expiryDate(new Date(job.when + 7 * 86400000).toISOString())
+    return (
+      <div
+        className="saveNotice"
+        data-risk={stopped ? (job.backedUp ? 'backed-up' : 'unsaved') : undefined}
+        key={job.when}
+      >
+        <div role="status">
+          {stopped && (
+            <strong>
+              {job.backedUp
+                ? T('Drive backed up on this device', '行程已暫存於此裝置')
+                : T('Drive not saved. Keep this tab open.', '行程尚未儲存，請勿離開。')}
+            </strong>
+          )}
+          {messages[job.state]}
+          {stopped && (
+            <small>
+              {job.backedUp
+                ? T(
+                    `You can leave this page. Return to this account in the same browser on this device before ${deadline}. Clearing site data removes the backup.`,
+                    `你可以安心離開此頁面。請於 ${deadline} 前使用同一裝置及瀏覽器登入此帳戶。清除網站資料會刪除備份。`,
+                  )
+                : T(
+                    'Closing or refreshing may lose this drive. Check your connection and free up storage before retrying.',
+                    '離開或重新整理頁面可能會令此行程遺失。請檢查網絡連線或騰出儲存空間，再重試。',
+                  )}
+            </small>
+          )}
+        </div>
+        {stopped && (
+          <>
+            {job.state !== 'rejected' && (
+              <button onClick={() => void queue.current?.retry(job.when)}>
+                {job.state === 'paused'
+                  ? T('Resume sync', '繼續同步')
+                  : job.backedUp
+                    ? T('Retry now', '立即重試')
+                    : T('Retry save', '重新儲存')}
+              </button>
+            )}
+            {canDefer && (
+              <button onClick={() => queue.current?.defer(job.when)}>
+                {T('Sync later', '稍後同步')}
+              </button>
+            )}
+            <button
+              onClick={() => {
+                if (
+                  window.confirm(
+                    T(
+                      'Discard this pending save? It may be your only copy.',
+                      '放棄此待儲存行程？這可能是唯一的副本。',
+                    ),
+                  )
+                )
+                  void queue.current
+                    ?.discard(job.when)
+                    .catch(() => setWarning(T('Could not remove backup.', '未能移除備份。')))
+              }}
+            >
+              {T('Discard pending save', '放棄待儲存行程')}
+            </button>
+          </>
+        )}
+      </div>
+    )
   }
   function change(x: Partial<Config>) {
     const b = { ...c, ...x }
@@ -937,17 +1057,30 @@ function App() {
       return
     }
     if (driveOwner.current) {
-      void upload(driveOwner.current, data)
+      void queue.current?.enqueue(data)
       return
     }
-    const updated = [{ ...data, frames: [] }, ...localDrives].slice(0, historyLimit)
-    if (!save('history', updated))
-      setWarning(T('Storage full. Report available this session only.', '儲存空間不足。'))
+    void saveGuest(data)
+  }
+  async function saveGuest(data: Report) {
+    setGuestSave({ when: data.when, state: 'saving' })
+    const all = [{ ...data, frames: [] }, ...localDrives.filter((h) => h.when !== data.when)]
+    const updated = all.slice(0, historyLimit)
+    const stored = save('history', updated)
     setHistory(updated)
-    replayStore(data.when, data.frames).catch(() =>
-      setWarning(T('Replay could not be saved.', '未能儲存重播。')),
+    let complete = false
+    try {
+      await replayStore(data.when, data.frames)
+      complete = stored
+      if (stored)
+        for (const item of all.slice(historyLimit))
+          void replayStore(item.when, undefined, true).catch(() => {})
+    } catch {
+      // The current report remains playable even if IndexedDB is unavailable.
+    }
+    setGuestSave((last) =>
+      last?.when === data.when ? { when: data.when, state: complete ? 'local' : 'failed' } : last,
     )
-    for (const item of localDrives.slice(historyLimit - 1)) void replayStore(item.when, undefined, true)
   }
   if (driving || replay !== undefined)
     return (
@@ -990,6 +1123,7 @@ function App() {
             <button onClick={() => open('history')}>
               <History />
               {T('History', '紀錄')}
+              {pending.length > 0 && <span> ({pending.length})</span>}
             </button>
             <button onClick={() => open('controls')}>
               <Keyboard />
@@ -1252,6 +1386,32 @@ function App() {
                   </div>
                 </>
               )}
+              {pending.map((job) => (
+                <div key={job.when}>
+                  <strong>{new Date(job.when).toLocaleString()}</strong>
+                  {uploadNotice(job)}
+                  {job.state !== 'saving' && (
+                    <button
+                      className="secondary"
+                      onClick={async () => {
+                        const current = queue.current
+                        try {
+                          const copy = await current?.openReport(job.when)
+                          if (copy && current === queue.current) {
+                            setReport(copy)
+                            setWarning('')
+                            open('report')
+                          }
+                        } catch {
+                          setCloudError(true)
+                        }
+                      }}
+                    >
+                      {T('View pending report', '查看待儲存報告')}
+                    </button>
+                  )}
+                </div>
+              ))}
               {cloudError && (
                 <p role="alert">
                   {T('Could not connect. Reopen history to retry.', '連線失敗，請重新開啟紀錄再試。')}
@@ -1355,11 +1515,25 @@ function App() {
                 {modeText[+zh][modes.indexOf(report.c.mode)]}
               </p>
               {warning && <p>{warning}</p>}
-              {saving && <p role="status">{T('Saving drive…', '儲存行程中…')}</p>}
-              {account && cloudError && (
-                <button onClick={() => upload(account.id, report)}>
-                  {T('Drive not saved. Retry', '未能儲存行程，重試')}
-                </button>
+              {uploads.filter((job) => job.when === report.when).map(uploadNotice)}
+              {!account && guestSave?.when === report.when && (
+                <div className="saveNotice" role="status">
+                  {guestSave.state === 'local' ? (
+                    T('Saved on this device', '已儲存至本機')
+                  ) : guestSave.state === 'saving' ? (
+                    T('Saving drive…', '儲存行程中…')
+                  ) : (
+                    <>
+                      {T(
+                        'Local save incomplete. Keep this tab open. Free up storage and retry before leaving.',
+                        '本機儲存未完成，請勿離開或重新整理。請騰出儲存空間並重試。',
+                      )}
+                      <button onClick={() => void saveGuest(report)}>
+                        {T('Retry save', '重試儲存')}
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
               {report.events.length === 0 && (
                 <p>{T('No assessment events recorded.', '沒有評核項目。')}</p>
