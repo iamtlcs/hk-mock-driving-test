@@ -7,9 +7,17 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 | Class 1 · Private car | Happy Valley | Manual or automatic |
 | Class 2 · Light goods vehicle | So Kon Po and Broadwood Road | Manual or automatic |
 
-[![Moving off on Stadium Path in the Unity Web cockpit, including mirror and blind spot checks](docs/preview/drivehk.webp)](docs/preview/drivehk.mp4)
+## Gameplay
 
-[Watch the 11-second preview (MP4)](https://github.com/iamtlcs/hk-mock-driving-test/raw/refs/heads/main/docs/preview/drivehk.mp4) · [Setup](docs/preview/setup.jpg) · [Cockpit](docs/preview/cockpit.jpg) · [Blue Pool Road](docs/blue-pool-approach.webp) · [Wong Nai Chung Road](docs/wong-nai-chung-tramway.webp)
+[![Hodgson gameplay showing a blind-spot check, a look around the Leighton Road junction and a mirror check beside the tram tracks](docs/preview/hodgson.webp)](docs/preview/hodgson.mp4)
+
+**[Watch the 10-second montage](docs/preview/hodgson.mp4)** · 720p · 24 fps · Silent
+
+- [Hawthorn Road — right mirror and blind-spot check](docs/preview/happy-valley.mp4)
+- [Leighton Road — looking around the Percival Street junction](docs/preview/percival.mp4)
+- [Wong Nai Chung Road — left mirror check beside the tram tracks](docs/preview/wong-nai-chung.mp4)
+
+[Stadium Path preview](docs/preview/drivehk.mp4) · [Setup](docs/preview/setup.jpg) · [Cockpit](docs/preview/cockpit.jpg) · [Blue Pool Road](docs/blue-pool-approach.webp) · [Wong Nai Chung Road](docs/wong-nai-chung-tramway.webp)
 
 ## Start driving
 
