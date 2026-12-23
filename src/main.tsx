@@ -711,12 +711,30 @@ function GraphicsNotice({ zh }: { zh: boolean }) {
 function RetentionNotice({ zh, signedIn }: { zh: boolean; signedIn: boolean }) {
   if (signedIn)
     return (
-      <p>
-        <strong>{zh ? '雲端紀錄' : 'Cloud history'}</strong>
-        {zh
-          ? '最多保留最近 10 份報告（15 日）及 3 段重播（7 日）。超出上限時，最舊的紀錄會提早被取代。上傳未完成的行程會暫存在本機，同一帳戶可於 7 日內繼續上傳。'
-          : ' keeps the latest 10 reports for up to 15 days and the latest 3 replays for up to 7 days. New drives can replace older ones sooner. Pending uploads are backed up on this device when possible. Return with the same account within 7 days to resume.'}
-      </p>
+      <>
+        <p>
+          <strong>{zh ? '雲端紀錄' : 'Cloud history'}</strong>
+          {zh
+            ? '由行程成功儲存到雲端起計。報告和重播分開計算。'
+            : ' Each timer starts when the drive is saved to the cloud. Reports and replays have separate limits.'}
+        </p>
+        <p>
+          {zh
+            ? '每份報告最多保留 15 日。已有 10 份時，再儲存新行程就會刪除最舊的一份。'
+            : 'Each report lasts up to 15 days. If you already have 10 reports, saving a new drive removes the oldest report.'}
+        </p>
+        <p>
+          {zh
+            ? '每段重播最多保留 7 日。已有 3 段時，再儲存新行程就會刪除最舊的一段，報告仍可查看。'
+            : 'Each replay lasts up to 7 days. If you already have 3 replays, saving a new drive removes the oldest replay. Its report stays available until it reaches its own limit.'}
+        </p>
+        <p>
+          <strong>{zh ? '上傳未完成' : 'Pending uploads'}</strong>
+          {zh
+            ? '如行程已暫存在本機，請在行程開始後 7 日內，於同一裝置及瀏覽器登入原有帳戶，繼續上傳。'
+            : ' If a local copy was saved, return within 7 days of starting the drive. Use the same device, browser and account to resume the upload.'}
+        </p>
+      </>
     )
   return (
     <p>
@@ -1484,9 +1502,9 @@ function App() {
                         <small>
                           {reportOnly(h)
                             ? T('Report only', '只保留報告')
-                            : T('Replay until ', '重播至 ') + expiryDate(h.replayUntil!)}
+                            : T('Replay expires by ', '重播最遲至 ') + expiryDate(h.replayUntil!)}
                           {' · '}
-                          {T('Report until ', '報告至 ')}
+                          {T('Report expires by ', '報告最遲至 ')}
                           {expiryDate(h.reportUntil)}
                         </small>
                       )}

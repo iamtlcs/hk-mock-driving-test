@@ -16,6 +16,15 @@ try {
       const text = await dialog.innerText()
       const zh = locale === 'zh-HK'
       for (const phrase of zh
+        ? ['成功儲存到雲端起計', '刪除最舊的一份', '刪除最舊的一段', '行程開始後 7 日內']
+        : [
+            'saved to the cloud',
+            'removes the oldest report',
+            'removes the oldest replay',
+            'within 7 days of starting the drive',
+          ])
+        assert.ok(text.includes(phrase), phrase)
+      for (const phrase of zh
         ? ['10 份', '不設期限', '15 日', '3 段', '7 日', '停止並儲存', '電郵', '相片', '通訊錄']
         : [
             '10 reports',
