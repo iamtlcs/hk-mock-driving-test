@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { files, verify } from './check-player.mjs'
 
-const project = resolve('unity-demo')
+const project = resolve('unity-project')
 const dir = resolve(project, 'Build/Web/Build')
 const version = (await readFile(project + '/ProjectSettings/ProjectVersion.txt', 'utf8')).match(
   /^m_EditorVersion: (\S+)/m,
@@ -39,7 +39,7 @@ if (!process.argv.includes('--stage-only')) {
     ],
     { stdio: 'inherit' },
   )
-  if (!(await readFile(log, 'utf8')).includes('DRIVEHK WEB BUILT'))
+  if (!(await readFile(log, 'utf8')).includes('HODGSON WEB BUILT'))
     throw Error('Unity did not confirm a successful build. Check ' + log)
 }
 await verify(dir)

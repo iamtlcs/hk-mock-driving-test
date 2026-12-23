@@ -27,7 +27,7 @@ try {
     await notice()
     await page.locator('.driveNav').waitFor({ timeout: 120000 })
     await page.waitForFunction(
-      () => !!document.querySelector('canvas[id^=drivehk-]')?.driveHK?.meshes.size,
+      () => !!document.querySelector('canvas[id^=hodgson-]')?.hodgson?.meshes.size,
     )
     const views = await page.locator('.cab canvas').evaluateAll((els) =>
       els
@@ -44,7 +44,7 @@ try {
     )
     // Observe the four actual Unity camera transforms while the handbrake is on.
     await page.evaluate(() => {
-      const bridge = document.querySelector('canvas[id^=drivehk-]').driveHK
+      const bridge = document.querySelector('canvas[id^=hodgson-]').hodgson
       const read = bridge.read.bind(bridge)
       bridge.read = (data) => {
         const count = read(data)
@@ -83,7 +83,7 @@ try {
     await page.locator('.reverse .mback').waitFor()
     await page.keyboard.press('Escape')
     await page.locator('button').filter({ hasText: 'End drive' }).first().click()
-    await page.locator('canvas[id^=drivehk-]').waitFor({ state: 'detached' })
+    await page.locator('canvas[id^=hodgson-]').waitFor({ state: 'detached' })
     assert.deepEqual(errors, [])
     console.log(mode, 'passed', views.length, 'views, throttle, brake, reverse, exit')
     await page.close()

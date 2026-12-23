@@ -1,6 +1,6 @@
 # Build and deploy Hodgson
 
-[README](README.md) · [Vercel](https://drivehk.vercel.app/)
+[README](README.md) · [Vercel](https://hodgson-driving-test.vercel.app/)
 
 Vercel serves the static site. The browser runs Unity, renders the street and simulates driving. Vercel uses the player committed in `public/unity/`, so the build server needs no Unity installation or licence.
 
@@ -23,7 +23,7 @@ The [batch script](scripts/build-unity.mjs) converts the source textures, runs `
 - `Web.wasm` contains the compiled runtime and game code.
 - `Web.data` contains the packaged scene assets.
 
-See [Unity instructions](unity-demo/README.md) for manual editor builds. Keep generated `dist/` and Unity caches out of Git.
+See [Unity instructions](unity-project/README.md) for manual editor builds. Keep generated `dist/` and Unity caches out of Git.
 
 ## 2. Test before publishing
 

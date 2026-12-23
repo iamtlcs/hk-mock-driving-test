@@ -11,8 +11,8 @@ export async function verify(dir) {
   }
   if (!WebAssembly.validate(await readFile(join(dir, 'Web.wasm'))))
     throw Error('Invalid Unity WebAssembly module')
-  if (!(await readFile(join(dir, 'Web.framework.js'), 'utf8')).includes('driveHK.physics'))
-    throw Error('Unity player lacks the DriveHK physics bridge')
+  if (!(await readFile(join(dir, 'Web.framework.js'), 'utf8')).includes('hodgson.physics'))
+    throw Error('Unity player lacks the Hodgson physics bridge')
   if (!(await readFile(join(dir, 'Web.loader.js'), 'utf8')).includes('createUnityInstance'))
     throw Error('Invalid Unity loader')
 }

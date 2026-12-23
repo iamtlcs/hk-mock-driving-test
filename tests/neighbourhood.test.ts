@@ -1,3 +1,4 @@
+import { frontages } from '../src/frontages'
 import { tramway } from '../src/tramScene'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -78,7 +79,7 @@ test('light goods skyline includes the curved stands and blocks beyond the old m
   }
 })
 
-test('tram poles, bus shelter and church furniture stay clear of the carriageway', () => {
+test('tram poles, bus shelter, frontages and church furniture stay clear of the carriageway', () => {
   const path = routes.find((p) => p.van)!
   function check(p: Pose, y: number, width: number, length: number) {
     if (y > path.height(p) + 3.5) return // overhead supports
@@ -99,6 +100,7 @@ test('tram poles, bus shelter and church furniture stay clear of the carriageway
     quad() {},
   })
   broadwood(path, batch, () => {})
+  frontages(path, batch)
   tramway(path, batch)
 })
 

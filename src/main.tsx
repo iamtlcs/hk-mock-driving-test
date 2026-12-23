@@ -55,12 +55,19 @@ function save(name: string, v: unknown) {
   }
   return true
 }
-const db = new Promise<IDBDatabase>((res, rej) => {
-  const req = indexedDB.open('drivehk', 1)
-  req.onupgradeneeded = () => req.result.createObjectStore('replays')
-  req.onsuccess = () => res(req.result)
-  req.onerror = () => rej(req.error)
-}).catch(() => null)
+async function openReplayDatabase() {
+  // Reuse the original store on existing installs so local replays remain playable.
+  const legacy = 'drivehk'
+  const databases = await indexedDB.databases?.().catch(() => undefined)
+  const name = !databases || databases.some((entry) => entry.name === legacy) ? legacy : 'hodgson'
+  return new Promise<IDBDatabase>((res, rej) => {
+    const req = indexedDB.open(name, 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('replays')
+    req.onsuccess = () => res(req.result)
+    req.onerror = () => rej(req.error)
+  })
+}
+const db = openReplayDatabase().catch(() => null)
 async function replayStore(key: number, frames?: Frame[], remove = false) {
   const database = await db
   if (!database) return

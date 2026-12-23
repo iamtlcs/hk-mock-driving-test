@@ -1,6 +1,6 @@
 # Driving guide
 
-[Back to DriveHK](../README.md)
+[Back to Hodgson](../README.md)
 
 ## Vehicles and modes
 

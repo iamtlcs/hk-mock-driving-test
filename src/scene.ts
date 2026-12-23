@@ -1,3 +1,4 @@
+import { frontages } from './frontages'
 import { tramway, tramBody } from './tramScene'
 import { signalPoles, signalSight } from './signalSight'
 import { broadwood, onForecourt } from './broadwood'
@@ -1385,6 +1386,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   if (c.van) {
     caroline(path, batch)
     broadwood(path, batch, plant)
+    frontages(path, batch)
     plant({ x: 146.4, z: 1348, a: 0.67 }, 17, true)
     plant({ x: 133, z: 1287, a: 0.18 }, 15, true)
   }

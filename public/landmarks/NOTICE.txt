@@ -1,4 +1,4 @@
-DriveHK building meshes and texture atlases
+Hodgson building meshes and texture atlases
 
 Contains adapted 3D Visualisation Map (Individualised Models) and Building data.
 © Government of the Hong Kong Special Administrative Region.
@@ -10,7 +10,7 @@ https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-indiv
 https://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1637211194312_35158&lang=en
 https://data.gov.hk/en/terms-and-conditions
 
-DriveHK converts, compresses and groups these models for training scenes.
+Hodgson converts, compresses and groups these models for training scenes.
 Positions, foundations and image resolution have been adapted. The Government
 has not verified the simulated routes or endorsed this application.
 Keep this notice with copies of these assets.

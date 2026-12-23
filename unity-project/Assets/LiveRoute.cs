@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// One instance per DriveHK session. Scene geometry crosses the boundary once
+// One instance per Hodgson session. Scene geometry crosses the boundary once
 // on entry to the working set. Subsequent frames carry only cameras and poses.
 public class LiveRoute : MonoBehaviour
 {
@@ -46,7 +46,7 @@ public class LiveRoute : MonoBehaviour
     {
         WebGLInput.captureAllKeyboardInput=false;
         VehiclePhysics.Install(Visible);
-        street=new Material(Shader.Find("DriveHK/Street"));
+        street=new Material(Shader.Find("Hodgson/Street"));
         foreach(string tex in new[]{"asphalt","tree","blocks","shops","traffic","fleet","sides","concrete","stone","grass"})
             street.SetTexture("_"+tex,Resources.Load<Texture2D>(tex));
         RenderSettings.fog=true;
@@ -99,7 +99,7 @@ public class LiveRoute : MonoBehaviour
         var mesh=new Mesh { indexFormat=IndexFormat.UInt32, vertices=p, uv=uv, colors=colors, triangles=indices };
         mesh.RecalculateNormals();
         mesh.UploadMeshData(true);
-        var obj=new GameObject("DriveHK "+id);
+        var obj=new GameObject("Hodgson "+id);
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
         var material=survey ? new Material(street) : street;
         if(survey) material.SetFloat("_Building",1);

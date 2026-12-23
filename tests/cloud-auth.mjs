@@ -7,11 +7,11 @@ try {
   await page.route('**/src/cloud.ts*', async (r) => {
     const response = await r.fetch()
     const source = (await response.text())
-      .replace('import.meta.env.VITE_SUPABASE_URL', "'https://drivehk-test.supabase.co'")
+      .replace('import.meta.env.VITE_SUPABASE_URL', "'https://hodgson-test.supabase.co'")
       .replace('import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY', "'sb_publishable_mock'")
     await r.fulfill({ response, body: source })
   })
-  await page.route('https://drivehk-test.supabase.co/**', (r) => r.fulfill({ body: 'mock' }))
+  await page.route('https://hodgson-test.supabase.co/**', (r) => r.fulfill({ body: 'mock' }))
   await page.goto(process.env.BASE_URL ?? 'http://127.0.0.1:5173')
   await page
     .locator('nav button')

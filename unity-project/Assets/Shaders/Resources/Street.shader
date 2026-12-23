@@ -1,4 +1,4 @@
-Shader "DriveHK/Street" {
+Shader "Hodgson/Street" {
 Properties {
     _Cutoff ("Cutout",Range(0,1))=.5
     _Atlas ("Atlas",2D)="white"{}

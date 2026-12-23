@@ -8,7 +8,7 @@ public sealed class Junction : MonoBehaviour
 #if UNITY_WEBGL && !UNITY_EDITOR
         gameObject.AddComponent<LiveRoute>();
 #else
-        Debug.Log("Use DriveHK → Build Web and launch the browser client to stream route data.");
+        Debug.Log("Use Hodgson → Build Web and launch the browser client to stream route data.");
 #endif
     }
 }

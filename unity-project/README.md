@@ -1,4 +1,4 @@
-# DriveHK Unity Web
+# Hodgson Unity Web
 
 Run `npm ci` and `npm run dev` from the repository root. The normal drive, previews and replays all use the Web player in `public/unity`. Keep its four files together. No Unity installation is needed to drive or to run `npm run build`.
 
@@ -9,10 +9,10 @@ Unity owns rendering, lights, shadows, four camera frusta, the 120 Hz vehicle in
 1. Install Unity 6000.7.0f1 with Web Build Support and activate the editor. Close the project before running the batch build.
 2. Run `npm ci` in the repository root. The build script looks for the Windows Unity Hub installation from Windows or WSL. For another installation, set `UNITY_EDITOR` to the full path of the Unity executable.
 3. Run `npm run build:unity`. It converts [source textures](Textures/) into PNGs in `Assets/Resources`, runs `Demo.Web`, checks the success marker in `UnityWebBuild.log`, validates the player and stages its four files in `public/unity`. Vite then builds `dist/`.
-4. If you already built with **DriveHK → Build Web** in the editor, run `node scripts/build-unity.mjs --stage-only` followed by `npm run build`. Regenerate changed textures with `node scripts/unity-textures.mjs` before an editor build.
+4. If you already built with **Hodgson → Build Web** in the editor, run `node scripts/build-unity.mjs --stage-only` followed by `npm run build`. Regenerate changed textures with `node scripts/unity-textures.mjs` before an editor build.
 5. Commit changes to the four player files alongside the Unity source. Follow the [deployment instructions](../README.md#deployment) for Vercel.
 
-The player expects the DriveHK page to supply data through the WebGL plugin. Use the app URL to play. See [data sources](../README.md#apis-and-data-sources) and [asset credits](../public/scene/NOTICE.txt).
+The player expects the Hodgson page to supply data through the WebGL plugin. Use the app URL to play. See [data sources](../README.md#apis-and-data-sources) and [asset credits](../public/scene/NOTICE.txt).
 
 ## Verify the player
 

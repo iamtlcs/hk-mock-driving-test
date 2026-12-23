@@ -17,7 +17,7 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 - [Leighton Road — looking around the Percival Street junction](docs/preview/percival.mp4)
 - [Wong Nai Chung Road — left mirror check beside the tram tracks](docs/preview/wong-nai-chung.mp4)
 
-[Stadium Path preview](docs/preview/drivehk.mp4) · [Setup](docs/preview/setup.jpg) · [Cockpit](docs/preview/cockpit.jpg) · [Blue Pool Road](docs/blue-pool-approach.webp) · [Wong Nai Chung Road](docs/wong-nai-chung-tramway.webp)
+[Stadium Path preview](docs/preview/stadium-path.mp4) · [Setup](docs/preview/setup.jpg) · [Cockpit](docs/preview/cockpit.jpg) · [Blue Pool Road](docs/blue-pool-approach.webp) · [Wong Nai Chung Road](docs/wong-nai-chung-tramway.webp)
 
 ## Start driving
 
@@ -40,17 +40,17 @@ npm ci
 npm run dev
 ```
 
-Open the address printed by Vite, usually [localhost:5173](http://localhost:5173). Run `npm test` for the simulation tests and `npm run build` to create the deployable `dist/` folder. See [Unity Web build and verification](unity-demo/README.md) when changing the player.
+Open the address printed by Vite, usually [localhost:5173](http://localhost:5173). Run `npm test` for the simulation tests and `npm run build` to create the deployable `dist/` folder. See [Unity Web build and verification](unity-project/README.md) when changing the player.
 
 ## Deployment
 
 See the [build and deployment guide](DEPLOYMENT.md) for testing, publishing, troubleshooting and rollback.
 
-[Hodgson on Vercel](https://drivehk.vercel.app/) serves the Unity Web player committed in `public/unity/`. The browser renders the scene and runs the simulation.
+[Hodgson on Vercel](https://hodgson-driving-test.vercel.app/) serves the Unity Web player committed in `public/unity/`. The browser renders the scene and runs the simulation.
 
 Connect the repository with `main` as the production branch and the repository root as the project directory. [vercel.json](vercel.json) runs `npm ci` and `npm run build`, then serves `dist/`. Enable Web Analytics and Speed Insights in the Vercel dashboard.
 
-**Changing Unity code or textures?** Close the Unity Editor and run `npm run build:unity` locally with Unity 6000.7.0f1 and Web Build Support installed. This regenerates textures, compiles and checks the player, then builds the site. Commit the updated player files with your source changes. See the [Unity build guide](unity-demo/README.md) for custom editor paths and testing.
+**Changing Unity code or textures?** Close the Unity Editor and run `npm run build:unity` locally with Unity 6000.7.0f1 and Web Build Support installed. This regenerates textures, compiles and checks the player, then builds the site. Commit the updated player files with your source changes. See the [Unity build guide](unity-project/README.md) for custom editor paths and testing.
 
 ## APIs and data sources
 

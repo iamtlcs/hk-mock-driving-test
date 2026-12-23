@@ -21,6 +21,7 @@ export function stadiumLabels(ctx: CanvasRenderingContext2D) {
     ctx.restore()
   }
   sign(18, '#1152ac', '#fff', ['P'])
+  sign(22, '#126245', '#fff9df', ['香 港 置 業', 'HONG KONG PROPERTY'])
   sign(20, '#efefdf', '#295b39', ['學車新課程', '私家車 · 輕型貨車'])
   sign(23, '#215382', '#fff', ['大球場徑', 'STADIUM PATH'])
   sign(24, '#dddedd', '#334352', ['駕駛學校', 'DRIVING SCHOOL'])

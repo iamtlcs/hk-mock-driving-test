@@ -25,5 +25,5 @@ for (const [name, id] of Object.entries({
   }
   await sharp(data)
     .webp({ quality: 86 })
-    .toFile('unity-demo/Textures/' + name + '.webp')
+    .toFile('unity-project/Textures/' + name + '.webp')
 }

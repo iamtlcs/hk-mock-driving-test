@@ -25,7 +25,7 @@ export function unityWeb(
   onFrame: () => void,
 ) {
   const canvas = document.createElement('canvas')
-  canvas.id = 'drivehk-web-' + Math.random().toString(36).slice(2)
+  canvas.id = 'hodgson-web-' + Math.random().toString(36).slice(2)
   canvas.style.cssText = 'position:fixed;top:0;left:-5000px;pointer-events:none'
   document.body.append(canvas)
   const contexts = Object.values(screens).map((s) => s.getContext('2d')!)
@@ -110,7 +110,7 @@ export function unityWeb(
       onFrame()
     },
   }
-  Object.assign(canvas, { driveHK: bridge })
+  Object.assign(canvas, { hodgson: bridge })
   loader()
     .then(async () => {
       await retiring
@@ -119,7 +119,7 @@ export function unityWeb(
         dataUrl: root + '.data',
         frameworkUrl: root + '.framework.js',
         codeUrl: root + '.wasm',
-        companyName: 'DriveHK',
+        companyName: 'Hodgson',
         productName: 'Route',
         productVersion: '1',
         matchWebGLToCanvasSize: false,

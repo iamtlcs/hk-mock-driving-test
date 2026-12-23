@@ -120,8 +120,8 @@ try {
   // Terrain materials now ship inside Web.data. Check a live route mesh and
   // a single player even after changing camera and preview locations.
   await page.waitForFunction(() => {
-    const players = document.querySelectorAll('canvas[id^="drivehk-web-"]')
-    return players.length === 1 && players[0].driveHK?.meshes.size > 0
+    const players = document.querySelectorAll('canvas[id^="hodgson-web-"]')
+    return players.length === 1 && players[0].hodgson?.meshes.size > 0
   })
   await places.selectOption('1980')
   assert.match(await profile.getAttribute('aria-valuetext'), /Eastern Hospital Road · 1980 m/)

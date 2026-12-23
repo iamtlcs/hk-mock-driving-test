@@ -1,4 +1,4 @@
-DriveHK terrain and hill scenery
+Hodgson terrain and hill scenery
 
 Source data © Government of the Hong Kong Special Administrative Region.
 The Government owns the intellectual property rights in its source data and
