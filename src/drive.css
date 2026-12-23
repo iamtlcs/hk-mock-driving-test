@@ -35,8 +35,12 @@
   box-shadow: 0 5px 8px #0006;
   transition:
     width 0.16s,
-    height 0.16s;
-  pointer-events: none;
+    height 0.2s,
+    top 0.2s,
+    left 0.2s,
+    border-radius 0.2s;
+  pointer-events: auto;
+  touch-action: none;
 }
 .mirror canvas {
   width: 100%;
@@ -94,6 +98,7 @@
   transform: perspective(80px) rotateX(28deg);
 }
 .post {
+  transition: opacity 0.16s;
   position: absolute;
   bottom: 10%;
   height: 100%;
@@ -328,9 +333,11 @@
   display: none;
 }
 .overhead .mirror,
-.overhead .cockpit,
-.looking .post {
+.overhead .cockpit {
   display: none;
+}
+.looking .post {
+  opacity: 0;
 }
 @media (pointer: coarse), (max-width: 900px) {
   .touch {
@@ -482,10 +489,6 @@
   border-radius: 50%;
   font-size: 13px;
   font-weight: 700;
-}
-.mirror {
-  pointer-events: auto;
-  touch-action: none;
 }
 
 .clutchMeter {

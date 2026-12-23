@@ -1,3 +1,4 @@
+import { HeadTurn } from './headTurn'
 import { recordVideo } from './replayVideo'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -315,6 +316,8 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       preparingSince = performance.now(),
       launched = false
     const has = (k: string) => keys.has(k)
+    const turn = new HeadTurn()
+    const pitch = new HeadTurn()
     function input(elapsed: number) {
       const pad = navigator.getGamepads?.().find((x) => x?.connected)
       const buttons = pad?.buttons ?? [],
@@ -379,9 +382,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       const yaw = {
         left: -0.67,
         right: 0.67,
-        leftBlind: -1.94,
+        leftBlind: c.van ? -0.85 : -1.94,
         rightBlind: 1.94,
-        back: Math.PI,
+        back: s.look < 0 ? -Math.PI : Math.PI,
         front: flags.drag?.yaw ?? 0,
       }[view]
       // Ignore vertical pedal inputs on wheels and remapped controllers.
@@ -392,13 +395,13 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       const tilt = (Math.sign(stick) * Math.max(0, Math.abs(stick) - 0.16)) / 0.84
       const up = has('PageUp') ? 0.69 : has('PageDown') ? -0.35 : (flags.drag?.up ?? tilt)
       const target = flags.overhead || view === 'back' ? 0 : clamp(up, -0.5, 1.05)
-      s.lookUp += (target - s.lookUp) * (1 - Math.exp(-18 * elapsed))
-      if (Math.abs(s.lookUp) < 0.001 && target === 0) s.lookUp = 0
+      const dragging = !!flags.drag && initialView === 'front'
+      s.lookUp = pitch.step(s.lookUp, target, elapsed, dragging)
       if (view === 'front' && Math.abs(yaw) > 0.53)
         view = yaw > 0 ? (yaw > 1.5 ? 'rightBlind' : 'right') : yaw < -1.5 ? 'leftBlind' : 'left'
       s.observe(initialView)
       s.view = view
-      s.look = yaw
+      s.look = turn.step(s.look, yaw, elapsed, dragging)
     }
     function render(now: number) {
       const elapsed = Math.min(0.15, (now - prev) / 1000)
@@ -448,7 +451,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       if (!paused || !lastRender) {
         const frame = current()
         graphics.draw(
-          c.van && frame.look < -1.5 ? { ...frame, look: -0.85 } : frame,
+          replay && c.van && frame.look === -1.94 ? { ...frame, look: -0.85 } : frame,
           flags.overhead,
           false,
           flags.settings,
