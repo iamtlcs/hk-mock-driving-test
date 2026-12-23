@@ -1,3 +1,4 @@
+import { portraitPhone } from './phoneDisplay'
 import { HeadTurn } from './headTurn'
 import { recordVideo } from './replayVideo'
 import React, { useEffect, useRef, useState } from 'react'
@@ -199,7 +200,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     video.current = null
   }
   useEffect(() => stopVideo, [])
+  const [portrait, setPortrait] = useState(() => !replay && portraitPhone().matches)
+  useEffect(() => {
+    if (replay) return
+    const media = portraitPhone()
+    const update = () => setPortrait(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   const flags = useRef({
+    portrait,
+    glance: null as null | { view: 'leftBlind' | 'rightBlind'; until: number; pointer: number | null },
     settings: c,
     overlay: '',
     sound: c.sound,
@@ -208,6 +220,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     at: replay?.at ?? 0,
     drag: null as null | { id: number; x: number; y: number; yaw: number; up: number },
   }).current
+  flags.portrait = portrait
   flags.settings = c
   flags.overlay = overlay
   flags.sound = c.sound
@@ -259,8 +272,10 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   }
   useEffect(() => {
     keys.clear()
+    flags.glance = null
     flags.drag = null
     const down = (e: KeyboardEvent) => {
+      if (portrait && !overlay) return
       if (overlay) {
         if (e.code === 'KeyM' && overlay === 'map') setOverlay('')
         return
@@ -289,7 +304,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)
     }
-  }, [overlay])
+  }, [overlay, portrait])
   useEffect(() => {
     const get = (name: string) => ref.current!.querySelector('canvas.' + name) as HTMLCanvasElement
     const screens = { front: get('front'), left: get('left'), right: get('right'), back: get('back') }
@@ -366,8 +381,11 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       }
       s.flash = has('KeyF')
       const glance = pad?.axes[2] ?? 0
+      const tap = flags.glance
+      if (tap && tap.pointer === null && s.time >= tap.until) flags.glance = null
       const initialView: View =
-        has('KeyQ') || glance < -0.38
+        flags.glance?.view ??
+        (has('KeyQ') || glance < -0.38
           ? shift || btn(5) || glance < -0.84
             ? 'leftBlind'
             : 'left'
@@ -377,7 +395,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               : 'right'
             : has('KeyX') || btn(2)
               ? 'back'
-              : 'front'
+              : 'front')
       let view: View = initialView
       const yaw = {
         left: -0.67,
@@ -406,7 +424,8 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     function render(now: number) {
       const elapsed = Math.min(0.15, (now - prev) / 1000)
       prev = now
-      const paused = !!flags.overlay || !!s.blocked || s.done || (s.yardStep === 2 && s.yard)
+      const paused =
+        flags.portrait || !!flags.overlay || !!s.blocked || s.done || (s.yardStep === 2 && s.yard)
       if (!launched) {
         if (graphics.failed() || now - preparingSince > 120000) {
           issue(
@@ -489,6 +508,25 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     },
     onLostPointerCapture: () => keys.delete(k),
   })
+  const blindSpot = (view: 'leftBlind' | 'rightBlind') => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      s.observe(view)
+      flags.glance = { view, until: s.time + 0.45, pointer: e.pointerId }
+    },
+    onLostPointerCapture: (e: React.PointerEvent) => {
+      if (flags.glance?.pointer === e.pointerId) flags.glance.pointer = null
+    },
+    onPointerCancel: (e: React.PointerEvent) => {
+      if (flags.glance?.pointer === e.pointerId) flags.glance = null
+    },
+    onClick: (e: React.MouseEvent) => {
+      if (e.detail !== 0) return
+      s.observe(view)
+      flags.glance = { view, until: s.time + 0.45, pointer: null }
+    },
+  })
   const toggle = () => {
     flags.overhead = !flags.overhead
     refresh()
@@ -513,6 +551,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   return (
     <div
       ref={ref}
+      onContextMenu={(e) => {
+        if (touch && !(e.target as Element).closest('dialog')) e.preventDefault()
+      }}
       className={
         'cab ' +
         (flags.overhead ? 'overhead ' : '') +
@@ -708,11 +749,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                     {left ? T('L mirror', '左鏡') : T('R mirror', '右鏡')}
                   </button>
                 )}
-                {(!left || !c.van) && (
-                  <button onClick={() => s.observe(left ? 'leftBlind' : 'rightBlind')}>
-                    {left ? T('L blind spot', '左盲點') : T('R blind spot', '右盲點')}
-                  </button>
-                )}
+                <button {...blindSpot(left ? 'leftBlind' : 'rightBlind')}>
+                  {left ? T('L blind spot', '左盲點') : T('R blind spot', '右盲點')}
+                </button>
               </div>
             )
           })}
@@ -777,6 +816,21 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               </div>
             )}
           </div>
+          {portrait && !panel && (
+            <div className="rotatePhone">
+              <RotateCcw aria-hidden="true" />
+              <strong>{T('Turn your phone sideways to drive', '請將手機橫放以繼續駕駛')}</strong>
+              <span>
+                {T(
+                  'Driving is paused. Enable auto-rotate if needed.',
+                  '駕駛已暫停。如有需要，請開啟自動旋轉。',
+                )}
+              </span>
+              <button className="cta" onClick={() => setOverlay('pause')}>
+                {T('Pause menu', '暫停選單')}
+              </button>
+            </div>
+          )}
           {panel && (
             <Modal
               title={

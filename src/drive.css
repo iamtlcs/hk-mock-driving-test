@@ -273,9 +273,11 @@
   min-width: 36px;
   min-height: 42px;
 }
-.gearbox button:hover,
-.dashControls button:hover {
-  background: #404959;
+@media (hover: hover) {
+  .gearbox button:hover,
+  .dashControls button:hover {
+    background: #404959;
+  }
 }
 .gearbox button.on {
   background: #0656a6;
@@ -630,4 +632,29 @@
     order: 1;
     flex-basis: 100%;
   }
+}
+
+.cab,
+.cab button,
+.cab canvas,
+.cab svg {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.rotatePhone {
+  position: absolute;
+  inset: 0;
+  z-index: 31;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: #101722;
+}
+.rotatePhone svg {
+  font-size: 36px;
 }

@@ -1,5 +1,6 @@
 import { levels, caps } from './renderSettings'
 import { streetView } from './streetView'
+import { enterDriveDisplay } from './phoneDisplay'
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Analytics } from '@vercel/analytics/react'
@@ -1055,6 +1056,10 @@ function App() {
   const [pendingStart, setPendingStart] = useState<{ distance?: number; retry?: Config }>()
   const start = (distance?: number) => setPendingStart({ distance })
   const displaySettings = { renderingDistance: c.renderingDistance, resolutionCap: c.resolutionCap }
+  const leaveDisplay = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => {
+    if (driving) return () => leaveDisplay.current?.()
+  }, [driving])
   const confirmStart = () => {
     if (!pendingStart) return
     if (pendingStart.retry) change({ ...pendingStart.retry, sound, zh, ...displaySettings })
@@ -1064,6 +1069,7 @@ function App() {
     setWarning('')
     setReplay(undefined)
     driveOwner.current = owner.current
+    leaveDisplay.current = enterDriveDisplay()
     setDriving(true)
   }
   function finish(data: Report) {

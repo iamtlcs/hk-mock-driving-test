@@ -31,7 +31,7 @@ The practice yards are separate, level reconstructions. The bay positions, width
 
 ## Driving
 
-For moving off (開車), moving out (駛出) and moving back in (駛入), tap the side mirror, visible blind spot and indicator in any order. Use the right side for starting and moving out, and the left for moving back. The van omits the restricted left blind spot. There is no minimum hold or signal lead time for these three checks. You can stay in overhead view. On touchscreens, tap the mirror and use the blind-spot button. In overhead view, use the mirror buttons.
+For moving off (開車), moving out (駛出) and moving back in (駛入), tap the side mirror, visible blind spot and indicator in any order. Use the right side for starting and moving out, and the left for moving back. The van does not require a left blind-spot check for scoring. There is no minimum hold or signal lead time for these three checks. You can stay in overhead view. On phones, drive in landscape. If automatic rotation is unavailable, turn the phone sideways to continue. Tap a blind-spot button for a quick glance or hold it to keep looking. Hold the mirror to enlarge it. In overhead view, use the mirror buttons.
 
 Complete the taps before the simulator scores the movement. Mirror and blind-spot checks remain valid for 5 and 4 seconds when starting, or 7 and 6 seconds when passing. Passing also accepts taps during the initial lateral movement. Junction turns have separate timing rules. These are simulator settings.
 
@@ -47,8 +47,8 @@ The [Hiace](hiace-mirrors.jpg), Echo and Prius C have a centred wheel and instru
 | B + W | Hold the bite point with gentle throttle. Release B and keep W held to pull away |
 | 1–6, N, R, P | Manual gears, neutral, reverse, automatic park. 1 selects Drive on an automatic |
 | Space, I | Handbrake, restart after stalling |
-| Q, E, X | Left, right and centre mirror |
-| Shift + Q / E | Shoulder check. The Hiace has a restricted left shoulder view |
+| Q, E, X | Left, right and centre mirror. Hold X to enlarge the centre mirror while facing forward. |
+| Shift + Q / E | Shoulder check. Both vehicles turn about 111° to either side |
 | Drag the windscreen | Look around with a mouse or touch. Release to centre. |
 | Page Up / Page Down | Look up or down. A standard gamepad’s right stick also works if its vertical axis is free. |
 | Z, C, V | Left signal, right signal, cancel |
