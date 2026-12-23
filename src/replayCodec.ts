@@ -1,18 +1,19 @@
 import type { Frame } from './sim'
 
-// Encode in blocks to avoid exceeding the browser's function argument limit.
+export const historyLimit = 10
+
 export async function packFrames(frames: Frame[]) {
   const stream = new Blob([JSON.stringify(frames)]).stream().pipeThrough(new CompressionStream('gzip'))
-  const bytes = new Uint8Array(await new Response(stream).arrayBuffer())
-  if (bytes.length > 12 * 1024 * 1024) throw new Error('Replay too large')
-  const parts = []
-  for (let i = 0; i < bytes.length; i += 32768)
-    parts.push(String.fromCharCode(...bytes.subarray(i, i + 32768)))
-  return btoa(parts.join(''))
+  const blob = await new Response(stream).blob()
+  if (blob.size > 12 * 1024 * 1024) throw new Error('Replay too large')
+  return blob.slice(0, blob.size, 'application/gzip')
 }
 
-export async function unpackFrames(encoded: string): Promise<Frame[]> {
-  const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return new Response(stream).json()
+// Inline Base64 recordings remain readable during the Storage rollout.
+export async function unpackFrames(recording: Blob | string): Promise<Frame[]> {
+  const blob =
+    typeof recording === 'string'
+      ? new Blob([Uint8Array.from(atob(recording), (c) => c.charCodeAt(0))])
+      : recording
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).json()
 }

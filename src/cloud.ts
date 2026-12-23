@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { packFrames, unpackFrames } from './replayCodec'
+import { historyLimit, packFrames, unpackFrames } from './replayCodec'
 import type { Report } from './sim'
 
 const url = import.meta.env.VITE_SUPABASE_URL
@@ -13,28 +13,31 @@ export async function listDrives(owner: string) {
     .eq('owner_id', owner)
     .order('saved_at', { ascending: false })
     .order('started_ms', { ascending: false })
-    .limit(20)
+    .limit(historyLimit)
   if (error) throw error
   return data.map((row) => ({ ...row.report, frames: [] }) as Report)
 }
 
 export async function saveDrive(owner: string, report: Report) {
   const { frames, ...summary } = report
-  const { error } = await cloud!.rpc('save_drive', {
-    expected_owner: owner,
-    summary,
-    recording: await packFrames(frames),
-  })
+  const body = new FormData()
+  body.set('owner', owner)
+  body.set('summary', JSON.stringify(summary))
+  body.set('recording', await packFrames(frames), 'replay.json.gz')
+  const { error } = await cloud!.functions.invoke('drive-replays', { body })
   if (error) throw error
 }
 
 export async function loadFrames(owner: string, when: number) {
   const { data, error } = await cloud!
     .from('drive_sessions')
-    .select('replay')
+    .select('replay_path,replay')
     .eq('owner_id', owner)
     .eq('started_ms', when)
     .single()
   if (error) throw error
-  return unpackFrames(data.replay)
+  if (!data.replay_path) return unpackFrames(data.replay)
+  const file = await cloud!.storage.from('replays').download(data.replay_path)
+  if (file.error) throw file.error
+  return unpackFrames(file.data)
 }

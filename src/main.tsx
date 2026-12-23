@@ -35,6 +35,7 @@ import '@fontsource-variable/inter/wght.css'
 import { previewEye, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
 import { ruleGuide, type Report, type Frame } from './sim'
 import { cloud, listDrives, saveDrive, loadFrames } from './cloud'
+import { historyLimit } from './replayCodec'
 import './style.css'
 const Approach = React.lazy(() => import('./Approach'))
 const DriveScreen = React.lazy(() => import('./DriveScreen'))
@@ -758,7 +759,13 @@ function App() {
     [driving, setDriving] = useState(false),
     [report, setReport] = useState<Report>(),
     [replay, setReplay] = useState<number>()
-  const [localDrives, setHistory] = useState(() => getSaved<Report[]>('history', []))
+  const [localDrives, setHistory] = useState(() => getSaved<Report[]>('history', []).slice(0, historyLimit))
+  useEffect(() => {
+    const previous = getSaved<Report[]>('history', [])
+    if (previous.length > historyLimit && save('history', previous.slice(0, historyLimit))) {
+      for (const item of previous.slice(historyLimit)) void replayStore(item.when, undefined, true)
+    }
+  }, [])
   const [filter, setFilter] = useState(''),
     [warning, setWarning] = useState('')
   const [account, setAccount] = useState<{ id: string; email?: string }>()
@@ -872,14 +879,14 @@ function App() {
       void upload(driveOwner.current, data)
       return
     }
-    const updated = [{ ...data, frames: [] }, ...localDrives].slice(0, 20)
+    const updated = [{ ...data, frames: [] }, ...localDrives].slice(0, historyLimit)
     if (!save('history', updated))
       setWarning(T('Storage full. Report available this session only.', '儲存空間不足。'))
     setHistory(updated)
     replayStore(data.when, data.frames).catch(() =>
       setWarning(T('Replay could not be saved.', '未能儲存重播。')),
     )
-    for (const item of localDrives.slice(19)) void replayStore(item.when, undefined, true)
+    for (const item of localDrives.slice(historyLimit - 1)) void replayStore(item.when, undefined, true)
   }
   if (driving || replay !== undefined)
     return (
@@ -1171,8 +1178,8 @@ function App() {
                     {account
                       ? account.email
                       : T(
-                          'Guest drives stay on this device. Sign in to save your latest 20 drives and replays across devices.',
-                          '訪客紀錄只留在本機。登入後可跨裝置儲存最近 20 次行程及重播。',
+                          'Guest drives stay on this device. Sign in to save your latest 10 drives and replays across devices.',
+                          '訪客紀錄只留在本機。登入後可跨裝置儲存最近 10 次行程及重播。',
                         )}
                   </p>
                   <button disabled={saving} onClick={signInOut}>
@@ -1202,7 +1209,7 @@ function App() {
                     <h2>{T('No drives yet', '尚未有駕駛紀錄')}</h2>
                     <p>
                       {account
-                        ? T('Your latest 20 drives will appear here.', '這裡會顯示最近 20 次行程。')
+                        ? T('Your latest 10 drives will appear here.', '這裡會顯示最近 10 次行程。')
                         : T(
                             'End a drive to save your report on this device.',
                             '結束行程後，駕駛報告會儲存在本機。',

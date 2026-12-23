@@ -13,7 +13,10 @@ test('compressed replays retain scene frames and reject damaged recordings', asy
     steer: Math.cos(i),
   }))
   const encoded = await packFrames(frames)
-  assert.ok(encoded.length > 32768)
+  assert.ok(encoded.size > 32768)
   assert.deepEqual(await unpackFrames(encoded), JSON.parse(JSON.stringify(frames)))
+  assert.equal(encoded.type, 'application/gzip')
+  const legacy = Buffer.from(await encoded.arrayBuffer()).toString('base64')
+  assert.deepEqual(await unpackFrames(legacy), JSON.parse(JSON.stringify(frames)))
   await assert.rejects(unpackFrames(encoded.slice(0, 100)))
 })

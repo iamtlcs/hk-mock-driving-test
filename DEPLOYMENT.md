@@ -54,10 +54,10 @@ To roll back, restore a known-good deployment in Vercel or revert the affected c
 ## Optional Google login and cloud history
 
 1. Verify the database region in Supabase before enabling Hodgson. Singapore (`ap-southeast-1`) is the suggested [regional option](https://supabase.com/docs/guides/platform/regions) for Hong Kong. If the project is far away, [create a replacement](https://supabase.com/kb/troubleshooting/change-project-region-eWJo5Z) and migrate any existing data and settings before switching the Vercel integration. Retain the original project for rollback.
-2. Apply [the session migration](supabase/migrations/202612220001_drive_sessions.sql) once with the project CLI using the steps below. It creates an owner-only read policy and an authenticated save function that prunes old drives in the same transaction. Each user keeps the most recent 20 saves, ordered by server time. Deleting an auth user cascades to their drives.
+2. Apply the [migrations](supabase/migrations) and deploy the replay function using the steps below. This creates an owner-only read policy and an authenticated save function that prunes old drives in the same transaction. Each user keeps the most recent 10 saves, ordered by server time. Deleting an auth user cascades to their drives.
 3. Follow the [Supabase Google setup](https://supabase.com/docs/guides/auth/social-login/auth-google). Create a Google OAuth web client with the app origin and the exact callback URL from the Supabase Google provider settings (normally `https://<project-ref>.supabase.co/auth/v1/callback`). Put the Google client ID and secret in that provider and enable it. In Supabase Auth URL Configuration, set the production Site URL and allow the exact app root URL with its trailing slash. Allow a specific localhost or preview origin only when needed.
 4. In the intended Vercel environment, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from the same target project. Vite exposes these to browsers. Keep secret keys, service role keys, database passwords and Google client secrets out of Vite. Redeploy to pick up changes. Without these variables the site runs in guest mode.
-5. Open History, sign in, finish a short drive and wait for saving to finish. Verify replay on another device, then sign out and check guest history. Guest drives remain on the original device. Cloud saves store a report (up to 1 MiB) and a gzip-compressed replay (up to 12 MiB before base64 encoding). If a save fails, retry from the report before closing it. Video downloads are generated locally.
+5. Open History, sign in, finish a short drive and wait for saving to finish. Verify replay on another device, then sign out and check guest history. Guest drives remain on the original device. Cloud saves store a report (up to 1 MiB) and a gzip-compressed replay in the private `replays` bucket (up to 12 MiB). If a save fails, retry from the report before closing it. Video downloads are generated locally.
 
 Run `npm test` for the session retention and isolation checks in local PostgreSQL via PGlite. With Chromium installed and the Vite dev server running, use `node tests/cloud-auth.mjs` for a mocked Google redirect and `node tests/replay-video.mjs` for a canvas download. These checks require no live credentials.
 
@@ -72,4 +72,19 @@ npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push --remote --dry-run
 ```
 
-Check the project and pending migrations before running `npx supabase db push --remote`. For a fresh project the expected migration is `202612220001_drive_sessions.sql`. If you already applied the SQL manually, reconcile migration history before pushing. The CLI link is local to this workspace and does not configure Vercel.
+Check the project and pending migrations before running `npx supabase db push --remote`. The storage migration immediately prunes sessions beyond the newest ten per account. If you already applied the SQL manually, reconcile migration history before pushing. The CLI link is local to this workspace and does not configure Vercel.
+
+### Deploy private replay storage
+
+After applying migrations, run these commands against the same linked project.
+
+```sh
+npx supabase functions deploy drive-replays --use-api
+node scripts/replay-worker.mjs
+```
+
+The function checks the caller’s access token through Supabase Auth. It uploads a unique service-owned gzip file and saves the report using the caller’s permissions. Downloads require an active session row owned by the reader. The function also accepts a separate scheduler token generated in Vault. Keep gateway JWT verification disabled for this function only, as configured in `supabase/config.jsonc`.
+
+Retention removes database rows and download access immediately. The hourly `collect-replays` job uses the Storage API to remove up to 500 unreferenced files older than one hour, including failed uploads and deleted accounts. Check `cron.job_run_details` and the HTTP status in `net._http_response` when troubleshooting.
+
+After deploying the web client with Storage support, run `node scripts/replay-worker.mjs --backfill`. This enables one legacy replay transfer per hourly run. The worker downloads and compares the uploaded bytes before atomically replacing the Base64 field with its path. Running the script without the flag pauses migration while keeping cleanup active. Older clients can still save inline recordings, but must refresh to read migrated ones.

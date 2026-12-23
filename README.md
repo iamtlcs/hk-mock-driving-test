@@ -25,7 +25,7 @@ Choose **Guided practice** for prompts, **Free practice** for retries or **Mock 
 
 Use **W / S** to accelerate or brake, **A / D** to steer and **Space** for the handbrake. Signal with **Z / C** and cancel with **V**. Drag the windscreen to look around or hold **Page Up** to see a [nearby traffic light](docs/broadwood-signal.webp).
 
-Press **Esc** to pause or end the drive. Reports and replays stay in your browser. See the [driving guide](docs/driving.md) for manual gears, touch controls and gamepads.
+Press **Esc** to pause or end the drive. Guest reports and replays stay in your browser. See the [driving guide](docs/driving.md) for manual gears, touch controls and gamepads.
 
 > **For familiarisation only.** Hodgson is unofficial and cannot replace professional driving lessons. The techniques shown may differ from your instructor’s teaching, and the scoring criteria may differ from those your examiner applies. A simulated score cannot predict or guarantee a pass.
 >
@@ -85,6 +85,6 @@ Trams follow the clockwise Happy Valley branch on the [Hong Kong Tramways route 
 
 ## Drive history and video clips
 
-History keeps up to 20 drives on the current device for guests. With [Google sign-in configured](DEPLOYMENT.md#optional-google-login-and-cloud-history), sign in from History to save the latest 20 drives and their replays across devices. Signing in leaves earlier guest drives on the device. Sign out to see them again.
+History keeps up to 10 drives on the current device for guests. With [Google sign-in configured](DEPLOYMENT.md#optional-google-login-and-cloud-history), sign in from History to save the latest 10 drives and their replays across devices. Signing in leaves earlier guest drives on the device. Sign out to see them again.
 
 Open a report, select **Replay**, move to the desired start time and choose **Record clip**. Keep the tab visible and choose **Stop & save** or let the replay finish. Supported browsers download a silent WebM or MP4 of the main camera in real time. The dashboard, mirrors and controls are excluded.
