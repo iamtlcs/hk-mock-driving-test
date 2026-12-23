@@ -11,7 +11,10 @@ export function signalPoles(path: Path, k: Path['controls'][number]) {
       { x: 127.1, z: 1352.58, a: k.a },
       { x: 132.71, z: 1350.64, a: k.a },
     ]
-  return [move(k, 1, -path.widthAt(k.s, -1) - 0.39)]
+  const near = move(k, 1, -path.widthAt(k.s, -1) - 0.39)
+  if (path.van && path.crossings.some((c) => c.id === 280010431 && c.stop === k.s))
+    return [near, { x: -42.45, z: 1443.74, a: -1.38 }, { x: -55.7, z: 1438.2, a: -1.83 }]
+  return [near]
 }
 
 // Both crossed tree cards must clear the whole lamp, even when the driver

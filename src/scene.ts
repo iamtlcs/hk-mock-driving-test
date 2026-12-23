@@ -893,6 +893,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   const plant = (p: Pose, size: number, mapped = false, forest = false) => {
     if (
       path.onRoad(p) ||
+      (c.van && dist(p, { x: -46, z: 1444 }) < 19) ||
       (c.van &&
         forward(start, p) > -8 &&
         forward(start, p) < 34 &&
@@ -1240,6 +1241,13 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
             z = Math.min(len, start + on)
           if (z - a < 0.01) continue
           const mid = move(p, (a + z) / 2, offset)
+          if (
+            c.van &&
+            mid.x < -39 &&
+            mid.z > 1427 &&
+            path.sideBoxes.some((box) => insideBox(mid, box.outline))
+          )
+            continue
           const boxGuide = c.van && mid.z > 1256 && mid.z < 1278 && mid.x > 144 && mid.x < 152
           surface(
             batch(mid),

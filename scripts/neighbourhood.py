@@ -68,6 +68,16 @@ def district(full, road, margins, streets, car):
             core = window.buffer(-5).intersection(near)
             merged = merged.difference(core).union(surveyed.intersection(core))
     else:
+        # At Percival Street the route corridor bridges the tram track
+        # to the refuge. Keep the complete surveyed junction and tram arm.
+        window = sh.box(-135, 1410, 6, 1610)
+        surveyed = faces(window, margins, streets)
+        core = sh.box(-58, 1434, -29, 1456)
+        merged = merged.difference(core).union(surveyed.intersection(core))
+        axis = sh.LineString([(-44.4, 1446), (-45.2, 1456), (-102.9, 1600)])
+        arm = surveyed.intersection(axis.buffer(12)).intersection(sh.box(-120, 1444, -35, 1600))
+        merged = merged.union(arm)
+        near = near.union(arm.buffer(1.6))
         # The carriageways split at the end of Leighton. The surface
         # margin has a break under the flyover. Carry the eastbound
         # lane through it using the TD 8X track into the next block.

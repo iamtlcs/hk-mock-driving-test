@@ -157,6 +157,15 @@ def approaches(key, ring, roads):
     return result
 
 
+def percival_box():
+    # Approximate January 2024 hatching between the three crossings.
+    # No TD box polygon here. Keep this visual aid out of assessment.
+    ring = np.array([[-39.55,1431.3],[-42.58,1442.78],[-49.85,1443.52],
+                     [-51.4,1440],[-55.65,1436.6],[-48.9,1427.25],[-39.55,1431.3]])
+    marking = box('percival', ring)
+    return dict(outline=marking['outline'],paint=marking['paint'])
+
+
 def main():
     target = Path(sys.argv[2])
     if not target.exists():
@@ -193,6 +202,7 @@ def main():
                      [127.45,1361.3]])
     marking = box('leighton-fork',fork)
     out['van']['sideBoxes'] = [dict(outline=marking['outline'],paint=marking['paint'])]
+    out['van']['sideBoxes'].append(percival_box())
     (SOURCE/'streets.json').write_text(json.dumps(out,separators=(',',':')))
 
 

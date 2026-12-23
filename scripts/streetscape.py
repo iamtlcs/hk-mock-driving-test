@@ -590,6 +590,8 @@ def compile_route(
         # Pavement continues behind the gate as far as the scaffold.
         pavement = pavement.union(sh.Polygon([stadium(s,x) for s,x in
             [(-6,-6),(-6,-11.7),(30,-11.7),(30,-7)]]))
+        # Pave the entire Percival refuge and both shopfront corners.
+        pavement = pavement.union(sh.box(-57,1436,-31,1456))
     if car:
         # Paved splitter (between the two zebras) and garden promenade.
         pavement = pavement.union(
@@ -615,13 +617,13 @@ def compile_route(
     crossings.sort(key=lambda c: c["s"])
     gaps = sh.union_all([sh.LineString(c["ends"]).buffer(2.3) for c in crossings])
     # Only the crossing on the itinerary has an active signal cycle and
-    # walkers. Carry the seven other surveyed stripes around the islands.
+    # walkers. Carry the other surveyed stripes around the islands.
     side_crossings = []
     if route["legs"][0]["name"] == "Stadium Path":
         for attr, line in network:
             if attr["FeatureType"] != 30 or attr["PedestrianRouteID"] == 280010496:
                 continue
-            if not sh.box(110, 1344, 155, 1377).contains(line):
+            if attr["PedestrianRouteID"] not in (280010428, 280010518) and not sh.box(110, 1344, 155, 1377).contains(line):
                 continue
             segment = line.intersection(road)
             if segment.geom_type == "LineString" and segment.length >= 4:

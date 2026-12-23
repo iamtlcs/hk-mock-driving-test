@@ -91,6 +91,8 @@ The simulation follows the clockwise Happy Valley branch shown on the [Hong Kong
 
 [Tram on Wong Nai Chung Road](tram-traffic.webp) · [Sing Woo Road signal approach](sing-woo-signal.webp)
 
+At [Leighton Road and Percival Street](percival-approach.webp), the surveyed kerbs leave a [separate pedestrian refuge](percival-right.webp) beside the tram tracks. The yellow box is a visual approximation based on the January 2024 reference and does not affect scoring.
+
 The inverted red triangle with GIVE WAY and 讓 follows the [Transport Department’s TS 102 drawing](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=23). Two rows of broken lines and a hollow triangle follow [RM 1013](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=507) and [RM 1115](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=540). These are simulated priority decisions. The individual locations and markings have not been field verified.
 
 The simulator loads nearby buildings from 439 textured [Open3Dhk models](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models) in 95 local batches. Distant buildings retain simplified geometry, also used while a batch loads or if it fails. Texture sharpness, survey dates and terrain alignment vary. Foundations bridge height differences, and the Hawthorn Garden boundary wall is set back about 1.7 m to fit the practice footway. Earlier road and crossing screenshots below predate the textured buildings.

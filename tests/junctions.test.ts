@@ -1,3 +1,5 @@
+import { trackAt } from '../src/tram'
+import { signalPoles } from '../src/signalSight'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { lineStrokes } from '../src/paint'
@@ -25,7 +27,7 @@ test('Leighton and Link junctions have distinct refuges and open connecting arms
   ]) {
     assert.ok(path.onRoad({ x, z }))
   }
-  assert.equal(path.street.sideCrossings.length, 7)
+  assert.equal(path.street.sideCrossings.filter((row) => row[0][0] > 110).length, 7)
   for (const [s, kind] of [
     [375, 'give'],
     [484, 'light'],
@@ -149,4 +151,19 @@ test('fork traffic waits for its own green and clears the islands without mounti
           assert.ok(path.onRoad(move(a, z, x)), a.kind + ' at ' + a.x + ',' + a.z)
     }
   }
+})
+
+test('Percival Street refuge leaves both tram rails and the full tram body clear', () => {
+  const crossing = path.crossings.find((c) => c.id === 280010431)!
+  const light = path.controls.find((k) => k.s === crossing.stop)!
+  const poles = signalPoles(path, light)
+  assert.equal(poles.length, 3)
+  for (const pole of poles) assert.ok(!path.onRoad(pole))
+  assert.ok(!path.onRoad({ x: -41, z: 1445 }))
+  assert.equal(path.street.sideCrossings.filter((row) => row[0][0] < 0).length, 2)
+  for (let s = 1; s <= 195; s += 0.5)
+    for (const side of [-1, 0, 1]) assert.ok(path.onRoad(move(trackAt(s), 0, side)), String(s))
+  const box = path.sideBoxes.find((b) => insideBox({ x: -46, z: 1436 }, b.outline))!
+  assert.ok(box.paint.length)
+  for (const [x, z] of box.outline) assert.ok(path.onRoad({ x, z }))
 })
