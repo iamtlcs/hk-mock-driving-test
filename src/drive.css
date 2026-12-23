@@ -344,37 +344,69 @@
   display: none;
 }
 @media (pointer: coarse), (max-width: 900px) {
+  .cab {
+    --pedal-height: clamp(52px, 15dvh, 68px);
+    --control-bottom: calc(var(--pedal-height) + 12px);
+    --check-bottom: max(calc(var(--control-bottom) + 56px), 29dvh);
+    --gear-size: clamp(32px, 5.3vw, 48px);
+    --edge-left: max(8px, env(safe-area-inset-left));
+    --edge-right: max(8px, env(safe-area-inset-right));
+  }
   .touch {
     display: flex;
     gap: 7px;
     position: absolute;
     bottom: 5px;
     width: 100%;
-    padding: 0 8px;
+    padding: 0 var(--edge-right) 0 var(--edge-left);
   }
   .touch div {
     flex: 1;
   }
   .touch button {
     background: #242a38e8;
-    padding: 10px;
+    min-width: clamp(66px, 10vw, 100px);
+    min-height: var(--pedal-height);
+    font-size: clamp(15px, 2vw, 18px);
+    padding: 8px;
+  }
+  .touch svg {
+    font-size: 22px;
+  }
+  .dashControls {
+    left: var(--edge-left);
+  }
+  .gearbox {
+    right: var(--edge-right);
     border: 1px solid #ffffff24;
   }
   .dashControls,
   .gearbox {
-    bottom: 61px;
+    bottom: var(--control-bottom);
     gap: 3px;
     padding: 3px;
   }
   .gearbox button,
   .dashControls button {
     padding: 5px;
-    min-width: 26px;
-    min-height: 32px;
-    font-size: 12px;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  /* Reserve space for up to eight manual gears beside the instruments. */
+  .gearbox:has(:nth-child(7)) button {
+    min-width: var(--gear-size);
+  }
+  .gearbox:has(:nth-child(7)) ~ .speed {
+    left: min(50%, calc(100% - var(--edge-right) - 8 * var(--gear-size) - 107px));
+  }
+  .speed > button {
+    min-width: 40px;
+    min-height: 40px;
   }
   .speed {
-    bottom: 62px;
+    bottom: var(--control-bottom);
+    font-size: 17px;
     gap: 5px;
     width: 145px;
     padding: 3px;
@@ -407,12 +439,12 @@
     padding: 2px;
   }
   .tools .icon {
-    width: 32px;
-    height: 32px;
+    width: 42px;
+    height: 42px;
   }
   .mini {
     width: 93px;
-    top: 60px;
+    top: 64px;
     right: 8px;
   }
   .mini small {
@@ -432,8 +464,8 @@
   }
   .mleft,
   .mright {
-    bottom: 38%;
-    height: 19%;
+    bottom: calc(var(--check-bottom) + 48px);
+    height: clamp(44px, 16dvh, 90px);
   }
   .touch button:active {
     background: #0656a6;
@@ -441,7 +473,11 @@
 }
 @media (max-width: 650px) {
   .speed {
-    bottom: 109px;
+    width: 128px;
+    gap: 2px;
+  }
+  .gearbox:has(:nth-child(7)) ~ .speed {
+    left: min(50%, calc(100% - var(--edge-right) - 8 * var(--gear-size) - 92px));
   }
   .gearbox {
     right: 4px;
@@ -471,7 +507,7 @@
     height: 10%;
   }
   .touch button {
-    font-size: 11px;
+    font-size: 14px;
   }
   .dashControls button {
     gap: 2px;
@@ -532,7 +568,7 @@
   }
   .touch button {
     padding: 5px;
-    min-width: 32px;
+    min-width: 60px;
   }
   .gearbox,
   .dashControls {
@@ -541,7 +577,7 @@
   .gearbox button,
   .dashControls button {
     padding: 3px;
-    min-width: 22px;
+    min-width: 38px;
   }
 }
 @media (orientation: portrait) {
@@ -601,7 +637,7 @@
   .checkButtons {
     display: flex;
     position: absolute;
-    bottom: max(107px, calc(38% - 36px));
+    bottom: var(--check-bottom);
     gap: 4px;
   }
   .checkButtons.left {
@@ -613,9 +649,9 @@
   .checkButtons button {
     background: #242a38ed;
     color: white;
-    font-size: 11px;
-    padding: 6px;
-    min-height: 34px;
+    font-size: 14px;
+    padding: 8px 12px;
+    min-height: 44px;
     border-radius: 8px;
   }
   .checkButtons button:active {
@@ -657,4 +693,17 @@
 }
 .rotatePhone svg {
   font-size: 36px;
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .checkButtons.left {
+    left: var(--edge-left);
+  }
+  .checkButtons.right {
+    right: var(--edge-right);
+  }
+  .mini:not(.yardMap) {
+    top: 62px;
+    right: 18%;
+    width: clamp(68px, 10vw, 92px);
+  }
 }
