@@ -20,7 +20,7 @@ async function migrateOne() {
   const { data, error } = await admin
     .from('drive_sessions')
     .select('owner_id,started_ms,replay')
-    .is('replay_path', null)
+    .not('replay', 'is', null)
     .order('saved_at')
     .limit(1)
     .maybeSingle()
@@ -40,7 +40,7 @@ async function migrateOne() {
     .update({ replay_path: path, replay: null })
     .eq('owner_id', data.owner_id)
     .eq('started_ms', data.started_ms)
-    .is('replay_path', null)
+    .not('replay', 'is', null)
   if (update.error) throw update.error
 }
 

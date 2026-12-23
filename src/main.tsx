@@ -34,7 +34,7 @@ import {
 import '@fontsource-variable/inter/wght.css'
 import { previewEye, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
 import { ruleGuide, type Report, type Frame } from './sim'
-import { cloud, listDrives, saveDrive, loadFrames } from './cloud'
+import { cloud, listDrives, saveDrive, loadFrames, type HistoryEntry } from './cloud'
 import { historyLimit } from './replayCodec'
 import './style.css'
 const Approach = React.lazy(() => import('./Approach'))
@@ -696,7 +696,55 @@ function PracticeDisclaimer({ zh }: { zh: boolean }) {
   )
 }
 const readingSeconds = 3
-function DisclaimerCheck({ zh, onConfirm }: { zh: boolean; onConfirm: () => void }) {
+function GraphicsNotice({ zh }: { zh: boolean }) {
+  return (
+    <p>
+      {zh
+        ? '駕駛需要 WebGL 2。建議開啟瀏覽器的硬件加速，讓駕駛和重播更流暢。'
+        : 'Driving requires WebGL 2. Enable browser hardware acceleration for smoother driving and replays.'}
+    </p>
+  )
+}
+
+function RetentionNotice({ zh, signedIn }: { zh: boolean; signedIn: boolean }) {
+  if (signedIn)
+    return (
+      <p>
+        <strong>{zh ? '雲端紀錄' : 'Cloud history'}</strong>
+        {zh
+          ? '最多保留最近 10 份報告（15 日）及 3 段重播（7 日）。超出上限時，最舊的紀錄會提早被取代。'
+          : ' keeps the latest 10 reports for up to 15 days and the latest 3 replays for up to 7 days. New drives can replace older ones sooner.'}
+      </p>
+    )
+  return (
+    <p>
+      <strong>{zh ? '訪客紀錄' : 'Guest history'}</strong>
+      {zh
+        ? '只在本機保留最近 10 份報告及重播，不設期限。清除網站資料會刪除紀錄，登入後亦不會上傳。'
+        : ' keeps the latest 10 reports and replays on this device with no time limit. Clearing site data removes them. Signing in leaves them on this device.'}
+    </p>
+  )
+}
+
+function VideoNotice({ zh }: { zh: boolean }) {
+  return (
+    <p>
+      {zh
+        ? '想保留影片？請在重播到期或被取代前開啟「重播」，按「錄影」，再按「停止並儲存」。'
+        : 'To keep a video, open Replay, choose Record clip, then Stop & save before the replay expires or is replaced.'}
+    </p>
+  )
+}
+
+function DisclaimerCheck({
+  zh,
+  signedIn,
+  onConfirm,
+}: {
+  zh: boolean
+  signedIn: boolean
+  onConfirm: () => void
+}) {
   const [seconds, setSeconds] = useState(readingSeconds)
   const [checked, setChecked] = useState(false)
   useEffect(() => {
@@ -716,6 +764,8 @@ function DisclaimerCheck({ zh, onConfirm }: { zh: boolean; onConfirm: () => void
   }, [seconds])
   return (
     <>
+      <GraphicsNotice zh={zh} />
+      <RetentionNotice zh={zh} signedIn={signedIn} />
       <PracticeDisclaimer zh={zh} />
       <label className="noticeCheck">
         <input
@@ -759,7 +809,9 @@ function App() {
     [driving, setDriving] = useState(false),
     [report, setReport] = useState<Report>(),
     [replay, setReplay] = useState<number>()
-  const [localDrives, setHistory] = useState(() => getSaved<Report[]>('history', []).slice(0, historyLimit))
+  const [localDrives, setHistory] = useState(() =>
+    getSaved<Report[]>('history', []).slice(0, historyLimit),
+  )
   useEffect(() => {
     const previous = getSaved<Report[]>('history', [])
     if (previous.length > historyLimit && save('history', previous.slice(0, historyLimit))) {
@@ -771,11 +823,20 @@ function App() {
   const [account, setAccount] = useState<{ id: string; email?: string }>()
   const owner = useRef<string | undefined>(undefined)
   const driveOwner = useRef<string | undefined>(undefined)
-  const [remote, setRemote] = useState<Report[]>([])
+  const [remote, setRemote] = useState<HistoryEntry[]>([])
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
   const [cloudError, setCloudError] = useState(false)
-  const history = account ? remote : localDrives
+  const history: HistoryEntry[] = account ? remote : localDrives
+  const expiryDate = (date: string) =>
+    new Date(date).toLocaleString(zh ? 'zh-HK' : 'en-HK', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  const reportOnly = (h: HistoryEntry) =>
+    !!account && (!h.replayUntil || Date.parse(h.replayUntil) <= Date.now())
   useEffect(() => {
     if (!cloud) return
     const { data } = cloud.auth.onAuthStateChange((_event, session) => {
@@ -919,8 +980,7 @@ function App() {
       <div className="hero">
         <header className="nav wrap">
           <div className="brand">
-            <img src={import.meta.env.BASE_URL + 'learner.svg'} alt="學" />
-            神<span>Hodgson</span>
+            <img src={import.meta.env.BASE_URL + 'learner.svg'} alt="學" />神<span>Hodgson</span>
           </div>
           <nav>
             <button className="active" aria-current="page" onClick={() => open('')}>
@@ -1172,20 +1232,25 @@ function App() {
           )}
           {modal === 'history' && (
             <>
+              {!account && <RetentionNotice zh={zh} signedIn={false} />}
               {cloud && (
-                <div className="account">
-                  <p>
-                    {account
-                      ? account.email
-                      : T(
-                          'Guest drives stay on this device. Sign in to save your latest 10 drives and replays across devices.',
-                          '訪客紀錄只留在本機。登入後可跨裝置儲存最近 10 次行程及重播。',
-                        )}
-                  </p>
-                  <button disabled={saving} onClick={signInOut}>
-                    {account ? T('Sign out', '登出') : T('Sign in with Google', '使用 Google 登入')}
-                  </button>
-                </div>
+                <>
+                  <RetentionNotice zh={zh} signedIn />
+                  <VideoNotice zh={zh} />
+                  <div className="account">
+                    <p>
+                      {account
+                        ? account.email
+                        : T(
+                            'Google shares your email and basic profile (name and photo) with Supabase Auth. Hodgson displays your email and uses your account ID to sync drives. We request no Gmail, Drive or contacts access.',
+                            'Google 會向 Supabase Auth 提供電郵及基本個人資料（姓名和相片）。學神會顯示電郵，並以帳戶識別碼同步行程，不會要求讀取 Gmail、雲端硬碟或通訊錄。',
+                          )}
+                    </p>
+                    <button disabled={saving} onClick={signInOut}>
+                      {account ? T('Sign out', '登出') : T('Sign in with Google', '使用 Google 登入')}
+                    </button>
+                  </div>
+                </>
               )}
               {cloudError && (
                 <p role="alert">
@@ -1226,6 +1291,17 @@ function App() {
                     onClick={async () => {
                       setWarning('')
                       setCloudError(false)
+                      if (reportOnly(h)) {
+                        setWarning(
+                          T(
+                            'Report only. This replay is no longer saved.',
+                            '只保留報告，重播已不再儲存。',
+                          ),
+                        )
+                        setReport({ ...h, frames: [] })
+                        open('report')
+                        return
+                      }
                       let frames: Frame[] = []
                       try {
                         frames =
@@ -1244,6 +1320,16 @@ function App() {
                       <small>
                         {new Date(h.when).toLocaleString()} · {clock(h.time)}
                       </small>
+                      {account && h.reportUntil && (
+                        <small>
+                          {reportOnly(h)
+                            ? T('Report only', '只保留報告')
+                            : T('Replay until ', '重播至 ') + expiryDate(h.replayUntil!)}
+                          {' · '}
+                          {T('Report until ', '報告至 ')}
+                          {expiryDate(h.reportUntil)}
+                        </small>
+                      )}
                     </span>
                     <Status r={h} zh={zh} />
                     <ChevronRight />
@@ -1305,6 +1391,7 @@ function App() {
                 </a>{' '}
                 · {T('Practice estimate only', '只供練習參考')}
               </p>
+              {!!report.frames.length && <VideoNotice zh={zh} />}
               <div className="tabs">
                 {!!report.frames.length && (
                   <button className="chosen" onClick={() => setReplay(0)}>
@@ -1327,6 +1414,7 @@ function App() {
             <>
               <h2>學神 Hodgson</h2>
               <PracticeDisclaimer zh={zh} />
+              <GraphicsNotice zh={zh} />
               <p>
                 {T(
                   'Street layouts are simplified. Route instructions, signal timings and vehicle dimensions are estimates.',
@@ -1410,7 +1498,7 @@ function App() {
       )}
       {pendingStart && (
         <Modal title={T('Before you drive', '開始駕駛前')} close={() => setPendingStart(undefined)}>
-          <DisclaimerCheck zh={zh} onConfirm={confirmStart} />
+          <DisclaimerCheck zh={zh} signedIn={!!account} onConfirm={confirmStart} />
         </Modal>
       )}
     </main>

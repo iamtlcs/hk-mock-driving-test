@@ -63,6 +63,46 @@ await assert.rejects(attach(b, 22, path))
 assert.deepEqual(await files(), [])
 await db.exec(`reset role;update storage.objects set created_at=now()-interval '2 hours'`)
 assert.deepEqual((await db.query('select public.stale_replays()')).rows, [])
+await db.exec(`create schema cron;
+create function cron.schedule(text,text,text) returns int language sql as $$select 1$$;`)
+await db.exec(readFileSync('supabase/migrations/202612230003_drive_expiry.sql', 'utf8'))
+await db.exec(`set role authenticated;set test.uid='${a}'`)
+const replayCount = async () =>
+  (
+    await db.query(
+      'select count(*)::int as n from public.drive_sessions where replay_expires_at is not null',
+    )
+  ).rows[0].n
+assert.equal(await replayCount(), 3)
+assert.deepEqual(await files(), [{ name: path }])
+await assert.rejects(db.query('select public.expire_drives()'))
+for (const i of [23, 24, 25]) await save(a, i)
+assert.equal((await rows()).length, 10)
+assert.equal(await replayCount(), 3)
+assert.ok((await rows()).includes(22))
+assert.deepEqual(await files(), [])
+await db.exec(`reset role;
+insert into storage.objects(bucket_id,name) values ('replays','${a}/ttl.json.gz');
+set role authenticated;`)
+await attach(a, 26, a + '/ttl.json.gz')
+assert.equal((await files()).length, 1)
+assert.equal(
+  (
+    await db.query(`select count(*)::int as n from public.drive_sessions
+where replay_expires_at=saved_at+interval '7 days' and report_expires_at=saved_at+interval '15 days'`)
+  ).rows[0].n,
+  3,
+)
+await db.exec(`reset role;
+update public.drive_sessions set replay_expires_at=now() where started_ms=26;
+update public.drive_sessions set report_expires_at=now() where started_ms=17;
+set role authenticated;`)
+assert.deepEqual(await files(), [])
+assert.equal((await rows()).length, 9)
+assert.ok((await rows()).includes(26))
+await db.exec('reset role;select public.expire_drives()')
+assert.equal(await replayCount(), 3) // two remaining for A and one for B
+assert.equal((await rows()).length, 10)
 await db.exec(`delete from auth.users where id='${a}'`)
 assert.deepEqual((await db.query('select public.stale_replays()')).rows, [{ stale_replays: path }])
 assert.deepEqual(await rows(), [1])

@@ -1,6 +1,6 @@
 # 學神 Hodgson
 
-Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity Web** for the street view, mirrors and vehicle physics. The interface is available in English and Traditional Chinese.
+Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity Web** for the street view, mirrors and vehicle physics. Driving requires WebGL 2. Enable browser hardware acceleration for smoother driving. The interface is available in English and Traditional Chinese.
 
 | Vehicle | Practice area | Transmission |
 | --- | --- | --- |
@@ -85,6 +85,8 @@ Trams follow the clockwise Happy Valley branch on the [Hong Kong Tramways route 
 
 ## Drive history and video clips
 
-History keeps up to 10 drives on the current device for guests. With [Google sign-in configured](DEPLOYMENT.md#optional-google-login-and-cloud-history), sign in from History to save the latest 10 drives and their replays across devices. Signing in leaves earlier guest drives on the device. Sign out to see them again.
+Guests keep 10 reports with full replays on this device until replaced or site data is cleared. Signing in leaves guest drives on the device. Sign out to see them again.
+
+With [Google sign-in configured](DEPLOYMENT.md#optional-google-login-and-cloud-history), cloud history retains the latest 10 reports for up to 15 days and the latest 3 replays for up to 7 days. Each limit applies across both routes. Save a video before the replay expires or a new drive replaces it.
 
 Open a report, select **Replay**, move to the desired start time and choose **Record clip**. Keep the tab visible and choose **Stop & save** or let the replay finish. Supported browsers download a silent WebM or MP4 of the main camera in real time. The dashboard, mirrors and controls are excluded.

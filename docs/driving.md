@@ -8,7 +8,9 @@
 - Choose the vehicle class, transmission and mode. **Route & parking** opens the local map and switches the practice yard on or off. Mock test starts with the yard by default. **Esc** opens the pause menu, including checkpoint recovery and **End drive & view report**.
 - Class 2 manual and automatic use Hiace reference dimensions at So Kon Po. Class 1 uses an Echo manual or a Prius C automatic in Happy Valley. The model names describe reference vehicles, with approximate physics and illustrations. See the course listings from [Hung Chun](https://www.hungchun.com/私家車/) and [Tak On](https://www.driving.com.hk/primary-vehicles).
 - Guided mode gives situational prompts. Free practice allows retries and omits coaching prompts. Mock test hides coaching, keeps the overhead camera for replay, and stores the assessment at the end. Navigation speech uses installed browser voices, preferring Cantonese. Text remains available without voice support.
-- The browser stores preferences and the last 10 reports locally. IndexedDB holds sampled replays. Clearing site data removes these records. Replays use the current map geometry.
+- Guests keep the latest 10 reports and replays locally with no time limit. IndexedDB holds sampled replays. Clearing site data removes these records. Replays use the current map geometry.
+- Google sign-in shares your email and basic profile with Supabase Auth. Hodgson uses your account ID to sync drives and displays your email. No Gmail, contacts or Google Drive access is requested.
+- Cloud history keeps up to 10 reports for 15 days and 3 replays for 7 days from saving. A new drive can replace a replay before its expiry date. To keep a video, open **Replay**, choose **Record clip**, then **Stop & save**. Reports remain readable after their replays expire.
 - Desktop is the primary input target. Touch controls are experimental. For a wheel, use **Controls → Controller** to map axes exposed by the browser. Hardware compatibility and force feedback are not guaranteed.
 
 ## Practise the test centre manoeuvres
