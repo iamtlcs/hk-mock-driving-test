@@ -172,10 +172,21 @@ try {
       return data.some((v, i) => i % 4 !== 3 && v > 0)
     })
     if (!car && !manual) {
+      const mirror = page.locator('.mback')
+      const normal = await mirror.boundingBox()
       await page.keyboard.down('x')
       await page.locator('.cab.back').waitFor()
       await page.getByText('Checking rear-view mirror').waitFor()
+      await page.waitForFunction(
+        (width) => document.querySelector('.mback').getBoundingClientRect().width > width * 1.5,
+        normal.width,
+      )
+      assert.equal(await page.locator('.cockpit').evaluate((c) => getComputedStyle(c).transform), 'none')
       await page.keyboard.up('x')
+      await page.waitForFunction(
+        (width) => document.querySelector('.mback').getBoundingClientRect().width === width,
+        normal.width,
+      )
     }
     if (car && !manual) {
       await page.keyboard.press('m')
@@ -186,7 +197,13 @@ try {
     await page.keyboard.press('c')
     await page.keyboard.down('e')
     await page.waitForTimeout(550)
+    await page.waitForFunction(
+      () => document.querySelector('.wheel').getBoundingClientRect().right < innerWidth / 2,
+    )
     await page.keyboard.up('e')
+    await page.waitForFunction(
+      () => getComputedStyle(document.querySelector('.cockpit')).transform === 'none',
+    )
     await page.keyboard.down('Shift')
     await page.waitForTimeout(450)
     await page.keyboard.press('r')

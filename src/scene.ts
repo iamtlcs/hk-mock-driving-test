@@ -688,6 +688,10 @@ export type Cameras = {
   right: HTMLCanvasElement
   back: HTMLCanvasElement
 }
+export function driverFov(ratio: number) {
+  return Math.max(0.82, Math.min(1.47, 1.5 / ratio))
+}
+
 export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   const scene = new Geometry()
   const path = route(c)
@@ -1894,7 +1898,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       const roll = Math.atan(lateral * forward - longitudinal * right)
       camera.position.set(point.x, g + (reverse ? 1.35 : v.eye), point.z)
       camera.rotation.set(pitch + (reverse ? 0.37 : i ? 0.095 : 0.048) - up, yaw, roll)
-      camera.fov = i ? (reverse ? 0.98 : 0.53) : Math.max(0.82, Math.min(1.47, 1.5 / ratio))
+      camera.fov = i ? (reverse ? 0.98 : 0.53) : driverFov(ratio)
       if (i === 0 && overhead) {
         const focus = preview ? move(pos, 10) : pos
         camera.position.set(focus.x, g + 27, focus.z)

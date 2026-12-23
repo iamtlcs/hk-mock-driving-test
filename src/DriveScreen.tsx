@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { Session, type View, type Frame, type Report } from './sim'
 import { type Config, clamp, vehicle, area, yardLayout } from './world'
-import { createScene } from './scene'
+import { createScene, driverFov } from './scene'
 import { RenderSettings, Controls, Modal, ElevationMap, RouteMap, readMap, clock } from './main'
 
 import './drive.css'
@@ -382,9 +382,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       const yaw = {
         left: -0.67,
         right: 0.67,
-        leftBlind: c.van ? -0.85 : -1.94,
+        leftBlind: -1.94,
         rightBlind: 1.94,
-        back: s.look < 0 ? -Math.PI : Math.PI,
+        back: 0, // Enlarge the centre mirror while facing the windscreen.
         front: flags.drag?.yaw ?? 0,
       }[view]
       // Ignore vertical pedal inputs on wheels and remapped controllers.
@@ -399,7 +399,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       s.lookUp = pitch.step(s.lookUp, target, elapsed, dragging)
       if (view === 'front' && Math.abs(yaw) > 0.53)
         view = yaw > 0 ? (yaw > 1.5 ? 'rightBlind' : 'right') : yaw < -1.5 ? 'leftBlind' : 'left'
-      s.observe(initialView)
+      s.observe(view)
       s.view = view
       s.look = turn.step(s.look, yaw, elapsed, dragging)
     }
@@ -450,12 +450,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       }
       if (!paused || !lastRender) {
         const frame = current()
-        graphics.draw(
-          replay && c.van && frame.look === -1.94 ? { ...frame, look: -0.85 } : frame,
-          flags.overhead,
-          false,
-          flags.settings,
-        )
+        graphics.draw(frame, flags.overhead, false, flags.settings)
         lastRender = now
         refresh()
       }
@@ -472,6 +467,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   const f = current(),
     d = s.drive,
     panel = s.blocked ? 'blocked' : s.yard && s.yardStep === 2 ? 'parked' : overlay
+  // Project the cockpit around the driver's eye using the same lens as the road.
+  // Only head motion changes this projection. Steering still rotates the wheel locally.
+  const up = f.lookUp ?? 0
+  const height = Math.max(1, window.innerHeight)
+  const focal = height / (2 * Math.tan(driverFov(Math.max(0.8, window.innerWidth / height)) / 2))
+  const cockpit =
+    f.look || up
+      ? {
+          transform: `perspective(${focal}px) translateZ(${focal}px) rotateX(${up}rad) rotateY(${f.look}rad) translateZ(-${focal}px)`,
+          opacity: clamp((1.3 - Math.abs(f.look)) / 0.55, 0, 1),
+        }
+      : undefined
   const blink = Math.floor(f.time * 2.5) % 2 === 0
   const hold = (k: string) => ({
     onPointerDown: (e: React.PointerEvent) => {
@@ -526,14 +533,14 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           const drag = flags.drag
           if (!drag || drag.id !== e.pointerId) return
           const sensitivity = 4 / clamp(e.currentTarget.clientHeight, 360, 850)
-          drag.yaw = clamp((e.clientX - drag.x) * sensitivity, c.van ? -1.5 : -2.3, 2.3)
+          drag.yaw = clamp((e.clientX - drag.x) * sensitivity, -2.3, 2.3)
           drag.up = (drag.y - e.clientY) * sensitivity
         }}
         onLostPointerCapture={(e) => {
           if (flags.drag?.id === e.pointerId) flags.drag = null
         }}
       />
-      <div className="cockpit">
+      <div className="cockpit" style={cockpit}>
         <div className="post l" />
         <div className="post r" />
         <div className="dash" />
@@ -637,20 +644,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           {hint && <div className="guide">{hint}</div>}
           {s.view !== 'front' && (
             <div className="lookText">
-              {s.view === 'leftBlind' && c.van
-                ? T('Restricted left view · use side mirror', '左側視野受限 · 請用側鏡')
-                : T(
-                    s.view === 'back'
-                      ? 'Checking rear-view mirror'
-                      : 'Checking ' + s.view.replace('Blind', ' blind spot'),
-                    {
-                      left: '左鏡',
-                      right: '右鏡',
-                      leftBlind: '左盲點',
-                      rightBlind: '右盲點',
-                      back: '倒後鏡',
-                    }[s.view],
-                  )}
+              {T(
+                s.view === 'back'
+                  ? 'Checking rear-view mirror'
+                  : 'Checking ' + s.view.replace('Blind', ' blind spot'),
+                {
+                  left: '左鏡',
+                  right: '右鏡',
+                  leftBlind: '左盲點',
+                  rightBlind: '右盲點',
+                  back: '倒後鏡',
+                }[s.view],
+              )}
             </div>
           )}
           <div className="dashControls">
