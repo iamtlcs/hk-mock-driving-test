@@ -742,7 +742,11 @@ function DisclaimerCheck({ zh, onConfirm }: { zh: boolean; onConfirm: () => void
   )
 }
 function App() {
-  const [c, setC] = useState(() => ({ ...defaults, ...getSaved<Partial<Config>>('prefs', {}) }))
+  const [c, setC] = useState(() => ({
+    ...defaults,
+    zh: /^zh-(?:HK|TW|Hant)(?:-|$)/i.test(navigator.language),
+    ...getSaved<Partial<Config>>('prefs', {}),
+  }))
   const { zh, manual, van, sound } = c,
     T = (a: string, b: string) => (zh ? b : a),
     v = vehicle(c),
