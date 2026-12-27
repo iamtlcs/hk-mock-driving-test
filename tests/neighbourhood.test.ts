@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { insideBox, move, routes, type Pose } from '../src/world'
 import { broadwood } from '../src/broadwood'
 import geometry from '../src/streetMeshes.json'
+import infill from '../src/streetInfill.json'
 
 const valley = routes.find((p) => !p.van)!
 
@@ -30,6 +31,19 @@ test('the Blue Pool crossing arms have a raised island between them', () => {
 
 for (const path of routes) {
   const key = path.van ? 'van' : 'car'
+  test(key + ' keeps additional building footprints off the road and paint on the road', () => {
+    const { buildings, marks } = infill[key]
+    assert.ok(buildings.length > 0 && marks.length > 0)
+    for (const [roof, ring] of buildings as [number, number[][]][]) {
+      assert.ok(roof > 0 && ring.length >= 4)
+      assert.deepEqual(ring[0], ring.at(-1))
+      for (const [x, z] of ring) assert.ok(!path.onRoad({ x, z }))
+    }
+    for (const [, line] of marks as [number, number[][]][]) {
+      assert.ok(line.length >= 2)
+      for (const [x, z] of line) assert.ok(path.onRoad({ x, z }))
+    }
+  })
   test(key + ' has road, building and slope geometry beyond the practice corridor', () => {
     const g = geometry[key]
     const distant = ([x, z]: number[]) => path.nearest({ x, z }).d > 175
