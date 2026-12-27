@@ -50,7 +50,7 @@ Complete the taps before the simulator scores the movement. Mirror and blind-spo
 
 On the return to the test centre, slow down as the remaining distance counts down. When the flag and **Stop here to finish** appear, stop on the road to open the drive report. The finish area starts 10 m before the route endpoint and extends up to 12 m beyond it, limited by the mapped road. To end a drive early, press **Esc** and choose **End drive & view report**.
 
-In the cockpit, press **Q** to look towards the [left door mirror](preview/left-mirror.jpg), **E** for the [right door mirror](preview/right-mirror.jpg) or **X** for the [centre mirror](preview/rear-mirror.jpg). The camera turns and zooms in, then settles back when you release. Selecting **R** opens a separate reversing camera with parking guides. It moves out of the way during a mirror or shoulder check.
+In the cockpit, press **Q** to look towards the [left door mirror](preview/left-mirror.jpg), **E** for the [right door mirror](preview/right-mirror.jpg) or **X** for the [centre mirror](preview/rear-mirror.jpg). The driver turns a little farther towards the passenger side. The door mirrors stay to either side, and a glance up brings the centre mirror into view. Release to look ahead. On phones the mini-map hides during right mirror checks to keep the glass clear. Selecting **R** opens a separate reversing camera with parking guides. It moves out of the way during a mirror or shoulder check.
 
 | Input | Action |
 | --- | --- |

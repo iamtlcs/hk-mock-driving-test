@@ -175,7 +175,7 @@ try {
       await page.keyboard.down('x')
       await page.getByText('Checking rear-view mirror').waitFor()
       await page.waitForFunction(
-        () => Number(document.querySelector('canvas.front').dataset.yaw) < -0.28,
+        () => Number(document.querySelector('canvas.front').dataset.yaw) < -0.045,
       )
       await page.keyboard.up('x')
       await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
@@ -189,7 +189,7 @@ try {
     await page.keyboard.press('c')
     await page.keyboard.down('e')
     await page.waitForTimeout(550)
-    await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) > 0.65)
+    await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) > 0.37)
     await page.keyboard.up('e')
     await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
     await page.keyboard.down('Shift')

@@ -57,27 +57,35 @@ try {
     const initial = await page.evaluate(() => window.rig)
     await page.screenshot({ path: 'test-results/rig-' + mode + '.png' })
     if (mode === 'car') await page.screenshot({ path: 'test-results/cockpit.jpg', quality: 92 })
-    for (const [key, yaw, pitch] of [
-      ['q', -1.2, -0.06],
-      ['e', 0.85, -0.1],
-      ['x', -0.28, 0.28],
+    for (const [key, yaw, pitch, u, v] of [
+      ['q', -0.6, -0.07, 0.15, 0.5],
+      ['e', 0.39, -0.11, 0.82, 0.5],
+      ['x', -0.048, 0.068, 0.39, 0.28],
     ]) {
       await page.keyboard.down(key)
       await page.waitForFunction(
         ([yaw, pitch]) => {
           const [, x, y] = window.rig.slice(12, 15)
-          return x / yaw > 1 && y / pitch > 1 && window.rig[21] > 1.3
+          return x / yaw > 1 && y / pitch > 1 && window.rig[21] > 1.08
         },
         [yaw, pitch],
       )
       await page.waitForTimeout(200)
-      // Sample the centre of the glass. An empty render texture, opaque
+      const rig = await page.evaluate(() => window.rig)
+      assert.ok(Math.abs(rig[13] - yaw) < 0.08 && Math.abs(rig[14] - pitch) < 0.03)
+      assert.ok(rig[21] < 1.2)
+      // Sample the off-centre glass. An empty render texture, opaque
       // placeholder or solid arm across the lens must not pass the check.
-      const shades = await page.locator('canvas.front').evaluate((c) => {
-        const pixels = c.getContext('2d').getImageData(c.width / 2 - 60, c.height / 2 - 32, 120, 64).data
-        return new Set(pixels.filter((_, i) => i % 4 === 1)).size
-      })
-      assert.ok(shades > 10, key + ' lens appears empty')
+      const shades = await page.locator('canvas.front').evaluate(
+        (c, [u, v]) => {
+          const pixels = c
+            .getContext('2d')
+            .getImageData(c.width * u - 20, c.height * v - 17, 40, 34).data
+          return new Set(pixels.filter((_, i) => i % 4 === 1)).size
+        },
+        [u, v],
+      )
+      assert.ok(shades > 5, key + ' lens appears empty')
       assert.deepEqual(await page.evaluate(() => window.rig.slice(0, 13)), initial.slice(0, 13))
       await page.screenshot({ path: 'test-results/mirror-' + key + '-' + mode + '.jpg', quality: 94 })
       await page.keyboard.up(key)
@@ -86,7 +94,7 @@ try {
       )
     }
     await page.keyboard.press('x')
-    await page.waitForFunction(() => window.rig[21] > 1.45 && window.rig[14] > 0.18)
+    await page.waitForFunction(() => window.rig[21] > 1.06 && window.rig[14] > 0.05)
     await page.waitForFunction(() => window.rig[21] === 1 && window.rig[14] === 0)
     await page.mouse.move(620, 330)
     await page.mouse.down()

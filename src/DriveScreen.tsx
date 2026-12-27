@@ -380,12 +380,12 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     const turn = new HeadTurn()
     const pitch = new HeadTurn()
     const focus = new HeadTurn()
-    // Aim at the physical glass in MountedMirrors. The passenger wing is
-    // farther from the driver, so it needs more magnification.
+    // Drivers move their eyes as well as their heads. Keep the road ahead
+    // in the windscreen and leave the glass towards its own edge of the view.
     const mirrors = {
-      left: { yaw: c.van ? -1.26 : -1.22, pitch: -0.07, zoom: 2.1 },
-      right: { yaw: c.van ? 0.915 : 0.865, pitch: -0.12, zoom: 1.45 },
-      back: { yaw: c.van ? -0.32 : -0.29, pitch: 0.29, zoom: 1.72 },
+      left: { yaw: c.van ? -0.665 : -0.625, pitch: -0.078, zoom: 1.16 },
+      right: { yaw: c.van ? 0.455 : 0.403, pitch: -0.124, zoom: 1.13 },
+      back: { yaw: -0.055, pitch: 0.077, zoom: 1.1 },
     }
     function input(elapsed: number) {
       const pad = navigator.getGamepads?.().find((x) => x?.connected)
@@ -460,9 +460,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               : 'front')
       let view: View = initialView
       const mirror = view === 'left' || view === 'right' || view === 'back' ? mirrors[view] : undefined
-      const yaw =
-        mirror?.yaw ??
-        (view === 'leftBlind' ? -1.94 : view === 'rightBlind' ? 1.94 : (flags.drag?.yaw ?? 0))
+      // Turn a little farther on narrow screens to keep both wings in frame.
+      const inset =
+        mirror && view !== 'back'
+          ? Math.max(0, 1.6 - screens.front.width / screens.front.height) * 0.15
+          : 0
+      const yaw = mirror
+        ? mirror.yaw + Math.sign(mirror.yaw) * inset
+        : view === 'leftBlind'
+          ? -1.94
+          : view === 'rightBlind'
+            ? 1.94
+            : (flags.drag?.yaw ?? 0)
       // Ignore vertical pedal inputs on wheels and remapped controllers.
       const stick =
         pad?.mapping === 'standard' && !Object.values(map).some((m) => m.axis === 3)
@@ -470,7 +479,13 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           : 0
       const tilt = (Math.sign(stick) * Math.max(0, Math.abs(stick) - 0.16)) / 0.84
       const up = has('PageUp') ? 0.69 : has('PageDown') ? -0.35 : (flags.drag?.up ?? tilt)
-      const target = flags.overhead ? 0 : (mirror?.pitch ?? clamp(up, -0.5, 1.05))
+      // On short phones the thumb controls occupy nearly half the height.
+      // Look slightly down so the glass clears the row of mirror buttons.
+      const lower =
+        mirror && view !== 'back'
+          ? clamp((480 - window.innerHeight) / 900, 0, 0.18) * (view === 'left' ? 0.65 : 1)
+          : 0
+      const target = flags.overhead ? 0 : mirror ? mirror.pitch - lower : clamp(up, -0.5, 1.05)
       s.zoom = focus.step(s.zoom, flags.overhead ? 1 : (mirror?.zoom ?? 1), elapsed)
       const dragging = !!flags.drag && initialView === 'front'
       s.lookUp = pitch.step(s.lookUp, target, elapsed, dragging)

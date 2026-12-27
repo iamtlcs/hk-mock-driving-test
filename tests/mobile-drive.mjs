@@ -129,7 +129,10 @@ try {
     await page.locator(selector).tap()
     await page.locator('.cab.' + view).waitFor()
     await page.waitForFunction(
-      () => Math.abs(Number(document.querySelector('canvas.front').dataset.yaw)) > 0.24,
+      (view) =>
+        Math.abs(Number(document.querySelector('canvas.front').dataset.yaw)) >
+        (view === 'back' ? 0.04 : 0.3),
+      view,
     )
     await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
   }

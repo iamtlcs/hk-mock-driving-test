@@ -11,7 +11,7 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 
 ![Right-hand driving position with the Unity dashboard, moving hands and live mirrors](docs/preview/cockpit.jpg)
 
-The driver sits on the right. Press **Q** for the [left mirror](docs/preview/left-mirror.jpg), **E** for the [right mirror](docs/preview/right-mirror.jpg) or **X** for the [centre mirror](docs/preview/rear-mirror.jpg). The view turns towards the glass and zooms in. Hold to keep looking.
+The driver sits on the right. Press **Q** for the [left mirror](docs/preview/left-mirror.jpg), **E** for the [right mirror](docs/preview/right-mirror.jpg) or **X** for the [centre mirror](docs/preview/rear-mirror.jpg). The door mirrors stay to either side as you glance towards them. A quick glance up shows the centre mirror with the road still in view. Hold the key to keep looking.
 
 During a [blind-spot check](docs/preview/shoulder-van.png), the camera turns independently of the dashboard. The wheel, hands and gauge needles respond to the vehicle. Enable reduced motion on your device to disable road vibration, cornering lean and brake dive.
 

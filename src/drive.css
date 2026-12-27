@@ -140,8 +140,7 @@
   text-align: center;
 }
 .lookText {
-  top: 19%;
-  bottom: auto;
+  bottom: 18%;
 }
 .cab.looking .guide {
   display: none;
@@ -724,6 +723,9 @@
     left: 45%;
     top: max(64px, 14%);
     width: min(31vw, 56dvh);
+  }
+  .cab.right .mini {
+    visibility: hidden;
   }
   .cab .mini.yardMap {
     right: 18%;
