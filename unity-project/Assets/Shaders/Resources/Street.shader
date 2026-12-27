@@ -34,6 +34,49 @@ SubShader {
         float runoff=tex2D(_concrete,uv*float2(.19,.034)).g;
         return surface*(.72+runoff*.82)*(1-.19*max(joint.x,joint.y));
     }
+    // Analytic street reflections. The recessed layer moves with the eye,
+    // while curtains, sashes and the metal frame remain fixed to the glass.
+    // No cubemap, secondary camera or per-window texture is required.
+    float3 glazing(float3 p, float3 n, float2 bay, float2 aa, float3 tint,
+                   float seed, bool curtainWall, bool lobby) {
+        float3 eye = normalize(_WorldSpaceCameraPos-p);
+        float facing = abs(dot(eye,n));
+        float3 ray = reflect(-eye,n);
+        float2 sight = float2(dot(ray.xz,float2(-n.z,n.x)),ray.y);
+        float2 recess = bay+sight*.135/max(.34,facing);
+        float jamb = smoothstep(.34,.51,abs(recess.x-.5));
+        float ceiling = smoothstep(.75,.83,recess.y);
+        float light = step(.69,seed);
+        float3 room = lerp(float3(.06,.095,.12),float3(.46,.355,.225),light);
+        room *= (.68+.52*seed)*(1-.5*jamb);
+        room = lerp(room,float3(.66,.56,.4),ceiling*(lobby ? .69 : .26));
+        float opening = abs(bay.x-.5);
+        float fabric = smoothstep(.11+seed*.54,.135+seed*.54,opening);
+        float folds = abs(frac(bay.x*14)-.5);
+        float detail = 1-smoothstep(.012,.052,max(aa.x,aa.y));
+        float3 screen = lerp(float3(.42,.53,.51),float3(.85,.79,.65),seed);
+        if (!curtainWall && !lobby)
+            room = lerp(room,screen*(.77+.39*folds*detail),fabric*.88);
+        // Vary down-drawn blinds and the level of the warm interior lights.
+        float shade = smoothstep(.30+seed,.32+seed,bay.y);
+        if (!lobby)
+            room = lerp(room,screen*(.84+.15*detail*step(.4,frac(bay.y*24))),shade*.81);
+        else {
+            float2 lamp = float2((frac(recess.x*2)-.5)*.6,recess.y-.785);
+            room += float3(.91,.76,.5)*(1-smoothstep(.012,.036,length(lamp)))*detail;
+        }
+        // Tall light and dark strips of opposite buildings against the sky.
+        float col = dot(ray.xz,float2(3.7,5.1))+dot(p.xz,float2(.055,.064));
+        float skyline = frac(floor(col)*.371);
+        float sky = smoothstep(.18+skyline*.4,.25+skyline*.4,ray.y);
+        float3 reflected = lerp(float3(.24,.30,.34)+skyline*.18,
+                                 float3(.78,.87,.94),sky);
+        float horizontal = abs(frac(p.y*.25+ray.y*4)-.5);
+        reflected *= 1-.26*detail*step(.37,horizontal)*(1-sky);
+        float3 filterTint = curtainWall ? float3(.47,.83,.87) : float3(.84,.89,.94);
+        float strength = (curtainWall ? .52 : .28)+.41*(1-facing);
+        return lerp(room,reflected*filterTint,strength)*(.71+.39*tint);
+    }
     void surf(Input i,inout SurfaceOutput o) {
         float2 u=i.coord;
         float4 t=i.tint;
@@ -49,37 +92,69 @@ SubShader {
         if(id==48 || id==60 || (id<=0 && abs(n.y)>.98)) discard;
         #endif
         if(id<=0) c*=tex2D(_Atlas,float2(u.x,1-u.y)).rgb;
-        else if(id<=8){
-            // Procedural window bays aligned to the modelled podium and ledges.
+        else if(id<=8 || id==71){
             float2 bay=frac(v);
             float2 edge=.5-abs(bay-.5);
             float2 aa=max(fwidth(v),.002)*.5;
-            float2 reveal=id==3 || id==8 ? float2(.045,.085) : float2(.135,.19);
-            if(id==5) reveal=float2(.225,.245);
-            if(id==6) reveal=float2(.07,.1);
-            if(id==7) reveal=float2(.115,.21);
+            bool office=id==3 || id==8 || id==71;
+            float2 reveal=office ? float2(.038,.076) : float2(.135,.19);
+            if(id==71) reveal=float2(.007,.215);
+            if(id==4) reveal=float2(.105,.225);
+            if(id==5) reveal=float2(.185,.25);
+            if(id==6) reveal=float2(.065,.125);
+            if(id==7) reveal=float2(.09,.20);
             float2 pane=smoothstep(reveal-aa,reveal+aa,edge);
-            float frame=1-smoothstep(.008-aa.x,.014+aa.x,abs(bay.x-.5));
-            if(id>=5) {
-                float transom=1-smoothstep(.012-aa.y,.023+aa.y,abs(bay.y-.655));
-                float divider=1-smoothstep(.009-aa.x,.02+aa.x,abs(abs(bay.x-.5)-.203));
-                frame=max(frame,max(transom,divider));
-                c*=1-.14*(1-smoothstep(.025,.075,edge.y));
-                if(id==6) c*=lerp(.62,1,smoothstep(.04,.24,bay.y));
-            }
-            float blind=frac(dot(floor(v),float2(.299,.873))+id*.33);
-            float3 glass=lerp(float3(.11,.19,.25),float3(.39,.51,.56),.18+.5*bay.y+.23*blind);
-            glass=lerp(glass,float3(.67,.61,.50),step(.84,blind)*step(.64,bay.y));
-            if(id>=5) {
-                float curtain=step(blind,.32)*step(bay.x,.48);
-                glass=lerp(glass,float3(.64,.62,.54),curtain*.72);
-                glass*=lerp(.69,1,smoothstep(.0,.1,edge.y-reveal.y));
-            }
-            c=lerp(c,lerp(glass,float3(.54,.52,.49),frame),pane.x*pane.y);
-            float fade=smoothstep(.15,.65,max(aa.x,aa.y));
-            c=lerp(c,t.rgb*.72,fade);
+            float seed=frac(dot(floor(v),float2(.367,.879))+dot(t.rgb,float3(4,5,3)));
+            seed=frac(seed*(seed+5.77));
+            float3 glass=glazing(p,n,bay,aa,c,seed,office,false);
+            float frame=1-smoothstep(.009-aa.x,.015+aa.x,abs(bay.x-.5));
+            float bar=office ? .75 : id==7 ? .59 : .645;
+            float transom=1-smoothstep(.008-aa.y,.016+aa.y,abs(bay.y-bar));
+            float divider=1-smoothstep(.007-aa.x,.015+aa.x,abs(abs(bay.x-.5)-.206));
+            if (id==4 || id==7 || id==8) frame=max(frame,divider);
+            if (id>=3 && id!=71) frame=max(frame,transom);
+            float2 setback=edge-reveal;
+            float rim=min(setback.x,setback.y);
+            float3 alloy=office?c*.40:lerp(c*.51,float3(.81,.79,.73),step(.48,t.r));
+            glass*=lerp(.48,1,smoothstep(.0,.06,rim));
+            glass=lerp(glass,alloy,max(frame,1-smoothstep(.009,.024,rim)));
+            // Projecting lintels shade the masonry directly beneath each slab.
+            float band=smoothstep(.012,.077,edge.y);
+            c*=.85+.15*band;
+            float grain=tex2D(_concrete,v*.63).r;
+            c*=.89+.21*grain;
+            if (office && id!=71) c*=lerp(.48,.93,smoothstep(.025,.095,edge.y));
+            c=lerp(c,glass,pane.x*pane.y);
+            float fade=smoothstep(.11,.49,max(aa.x,aa.y));
+            c=lerp(c,t.rgb*(office ? .58 : .72),fade);
         }
-        if(id==66) c*=.68+.32*step(.42,frac(v.y*7));
+        if(id==66) {
+            float radius=length((v-.5)*float2(1.25,1));
+            float fan=1-smoothstep(.39,.435,radius);
+            float blade=step(.54,frac(radius*11));
+            c=lerp(c*.78,float3(.1,.12,.14)+blade*.17,fan);
+        }
+        if(id==67 || id==68) {
+            float2 bay=frac(v);
+            float2 aa=max(fwidth(v),.002)*.5;
+            float seed=frac(floor(v.x)*.329+t.r*4.5);
+            float3 glass=glazing(p,n,bay,aa,c,seed,id==68,true);
+            float seam=1-smoothstep(.008,.014+aa.y,abs(bay.y-.79));
+            float plinth=1-smoothstep(.44,.45,bay.y);
+            c=lerp(glass,t.rgb*.74,max(seam,plinth));
+        }
+        if(id==69) {
+            float2 edge=abs(frac(v*float2(2,9))-.5);
+            float seam=smoothstep(.464,.495,max(edge.x,edge.y));
+            float vent=step(.27,abs(frac(v.x)-.5))*step(.48,v.y)*step(v.y,.82);
+            float grain=tex2D(_concrete,v*.7).r;
+            c*=lerp(.77+.38*grain-.23*seam,.36+.27*step(.6,frac(v.y*45)),vent);
+        }
+        if(id==70) {
+            float post=smoothstep(.464,.49,abs(frac(v.x)-.5));
+            float gleam=abs(frac(v.x+.17*v.y)-.5);
+            c=lerp(c*1.27+float3(.055,.14,.15)*gleam,c*.54,post);
+        }
         if(id==33) discard;
         if(id==25||id==43){
             float g=tex2D(_asphalt,p.xz*.42).r;

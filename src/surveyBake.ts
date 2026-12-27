@@ -2,6 +2,8 @@
 import { facade } from './facades'
 import { storefronts } from './storefronts'
 import { frontages } from './frontages'
+import { streetside } from './streetside'
+import { singWooForecourts } from './forecourts'
 import { tramway } from './tramScene'
 import { signalPoles, signalSight } from './signalSight'
 import { broadwood, onForecourt } from './broadwood'
@@ -255,6 +257,9 @@ export function bake(c: Pick<Config, 'van'>) {
   // Unity expands each survey edge into a closed wall and roof, with street-level
   // joinery on nearby bays. Group whole footprints to avoid partial façades at cull boundaries.
   const buildings = buildingData[c.van ? 'van' : 'car'] as [number, number[][]][]
+  // A podium and its tower sometimes share a street-facing wall. Stack
+  // those faces in height order. Opposite-facing party walls stay distinct.
+  const wallTops = new Map<string, number>()
   function envelope(ht: number, ring: number[][], background: boolean, id = -1) {
     const pts = ring.map(([x, z]) => ({ x, z }))
     const center = {
@@ -276,19 +281,22 @@ export function bake(c: Pick<Config, 'van'>) {
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1],
         q = pts[i]
+      const edge = [p.x, p.z, q.x, q.z].join(',')
+      const sill = background ? undefined : wallTops.get(edge)
+      if (!background) wallTops.set(edge, Math.max(sill ?? roof, roof))
       const nearest = background ? undefined : path.nearest(p, undefined, undefined, true)
       const near = nearest && nearest.d < 28
       const shop = i === frontage
       // The third vertex alpha stores a label cell for Unity's CityBlock.
       b.quad(
-        [p.x, background ? ground : path.height(p), p.z],
-        [q.x, background ? ground : path.height(q), q.z],
+        [p.x, background ? ground : (sill ?? path.height(p)), p.z],
+        [q.x, background ? ground : (sill ?? path.height(q)), q.z],
         [q.x, roof, q.z],
         [center.x, roof, center.z],
         edges[i]?.[0] ?? finish,
         style,
         1,
-        background ? 1 : shop ? 4 : near ? 3 : 2,
+        background || sill !== undefined ? 1 : shop ? 4 : near ? 3 : 2,
         shop ? label : 0,
       )
       // Edge metadata travels in spare components of the four-vertex
@@ -306,7 +314,9 @@ export function bake(c: Pick<Config, 'van'>) {
   }
   for (const [roof, ring] of [...geo.outerBuildings, ...geo.skyline, ...supplement.buildings])
     envelope(Number(roof), ring as number[][], true)
-  for (const [id, [ht, ring]] of buildings.entries()) {
+  for (const [id, [ht, ring]] of [...buildings.entries()].sort((a, b) => a[1][0] - b[1][0])) {
+    // Replace the Sing Woo kiosks and canopy shells with open pump lanes.
+    if (!c.van && (id === 530 || id === 531 || id === 533)) continue
     // The service cabin has its own fitted model at the Stadium Path end.
     if (c.van && ht === 3 && ring[0][0] === 328.9 && ring[0][1] === 981.1) continue
     // Recess the Greenway Terrace shell behind the pink car park and arch.
@@ -388,6 +398,7 @@ export function bake(c: Pick<Config, 'van'>) {
     hawthornEnd(path, batch)
     bluePool(path, batch, plant)
     singWoo(path, batch, plant)
+    singWooForecourts(path, batch(path.at(1390)))
     for (const [x, z, height] of bankTrees) plant({ x, z, a: rand() * Math.PI }, height, true)
   }
   for (const {
@@ -855,6 +866,7 @@ export function bake(c: Pick<Config, 'van'>) {
     plant({ x: 146.4, z: 1348, a: 0.67 }, 17, true)
     plant({ x: 133, z: 1287, a: 0.18 }, 15, true)
   }
+  streetside(path, batch)
   for (const [x, z, height] of geo.trees)
     plant({ x, z, a: rand() * Math.PI }, Math.min(17, Math.max(5, height)), true)
   // Fill the background beyond the roadside inventories.

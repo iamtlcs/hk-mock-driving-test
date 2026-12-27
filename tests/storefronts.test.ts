@@ -24,6 +24,10 @@ for (const path of routes) {
         const b = new Batch()
         storefronts(path, id, pts, () => b)
         assert.ok(b.positions.length > 600, name)
+        assert.ok(b.uv.includes(-35), name + ' has no canopy lighting')
+        if (type !== 'shutter') assert.ok(b.uv.includes(-34), name + ' has no glazing')
+        assert.ok(b.positions.every(Number.isFinite), name)
+        assert.equal(b.uv.length / 2, b.positions.length / 3, name)
         for (let i = 0; i < b.positions.length; i += 3) {
           const x = b.positions[i],
             z = b.positions[i + 2]
@@ -33,7 +37,7 @@ for (const path of routes) {
           (_, i) =>
             i % 8 === 0 && b.uv[i] > 0.25 && b.uv[i] < 0.5 && b.uv[i + 1] > 0.75 && b.uv[i + 1] < 0.875,
         )
-        const projecting = ['market', 'branch', 'cafe'].includes(type)
+        const projecting = ['market', 'branch', 'cafe'].includes(type) && !(key === 'car' && id === 532)
         assert.equal(uv.length, projecting ? 3 : 1, name)
         assert.equal(new Set(uv).size, 1, name)
         const start = b.uv.findIndex((u, i) => i % 8 === 0 && u === uv[0])
