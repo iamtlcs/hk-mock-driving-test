@@ -2,7 +2,11 @@ import { chromium } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch(
+  process.env.EDGE
+    ? { channel: 'msedge', args: ['--enable-gpu'] }
+    : { args: ['--enable-unsafe-swiftshader'] },
+)
 try {
   const zh = process.env.LOCALE === 'zh-HK'
   const portrait = { width: 390, height: 844 }
@@ -117,7 +121,20 @@ try {
       document.querySelector('.throttle i').style.height === '0%',
   )
   console.log('Simultaneous steering, throttle and cancellation passed')
-  const left = page.locator('.checkButtons.left button')
+  for (const [selector, view] of [
+    ['.checkButtons.left .wingCheck', 'left'],
+    ['.checkButtons.right .wingCheck', 'right'],
+    ['.rearCheck', 'back'],
+  ]) {
+    await page.locator(selector).tap()
+    await page.locator('.cab.' + view).waitFor()
+    await page.waitForFunction(
+      () => Math.abs(Number(document.querySelector('canvas.front').dataset.yaw)) > 0.24,
+    )
+    await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
+  }
+  console.log('Three mirror taps and automatic return passed')
+  const left = page.locator('.checkButtons.left .blindCheck')
   assert.equal(await left.evaluate((el) => getComputedStyle(el).userSelect), 'none')
   // Observe before tapping so even a short glance is captured on slow renderers.
   await page.locator('canvas.front').evaluate((cab) => {
@@ -133,7 +150,7 @@ try {
   await page.locator('canvas.front[data-left-checked]').waitFor({ state: 'attached', timeout: 20000 })
   await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
   console.log('Left tap and centre passed')
-  const right = await page.locator('.checkButtons.right button').boundingBox()
+  const right = await page.locator('.checkButtons.right .blindCheck').boundingBox()
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [{ x: right.x + right.width / 2, y: right.y + right.height / 2 }],

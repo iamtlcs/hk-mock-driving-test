@@ -128,3 +128,37 @@ test('survey finishes and street-facing shop signs are present on both routes', 
     assert.equal(signed, key === 'van' ? 12 : 5)
   }
 })
+
+test('archived elevations supply measured window profiles and architectural detail to both loops', () => {
+  for (const key of ['car', 'van'] as const) {
+    const path = routes[key === 'van' ? 1 : 0]
+    let measuredWalls = 0,
+      repeatedColumns = 0,
+      repeatedFloors = 0
+    const profiles = new Set()
+    for (const [id, [, ring]] of (buildings[key] as [number, number[][]][]).entries()) {
+      const pts = ring.map(([x, z]) => ({ x, z }))
+      const { edges } = facade(path, key, id, pts[0], pts)
+      for (const [i, [wall, shade, bays, pitch, profile]] of Object.entries(edges)) {
+        assert.ok(+i > 0 && +i < pts.length)
+        assert.match(wall, /^[a-f0-9]{6}$/)
+        assert.match(shade, /^[a-f0-9]{6}$/)
+        assert.ok(Number.isInteger(bays) && bays >= 0)
+        if (bays) {
+          const p = pts[+i],
+            q = pts[+i - 1]
+          assert.ok(bays <= Math.ceil(Math.hypot(p.x - q.x, p.z - q.z) / 1.5))
+          repeatedColumns++
+        }
+        if (pitch) {
+          assert.ok(pitch >= 2.75 && pitch <= 4)
+          repeatedFloors++
+        }
+        profiles.add(profile)
+        measuredWalls++
+      }
+    }
+    assert.deepEqual(profiles, new Set([1, 2, 3, 4]))
+    assert.ok(measuredWalls > 1200 && repeatedColumns > 65 && repeatedFloors > 190)
+  }
+})

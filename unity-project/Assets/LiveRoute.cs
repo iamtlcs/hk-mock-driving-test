@@ -15,13 +15,13 @@ public class LiveRoute : MonoBehaviour
 
     RouteSurvey survey;
     readonly List<MeshFilter> actors=new();
-    readonly Camera[] views=new Camera[4];
+    readonly Camera[] views=new Camera[5];
     readonly float[] data=new float[65536];
     Material street;
     DriverRig driver;
     bool present;
 
-    readonly Plane[][] planes={new Plane[6],new Plane[6],new Plane[6],new Plane[6]};
+    readonly Plane[][] planes={new Plane[6],new Plane[6],new Plane[6],new Plane[6],new Plane[6]};
     int visibleViews;
     bool Visible(double[] v)
     {
@@ -56,15 +56,16 @@ public class LiveRoute : MonoBehaviour
         sun.shadowNormalBias=.15f;
         QualitySettings.shadowDistance=80;
         QualitySettings.shadowCascades=2;
-        for(int i=0;i<4;i++){
+        for(int i=0;i<views.Length;i++){
             var cam=views[i]=i==0 ? GetComponent<Camera>() : new GameObject("Mirror "+i).AddComponent<Camera>();
-            cam.depth=i;
+            cam.depth=i==0?4:i;
+            if(i>0) cam.cullingMask &= ~(1<<MountedMirrors.Layer);
             cam.nearClipPlane=.09f;
             // The skyline beyond the racecourse uses simplified, separately culled meshes.
             cam.farClipPlane=i==0 ? 1050 : 195;
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.backgroundColor=RenderSettings.fogColor;
-            cam.rect=i==0 ? new Rect(0,.2f,1,.8f) : new Rect((i-1)/3f,0,1/3f,.2f);
+            cam.rect=i==0 ? new Rect(0,.2f,1,.8f) : i==4 ? new Rect(0,0,1/3f,.2f) : new Rect(0,0,1,1);
             cam.enabled=false;
         }
         driver=new DriverRig(views);
@@ -130,7 +131,7 @@ public class LiveRoute : MonoBehaviour
         bool yard=data[at++]>0;
         float radius=data[at++];
         survey.Draw(driver.Center,driver.Van,yard,radius,driver.Time);
-        for(int i=0;i<4;i++){
+        for(int i=0;i<views.Length;i++){
             var cam=views[i];
             cam.enabled=i<data[0];
             if(cam.enabled) GeometryUtility.CalculateFrustumPlanes(cam,planes[i]);

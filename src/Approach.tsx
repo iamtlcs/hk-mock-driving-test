@@ -26,8 +26,7 @@ export default function Approach({
     const front = ref.current!
     let graphics: ReturnType<typeof createScene>
     try {
-      const mirror = () => document.createElement('canvas')
-      graphics = createScene(c, { front, left: mirror(), right: mirror(), back: mirror() })
+      graphics = createScene(c, { front })
     } catch {
       setStatus('error')
       return

@@ -42,15 +42,15 @@ The practice yards are separate, level reconstructions. The bay positions, width
 
 ## Driving
 
-For moving off (開車), moving out (駛出) and moving back in (駛入), tap the side mirror, visible blind spot and indicator in any order. Use the right side for starting and moving out, and the left for moving back. The van does not require a left blind-spot check for scoring. There is no minimum hold or signal lead time for these three checks. You can stay in overhead view.
+For moving off (開車), moving out (駛出) and moving back in (駛入), tap the side mirror, blind-spot and indicator buttons in any order. Use the right side for starting and moving out, and the left for moving back. The van does not require a left blind-spot check for scoring. There is no minimum hold or signal lead time for these three checks. You can stay in overhead view.
 
-On phones, drive in landscape. If automatic rotation is unavailable, turn the phone sideways to continue. Use your left thumb to steer on the horizontal bar. Slide farther from the centre to turn more sharply. Release to straighten. Use your right thumb on Gas or Brake at the same time. Press low for gentle pressure, slide up for more, then lift to release. Tap a blind-spot button for a quick glance or hold it to keep looking. Hold the mirror to enlarge it. In overhead view, use the mirror buttons.
+On phones, drive in landscape. If automatic rotation is unavailable, turn the phone sideways to continue. Use your left thumb to steer on the horizontal bar. Slide farther from the centre to turn more sharply. Release to straighten. Use your right thumb on Gas or Brake at the same time. Press low for gentle pressure, slide up for more, then lift to release. Tap a mirror or blind-spot button for a quick glance or hold it to keep looking. The centre mirror button sits beside the sound control. In overhead view the side buttons register checks while the camera stays overhead.
 
 Complete the taps before the simulator scores the movement. Mirror and blind-spot checks remain valid for 5 and 4 seconds when starting, or 7 and 6 seconds when passing. Passing also accepts taps during the initial lateral movement. Junction turns have separate timing rules. These are simulator settings.
 
 On the return to the test centre, slow down as the remaining distance counts down. When the flag and **Stop here to finish** appear, stop on the road to open the drive report. The finish area starts 10 m before the route endpoint and extends up to 12 m beyond it, limited by the mapped road. To end a drive early, press **Esc** and choose **End drive & view report**.
 
-The Hiace, Echo and Prius C have equal-sized side mirrors and a live centre mirror. Hold **Q**, **E** or **X**, or press and hold a mirror, to [enlarge the view](left-mirror-mobile.jpg). Selecting **R** changes the live centre mirror to a reversing camera with parking guides.
+In the cockpit, press **Q** to look towards the [left door mirror](preview/left-mirror.jpg), **E** for the [right door mirror](preview/right-mirror.jpg) or **X** for the [centre mirror](preview/rear-mirror.jpg). The camera turns and zooms in, then settles back when you release. Selecting **R** opens a separate reversing camera with parking guides. It moves out of the way during a mirror or shoulder check.
 
 | Input | Action |
 | --- | --- |
@@ -60,7 +60,7 @@ The Hiace, Echo and Prius C have equal-sized side mirrors and a live centre mirr
 | B + W | Hold the bite point with gentle throttle. Release B and keep W held to pull away |
 | 1–6, N, R, P | Manual gears, neutral, reverse, automatic park. 1 selects Drive on an automatic |
 | Space, I | Handbrake, restart after stalling |
-| Q, E, X | Left, right and centre mirror. Hold X to enlarge the centre mirror while facing forward. |
+| Q, E, X | Left, right and centre mirror. Hold to stay focused on the mirror. |
 | Shift + Q / E | Shoulder check. Both vehicles turn about 111° to either side |
 | Drag the windscreen | Look around with a mouse or touch. Release to centre. |
 | Page Up / Page Down | Look up or down. A standard gamepad’s right stick also works if its vertical axis is free. |

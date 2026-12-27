@@ -21,7 +21,7 @@ try {
     atlas.width = atlas.height = 2048
     const player = unityWeb(
       async () => ({ survey: new Uint8Array(), atlas }),
-      { front: canvas(), left: canvas(), right: canvas(), back: canvas() },
+      { front: canvas() },
       () => {},
     )
     try {

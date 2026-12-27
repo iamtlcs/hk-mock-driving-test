@@ -23,47 +23,29 @@
   text-align: center;
   padding: 15%;
 }
-.mirror {
+.parkingCamera {
+  display: none;
+  pointer-events: none;
   position: absolute;
-  background: #222;
-  border-radius: 15% 25% 24% 20%;
-  border: 7px solid #171a20;
-  /* Match DriverRig.Mirror projection inside the bezel. The browser scales
-     each packed Unity tile to this ratio without cropping the outer lanes. */
-  box-sizing: content-box;
-  width: min(15vw, 27dvh);
-  aspect-ratio: 1.75;
-  bottom: 29%;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(37vw, 61dvh);
+  aspect-ratio: 1.9;
+  border-radius: 14px;
   overflow: hidden;
+  background: #171a20;
+  border: 5px solid #171a20;
   box-shadow: 0 5px 8px #0006;
-  transition:
-    width 0.16s,
-    top 0.2s,
-    border-radius 0.2s;
-  pointer-events: auto;
-  touch-action: none;
 }
-.mirror canvas {
+.reverse:not(.overhead):not(.looking) .parkingCamera {
+  display: block;
+}
+.parkingCamera canvas {
   width: 100%;
   height: 100%;
 }
-.mleft {
-  left: 0;
-}
-.mright {
-  right: 0;
-  border-radius: 25% 15% 20% 24%;
-}
-.mback {
-  top: 2%;
-  bottom: auto;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(23vw, 39dvh);
-  aspect-ratio: 3.35;
-  border-radius: 14px;
-}
-.mirror small,
+.parkingCamera small,
 .mini small {
   position: absolute;
   bottom: 0;
@@ -72,21 +54,7 @@
   padding: 4px 9px;
   font-size: 11px;
 }
-.left .mleft,
-.right .mright,
-.back .mback,
-.reverse .mback {
-  width: min(37vw, 61dvh);
-  border-radius: 14px;
-}
-.back .mback,
-.reverse .mback {
-  top: 14%;
-}
-.reverse .mback {
-  aspect-ratio: 1.9;
-}
-.reverse .mback:after {
+.parkingCamera:after {
   content: '';
   position: absolute;
   bottom: 6%;
@@ -175,9 +143,8 @@
   top: 19%;
   bottom: auto;
 }
-.back .lookText,
-.reverse .lookText {
-  top: 47%;
+.cab.looking .guide {
+  display: none;
 }
 .guide {
   border-bottom: 2px solid #ffcc39;
@@ -271,7 +238,7 @@
   display: contents;
 }
 .touch > button,
-.overhead .mirror {
+.blindCheck {
   display: none;
 }
 @media (pointer: coarse), (max-width: 900px) {
@@ -482,17 +449,6 @@
     bottom: calc(var(--check-bottom) + 4px);
     padding: 7px;
   }
-  .mirror {
-    border-width: 4px;
-  }
-  .mback {
-    width: clamp(134px, 23vw, 39dvh);
-  }
-  .mleft,
-  .mright {
-    bottom: calc(var(--check-bottom) + 48px);
-    width: clamp(77px, 15vw, 27dvh);
-  }
   .touch > button:not(.pedal):active {
     background: #0656a6;
   }
@@ -565,12 +521,7 @@
   }
 }
 @media (orientation: portrait) {
-  .left .mleft,
-  .right .mright {
-    width: 46%;
-  }
-  .back .mback,
-  .reverse .mback {
+  .reverse .parkingCamera {
     top: 13%;
     width: 62%;
   }
@@ -606,31 +557,53 @@
 }
 
 .checkButtons {
-  display: none;
+  display: flex;
+  position: absolute;
+  bottom: var(--check-bottom, 26%);
+  gap: 4px;
+}
+.checkButtons.left {
+  left: var(--edge-left, 24px);
+}
+.checkButtons.right {
+  right: var(--edge-right, 24px);
+  flex-direction: row-reverse;
+}
+.checkButtons button,
+.rearCheck {
+  background: #101724e8;
+  color: white;
+  font-size: 13px;
+  padding: 8px 12px;
+  min-height: 40px;
+  border: 1px solid #ffffff27;
+  border-radius: 10px;
+  gap: 7px;
+}
+.cab kbd {
+  border: 1px solid #ffffff52;
+  color: #e4ecf8;
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+.cab.left .left .wingCheck,
+.cab.right .right .wingCheck,
+.cab.back .rearCheck,
+.checkButtons button:active,
+.rearCheck:active {
+  background: #0656a6;
 }
 @media (pointer: coarse), (max-width: 900px) {
-  .checkButtons {
+  .checkButtons button,
+  .rearCheck {
     display: flex;
-    position: absolute;
-    bottom: var(--check-bottom);
-    gap: 4px;
-  }
-  .checkButtons.left {
-    left: 8px;
-  }
-  .checkButtons.right {
-    right: 8px;
-  }
-  .checkButtons button {
-    background: #242a38ed;
-    color: white;
-    font-size: 14px;
-    padding: 8px 12px;
     min-height: 44px;
-    border-radius: 8px;
+    font-size: clamp(12px, 1.9vw, 14px);
+    padding: 6px 8px;
   }
-  .checkButtons button:active {
-    background: #0656a6;
+  .rearCheck {
+    max-width: 58px;
+    min-width: 44px;
   }
 }
 
@@ -676,9 +649,6 @@
   .checkButtons.right {
     right: var(--edge-right);
   }
-  .cab.looking .guide {
-    visibility: hidden;
-  }
   .lookText {
     font-size: 12px;
     padding: 5px 9px;
@@ -722,13 +692,12 @@
     font-size: 32px;
   }
   .guide {
-    top: 15%;
+    top: 8px;
     bottom: auto;
-    max-width: 54%;
+    max-width: 31%;
+    padding: 8px 12px;
+    font-size: 13px;
     pointer-events: none;
-  }
-  .cab:has(.lookText) .guide {
-    display: none;
   }
 }
 
@@ -751,7 +720,7 @@
   .driveNav .turnDetail {
     font-size: 10px;
   }
-  .cab.reverse:has(.yardMap) .mback {
+  .cab.reverse:has(.yardMap) .parkingCamera {
     left: 45%;
     top: max(64px, 14%);
     width: min(31vw, 56dvh);

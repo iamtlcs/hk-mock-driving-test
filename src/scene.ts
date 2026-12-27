@@ -1,3 +1,4 @@
+import { shopLabels } from './storefronts'
 import { stencils, stencilRange } from './paint'
 import { nativeActor } from './actorModels'
 import { directionPanel } from './bluePool'
@@ -175,6 +176,7 @@ function atlas(van: boolean, names: { name: string; zh: string }[]) {
     })
   }
   ctx.restore()
+  shopLabels(ctx, van)
   siteLabels(ctx)
   if (van) stadiumLabels(ctx)
   else {
@@ -197,9 +199,7 @@ function atlas(van: boolean, names: { name: string; zh: string }[]) {
 }
 export type Cameras = {
   front: HTMLCanvasElement
-  left: HTMLCanvasElement
-  right: HTMLCanvasElement
-  back: HTMLCanvasElement
+  parking?: HTMLCanvasElement
 }
 export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
   const path = route(c)
@@ -247,7 +247,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
         : preview
           ? 1440
           : budget.width
-    const count = overhead || preview ? 1 : 4
+    const count = overhead || preview ? 1 : f.gear === 'R' ? 5 : 4
     const w = Math.round(Math.min(cap, front.clientWidth * devicePixelRatio) / 3) * 3
     if (w < 1) return
     const h = Math.round(w / ratio / 4) * 4
@@ -256,7 +256,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       ground = (p: P) => (f.yard ? 0 : path.height(p))
     const grade = (p: Pose, span: number) => (f.yard ? 0 : path.grade(p, span))
     const crossGrade = (p: Pose, w: number) => grade({ ...p, a: p.a + Math.PI / 2 }, w)
-    // Unity owns all four cameras, their mount points and the suspended driver rig.
+    // Unity owns the cameras, their mount points and the suspended driver rig.
     const packet = [
       pos.x,
       ground(pos),
@@ -279,6 +279,7 @@ export function createScene(c: Config, screens: Cameras, onFrame = () => {}) {
       f.time,
       +reducedMotion.matches,
       ratio,
+      f.zoom ?? 1,
       +f.yard,
       cityRange,
     ]

@@ -11,7 +11,9 @@ sealed class DriverRig
     readonly Material material = new Material(Shader.Find("Hodgson/Interior"));
     readonly Camera[] views;
     readonly Transform[] hands = new Transform[2], sleeves = new Transform[2];
-    float previousTime = -1, previousSpeed, dive, lean;
+    float previousTime = -1, previousSpeed, previousHeading;
+    float roadGrade, roadCross, dive, lean, heave;
+    float gradeRate, crossRate, diveRate, leanRate, heaveRate;
 
     public Vector3 Center { get; private set; }
     public bool Van { get; private set; }
@@ -21,6 +23,7 @@ sealed class DriverRig
     {
         this.views = views;
         cabin = Part(Load("cabin"),null,Vector3.zero);
+        MountedMirrors.Install(cabin,views);
         wheel = Part(Load("wheel"),cabin,new Vector3(0,-.315f,.49f));
         var grip=Load("grip");
         var sleeve=Load("sleeve");
@@ -96,8 +99,33 @@ sealed class DriverRig
         float look=d[at++], up=d[at++], steer=d[at++], kmh=d[at++], rpm=d[at++], time=d[at++];
         Center=center; Van=van; Time=time;
         bool reduced=d[at++]>0;
-        float aspect=d[at++];
-        var chassis=Quaternion.Euler(-Mathf.Atan(grade)*Mathf.Rad2Deg,heading*Mathf.Rad2Deg,Mathf.Atan(cross)*Mathf.Rad2Deg);
+        float aspect=d[at++], zoom=d[at++];
+        // Filter the axle samples for display only. Use simulation time so a
+        // paused frame holds its pose and a replay seek starts at rest.
+        float dt=time-previousTime;
+        float speed=(reverse?-kmh:kmh)/3.6f;
+        if (previousTime<0 || dt<0 || dt>.4f || reduced || preview || overhead) {
+            roadGrade=grade;
+            roadCross=cross;
+            dive=lean=heave=0;
+            gradeRate=crossRate=diveRate=leanRate=heaveRate=0;
+        } else if (dt>0) {
+            roadGrade=Mathf.SmoothDamp(roadGrade,grade,ref gradeRate,.18f,Mathf.Infinity,dt);
+            roadCross=Mathf.SmoothDamp(roadCross,cross,ref crossRate,.24f,Mathf.Infinity,dt);
+            // Respond to actual acceleration and turn rate, not tapped steering inputs.
+            float braking=(previousSpeed-speed)/dt;
+            float yawRate=Mathf.DeltaAngle(previousHeading,heading*Mathf.Rad2Deg)*Mathf.Deg2Rad/dt;
+            dive=Mathf.SmoothDamp(dive,Mathf.Clamp(braking*.055f,-.25f,.36f),ref diveRate,.30f,Mathf.Infinity,dt);
+            lean=Mathf.SmoothDamp(lean,Mathf.Clamp(speed*yawRate*.095f,-.42f,.42f),ref leanRate,.34f,Mathf.Infinity,dt);
+            // Long, irregular undulations fixed to the road replace rapid
+            // sine waves. The suspended eye moves at most 2 mm vertically.
+            float surface=Mathf.PerlinNoise(center.x*.13f,center.z*.13f);
+            heave=Mathf.SmoothDamp(heave,Mathf.Clamp01(surface)-.5f,ref heaveRate,.18f,Mathf.Infinity,dt);
+        }
+        previousTime=time;
+        previousSpeed=speed;
+        previousHeading=heading*Mathf.Rad2Deg;
+        var chassis=Quaternion.Euler(-Mathf.Atan(roadGrade)*Mathf.Rad2Deg,heading*Mathf.Rad2Deg,Mathf.Atan(roadCross)*Mathf.Rad2Deg);
         var eye=center+Vector3.up*height+chassis*new Vector3(.34f,0,van?1.42f:.26f);
         var cam=views[0];
         // Vehicle class is fixed for a session. Load only its rear module.
@@ -109,22 +137,9 @@ sealed class DriverRig
         tach.localRotation=Quaternion.AngleAxis(128-256*Mathf.Clamp01(rpm/(van?5000:8000)),Vector3.forward);
         speedometer.localRotation=Quaternion.AngleAxis(128-256*Mathf.Clamp01(kmh/180),Vector3.forward);
 
-        // Pitch under braking and lean through corners. Reset on replay seeks.
-        float dt=time-previousTime;
-        float speed=(reverse?-kmh:kmh)/3.6f;
-        if (previousTime<0 || dt<0 || dt>.4f || reduced) dive=lean=0;
-        else if (dt>0) {
-            float response=1-Mathf.Exp(-7*dt);
-            dive=Mathf.Lerp(dive,Mathf.Clamp((previousSpeed-speed)/dt,-5,7)*.105f,response);
-            lean=Mathf.Lerp(lean,Mathf.Clamp(steer*speed*speed*.021f,-.85f,.85f),response);
-        }
-        previousTime=time;
-        previousSpeed=speed;
-        // Road ripple is spatial. No idle shaking, frame-rate clock or gameplay displacement.
-        float amplitude = reduced ? 0 : Mathf.SmoothStep(0,1,kmh/30);
-        float ripple=amplitude*(Mathf.Sin(center.x*2.1f+center.z*1.6f)+.45f*Mathf.Sin(center.z*3.7f-center.x*3));
+        float ripple=heave*Mathf.SmoothStep(0,1,kmh/30);
         float tilt = preview ? 2.75f : .45f;
-        var head = Quaternion.Euler(tilt-up*Mathf.Rad2Deg+dive+ripple*.09f,look*Mathf.Rad2Deg,lean);
+        var head = Quaternion.Euler(tilt-up*Mathf.Rad2Deg+dive+ripple*.025f,look*Mathf.Rad2Deg,lean);
         // Raise the eye without lifting the car. Lean forward during a
         // shoulder check to look past the seat, not through its headrest.
         float shoulder=Mathf.SmoothStep(0,.135f,Mathf.InverseLerp(.68f,1.9f,Mathf.Abs(look)));
@@ -136,8 +151,10 @@ sealed class DriverRig
         if (!preview && !overhead) {
             // An asymmetric windscreen leaves room for the passenger-side console.
             // Preserve vehicle heading and taper the offset when looking sideways.
+            float focus=Mathf.Clamp01((zoom-1)/.32f);
+            cam.fieldOfView=2*Mathf.Atan(Mathf.Tan(cam.fieldOfView*Mathf.Deg2Rad/2)/Mathf.Max(zoom,1))*Mathf.Rad2Deg;
             var projection = cam.projectionMatrix;
-            projection.m02=-.144f*Mathf.Clamp01(1-Mathf.Abs(look)/1.4f);
+            projection.m02=-.144f*(1-focus)*Mathf.Clamp01(1-Mathf.Abs(look)/1.4f);
             cam.projectionMatrix=projection;
         }
         if (overhead) {
@@ -146,8 +163,7 @@ sealed class DriverRig
                 yaw*Quaternion.Euler(90,0,0));
             cam.fieldOfView=1.25f*Mathf.Rad2Deg;
         }
-        // Virtual cameras look rearward. Only unityWeb.present reflects
-        // their images. Fix the angular coverage regardless of screen shape.
+        // Fixed rearward lenses stay independent of the driver's head turn.
         for(int side=-1;side<=1;side+=2) {
             var wing=views[side<0?1:2];
             float x=side*(width/2+.105f);
@@ -159,15 +175,14 @@ sealed class DriverRig
         }
         if(reverse) {
             var bumper=new Vector3(0,1.35f-height,-length/2-.04f);
-            Mirror(views[3],center+Vector3.up*height+chassis*bumper,chassis,
+            Mirror(views[4],center+Vector3.up*height+chassis*bumper,chassis,
                 0,21.2f,88f,1.9f);
-        } else {
-            // Frame the actual tailgate aperture. In the long van, move
-            // the virtual lens aft so the tall bay doesn't mask the road.
-            float rearPlane=van?-3.81f:-2.012f;
-            var mount=cabin.TransformPoint(-.34f,.161f,rearPlane+1.97f);
-            Mirror(views[3],mount,chassis,0,3.3f,43f,3.35f);
         }
+        // Frame the actual tailgate aperture. In the long van, move
+        // the virtual lens aft so the tall bay doesn't mask the road.
+        float rearPlane=van?-3.81f:-2.012f;
+        var rearLens=cabin.TransformPoint(-.34f,.161f,rearPlane+1.97f);
+        Mirror(views[3],rearLens,chassis,0,3.3f,43f,3.35f);
     }
 
     static void Mirror(Camera camera,Vector3 mount,Quaternion chassis,

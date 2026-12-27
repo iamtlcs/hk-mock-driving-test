@@ -40,40 +40,8 @@ try {
     )
     assert.equal(surveys.length, 1)
     assert.ok(surveys[0].includes('/' + mode))
-    const views = await page.locator('.cab canvas').evaluateAll((els) =>
-      els
-        .filter((el) => el.matches('.front,.mirror canvas'))
-        .map((el) => {
-          const data = el.getContext('2d').getImageData(0, 0, el.width, el.height).data
-          return new Set(data.filter((_, i) => i % 64 === 0)).size
-        }),
-    )
-    assert.equal(views.length, 4)
-    assert.ok(
-      views.every((n) => n > 10),
-      'Expected populated camera canvases, got ' + views,
-    )
-    // The tile blit is the only reflection. Resizing a mirror should
-    // preserve DriverRig's lens proportions and full field of view.
-    const mirrors = await page.locator('.mirror canvas').evaluateAll((items) =>
-      items.map((c) => {
-        const box = c.getBoundingClientRect()
-        const transform = c.getContext('2d').getTransform()
-        return {
-          rear: c.classList.contains('back'),
-          aspect: box.width / box.height,
-          reflected: transform.a === -1 && transform.e === c.width,
-          fit: getComputedStyle(c).objectFit,
-          css: getComputedStyle(c).transform,
-        }
-      }),
-    )
-    for (const mirror of mirrors) {
-      assert.ok(mirror.reflected)
-      assert.equal(mirror.css, 'none')
-      assert.equal(mirror.fit, 'fill')
-      assert.ok(Math.abs(mirror.aspect - (mirror.rear ? 3.35 : 1.75)) < 0.01)
-    }
+    assert.equal(await page.locator('.mirror canvas').count(), 0)
+    assert.equal(await page.locator('.parkingCamera').isVisible(), false)
     // Unity derives all cameras from the chassis and head pose. Check the actual
     // driver header consumed by the Web player, not an intermediate HUD state.
     await page.evaluate(() => {
@@ -81,13 +49,45 @@ try {
       const read = bridge.read.bind(bridge)
       bridge.read = (data) => {
         const count = read(data)
-        if (count >= 0) window.rig = Array.from(data.slice(1, 22))
+        if (count >= 0) window.rig = Array.from(data.slice(1, 23))
         return count
       }
     })
     await page.waitForFunction(() => window.rig)
     const initial = await page.evaluate(() => window.rig)
     await page.screenshot({ path: 'test-results/rig-' + mode + '.png' })
+    if (mode === 'car') await page.screenshot({ path: 'test-results/cockpit.jpg', quality: 92 })
+    for (const [key, yaw, pitch] of [
+      ['q', -1.2, -0.06],
+      ['e', 0.85, -0.1],
+      ['x', -0.28, 0.28],
+    ]) {
+      await page.keyboard.down(key)
+      await page.waitForFunction(
+        ([yaw, pitch]) => {
+          const [, x, y] = window.rig.slice(12, 15)
+          return x / yaw > 1 && y / pitch > 1 && window.rig[21] > 1.3
+        },
+        [yaw, pitch],
+      )
+      await page.waitForTimeout(200)
+      // Sample the centre of the glass. An empty render texture, opaque
+      // placeholder or solid arm across the lens must not pass the check.
+      const shades = await page.locator('canvas.front').evaluate((c) => {
+        const pixels = c.getContext('2d').getImageData(c.width / 2 - 60, c.height / 2 - 32, 120, 64).data
+        return new Set(pixels.filter((_, i) => i % 4 === 1)).size
+      })
+      assert.ok(shades > 10, key + ' lens appears empty')
+      assert.deepEqual(await page.evaluate(() => window.rig.slice(0, 13)), initial.slice(0, 13))
+      await page.screenshot({ path: 'test-results/mirror-' + key + '-' + mode + '.jpg', quality: 94 })
+      await page.keyboard.up(key)
+      await page.waitForFunction(
+        () => window.rig[13] === 0 && window.rig[14] === 0 && window.rig[21] === 1,
+      )
+    }
+    await page.keyboard.press('x')
+    await page.waitForFunction(() => window.rig[21] > 1.45 && window.rig[14] > 0.18)
+    await page.waitForFunction(() => window.rig[21] === 1 && window.rig[14] === 0)
     await page.mouse.move(620, 330)
     await page.mouse.down()
     await page.mouse.move(690, 205)
@@ -125,17 +125,24 @@ try {
     await page.waitForFunction(() => Number(document.querySelector('.speed strong')?.textContent) > 3)
     await page.keyboard.up('w')
     await page.screenshot({ path: 'test-results/drive-' + mode + '.png' })
-    if (mode === 'car') await page.screenshot({ path: 'test-results/cockpit.jpg', quality: 92 })
     await page.keyboard.down('s')
     await page.waitForFunction(() => document.querySelector('.speed strong')?.textContent === '0')
     await page.keyboard.up('s')
     await page.keyboard.press('r')
-    await page.locator('.reverse .mback').waitFor()
+    await page.locator('.reverse .parkingCamera').waitFor()
+    await page.waitForFunction(() => {
+      const c = document.querySelector('canvas.parking')
+      const ctx = c.getContext('2d')
+      return (
+        ctx.getTransform().a === -1 &&
+        ctx.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 !== 3 && v > 0)
+      )
+    })
     await page.keyboard.press('Escape')
     await page.locator('button').filter({ hasText: 'End drive' }).first().click()
     await page.locator('canvas[id^=hodgson-]').waitFor({ state: 'detached' })
     assert.deepEqual(errors, [])
-    console.log(mode, 'passed', views.length, 'views, throttle, brake, reverse, exit')
+    console.log(mode, 'passed mounted mirrors, throttle, brake, reverse, exit')
     await page.close()
   }
 } finally {

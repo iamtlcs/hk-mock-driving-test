@@ -26,7 +26,9 @@ public sealed class CityBlock
         for (int i = 0; i < p.Length; i += 4)
             block.Wall(p[i], p[i+1], p[i+2].y, p[i+3],
                 Mathf.RoundToInt(-codes[i].x), Mathf.RoundToInt(codes[i+1].y),
-                survey[i], Mathf.RoundToInt(survey[i+2].a));
+                survey[i], Mathf.RoundToInt(survey[i+2].a),
+                Mathf.RoundToInt(codes[i].y), codes[i+2].y,
+                Mathf.RoundToInt(codes[i+3].y),survey[i+1]);
         mesh.Clear();
         mesh.SetVertices(block.vertices);
         mesh.SetUVs(0, block.uv);
@@ -49,7 +51,8 @@ public sealed class CityBlock
     }
 
     void Wall(Vector3 p, Vector3 q, float roof, Vector3 center, int style, int detail,
-              Color finish, int label)
+              Color finish, int label, int measuredColumns, float storey,
+              int treatment, Color shadow)
     {
         Vector3 right = q - p;
         right.y = 0;
@@ -66,11 +69,15 @@ public sealed class CityBlock
         if (baseY >= roof) return;
         bool near = detail >= 3 && span >= 2.4f;
         float podium = near ? Mathf.Min(roof, Mathf.Max(p.y,q.y)+3.8f) : baseY;
-        int floors = Mathf.RoundToInt((roof-podium)/3.2f);
+        int floors = Mathf.RoundToInt((roof-podium)/(storey >= 2.75f ? storey : 3.2f));
         int bays = Mathf.Max(1, Mathf.RoundToInt(span/(style == 3 ? 2 : 3.25f)));
+        if (measuredColumns > 0) bays = measuredColumns;
+        // Narrow reveals, balcony ribbons, casements and vertical fins
+        // follow the contrast and periodicity of each surveyed edge.
+        int upper = treatment > 0 ? 4+treatment : style;
         if (roof > podium)
             Quad(origin + up*podium, end + up*podium, end + up*roof, origin + up*roof,
-                 finish, floors > 0 && span > 1.5f ? style : 65, bays, floors);
+                 finish, floors > 0 && span > 1.5f ? upper : 65, bays, floors);
         if (!near) return;
 
         // Give the window surrounds real depth. Four open-backed faces form
@@ -156,12 +163,43 @@ public sealed class CityBlock
             } else if (sill < podium-.3f)
                 TrimBox(x+width*.5f, sill, .055f, podium-.3f-sill, .06f, Trim);
         }
-        // Model the lowest balcony ledges. Higher storeys use the same bay
-        // spacing in the façade shader so the skyline stays cheap on phones.
-        for (int j=1; j<Mathf.Min(floors,4); j++)
-            TrimBox(0, podium+(roof-podium)*j/floors, span, .14f, .32f, finish);
-        if (style == 3 && floors > 0)
+        if (floors == 0) return;
+        float pitch = (roof-podium)/floors;
+        Color lintel = Color.Lerp(finish,Color.white,.23f);
+        Color metal = treatment > 0 ? Color.Lerp(shadow,Glass,.44f) : Glass;
+        TrimBox(0,roof-.24f,span,.26f,.25f,lintel);
+        // Project the nearest floors as geometry. Keep distant repeats
+        // in the shader rather than creating entire stacks of railings.
+        for (int j=0; j<Mathf.Min(floors,4); j++) {
+            float y = podium+j*pitch;
+            if (treatment == 2) {
+                TrimBox(0,y,span,.15f,.81f,lintel);
+                Vector3 a = origin + up*(y+.15f) + outward*.74f;
+                Vector3 b = a + right*span;
+                Quad(a,b,b+up*.78f,a+up*.78f,metal,34);
+                TrimBox(0,y+.93f,span,.055f,.78f,metal);
+            } else if (j>0) {
+                TrimBox(0,y,span,.14f,treatment == 1 ? .12f : .32f,lintel);
+            }
+            if (treatment == 3 && width > 1.42f && j < 3) {
+                // A pair of vented window units on older high-contrast
+                // blocks. Their positions are illustrative.
+                for (int k=j%2; k<bays && k<5; k+=3) {
+                    float x = width*(k+.18f);
+                    TrimBox(x,y+.16f,.81f,.48f,.49f,lintel);
+                    Vector3 a = origin+up*(y+.22f)+right*(x+.07f)+outward*.5f;
+                    Vector3 b = a+right*.48f;
+                    Quad(a,b,b+up*.36f,a+up*.36f,metal,66);
+                }
+            }
+        }
+        if (treatment == 4 || style == 3)
             for (int j=0; j<bays; j++)
-                TrimBox(j*width, podium, .105f, roof-podium, .18f, finish);
+                TrimBox(j*width, podium, .105f, roof-podium, .18f, lintel);
+        if (treatment > 0 && span > 4) {
+            float pipe = span-.17f;
+            TrimBox(pipe,podium,.085f,roof-podium,.16f,metal);
+            TrimBox(pipe-.025f,podium,.033f,roof-podium,.18f,lintel);
+        }
     }
 }

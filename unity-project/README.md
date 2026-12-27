@@ -2,13 +2,13 @@
 
 Run `npm ci` and `npm run dev` from the repository root. The normal drive, previews and replays all use the Web player in `public/unity`. Keep its four files together. No Unity installation is needed to drive or to run `npm run build`.
 
-Unity renders all four views, animates the cabin and people, builds the street models and markings, and runs vehicle physics at 120 Hz. React handles the menus, input, HUD, reports and storage. TypeScript still coordinates traffic routes, pedestrian timing, assessment and replays. Only the offline tests use the [reference powertrain](../tests/referencePhysics.ts). A live drive requires the Unity physics bridge.
+Unity renders the main view, three mounted mirrors and an optional reversing camera, animates the cabin and people, builds the street models and markings, and runs vehicle physics at 120 Hz. React handles the menus, input, HUD, reports and storage. TypeScript still coordinates traffic routes, pedestrian timing, assessment and replays. Only the offline tests use the [reference powertrain](../tests/referencePhysics.ts). A live drive requires the Unity physics bridge.
 
 ## Runtime data
 
 - `npm run dev` and `npm run build` run `npm run bake` first. The offline [survey compiler](../src/surveyBake.ts) samples elevations and pavement edges and groups the streets into cells. Re-run the bake after editing survey inputs while Vite is running.
 - [bake-streets.ts](../scripts/bake-streets.ts) writes one file per vehicle class in the ignored `src/generated/` directory. Vite gives these files content hashes. A drive fetches the selected route only. The host reads the street names for bilingual signs and transfers the compressed survey to [RouteSurvey](Assets/RouteSurvey.cs) once. Unity unpacks nearby cells, changes signal lamps and releases distant meshes.
-- [scene.ts](../src/scene.ts) sends a view count, 21 driver values, the yard flag, the drawing distance and nine values per actor. Keep this layout in sync with [DriverRig](Assets/Cabin/DriverRig.cs), [LiveRoute](Assets/LiveRoute.cs) and [Ready.jslib](Assets/Ready.jslib). Changing this interface requires a player rebuild.
+- [scene.ts](../src/scene.ts) sends a view count, 22 driver values including mirror zoom, the yard flag, the drawing distance and nine values per actor. Keep this layout in sync with [DriverRig](Assets/Cabin/DriverRig.cs), [LiveRoute](Assets/LiveRoute.cs) and [Ready.jslib](Assets/Ready.jslib). Changing this interface requires a player rebuild.
 - See [Blender cabin](../ARTWORK.md#blender-cabin) to regenerate the original cabin meshes.
 
 ## Rebuild the player

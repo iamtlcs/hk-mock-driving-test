@@ -1,5 +1,6 @@
 // Offline survey compiler. The web player reads only the baked cells.
 import { facade } from './facades'
+import { storefronts } from './storefronts'
 import { frontages } from './frontages'
 import { tramway } from './tramScene'
 import { signalPoles, signalSight } from './signalSight'
@@ -264,7 +265,14 @@ export function bake(c: Pick<Config, 'van'>) {
     const ground = offGrid ? -18 : Math.min(...pts.map(path.height)) - 5
     const roof = background ? ht : path.height(center) + ht
     const b = background ? cell(center, 180, skyline) : cell(center, 85, blocks)
-    const { finish, style, frontage, label } = facade(path, c.van ? 'van' : 'car', id, center, pts)
+    const { finish, style, frontage, label, edges } = facade(
+      path,
+      c.van ? 'van' : 'car',
+      id,
+      center,
+      pts,
+    )
+    if (!background && frontage === -1) storefronts(path, id, pts, batch)
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1],
         q = pts[i]
@@ -277,12 +285,23 @@ export function bake(c: Pick<Config, 'van'>) {
         [q.x, background ? ground : path.height(q), q.z],
         [q.x, roof, q.z],
         [center.x, roof, center.z],
-        finish,
+        edges[i]?.[0] ?? finish,
         style,
         1,
         background ? 1 : shop ? 4 : near ? 3 : 2,
         shop ? label : 0,
       )
+      // Edge metadata travels in spare components of the four-vertex
+      // descriptor. CityBlock expands it before the mesh reaches the GPU.
+      if (edges[i]) {
+        const [, shadow, bays, storey, treatment] = edges[i]
+        const uv = b.uv.length
+        b.uv[uv - 7] = bays
+        b.uv[uv - 3] = storey
+        b.uv[uv - 1] = treatment
+        const tint = rgb(shadow)
+        for (let j = 0; j < 3; j++) b.colors[b.colors.length - 12 + j] = tint[j]
+      }
     }
   }
   for (const [roof, ring] of [...geo.outerBuildings, ...geo.skyline, ...supplement.buildings])

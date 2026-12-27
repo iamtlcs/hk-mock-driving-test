@@ -54,16 +54,32 @@ SubShader {
             float2 bay=frac(v);
             float2 edge=.5-abs(bay-.5);
             float2 aa=max(fwidth(v),.002)*.5;
-            float2 reveal=id==3?float2(.035,.09):float2(.135,.19);
+            float2 reveal=id==3 || id==8 ? float2(.045,.085) : float2(.135,.19);
+            if(id==5) reveal=float2(.225,.245);
+            if(id==6) reveal=float2(.07,.1);
+            if(id==7) reveal=float2(.115,.21);
             float2 pane=smoothstep(reveal-aa,reveal+aa,edge);
             float frame=1-smoothstep(.008-aa.x,.014+aa.x,abs(bay.x-.5));
+            if(id>=5) {
+                float transom=1-smoothstep(.012-aa.y,.023+aa.y,abs(bay.y-.655));
+                float divider=1-smoothstep(.009-aa.x,.02+aa.x,abs(abs(bay.x-.5)-.203));
+                frame=max(frame,max(transom,divider));
+                c*=1-.14*(1-smoothstep(.025,.075,edge.y));
+                if(id==6) c*=lerp(.62,1,smoothstep(.04,.24,bay.y));
+            }
             float blind=frac(dot(floor(v),float2(.299,.873))+id*.33);
             float3 glass=lerp(float3(.11,.19,.25),float3(.39,.51,.56),.18+.5*bay.y+.23*blind);
             glass=lerp(glass,float3(.67,.61,.50),step(.84,blind)*step(.64,bay.y));
+            if(id>=5) {
+                float curtain=step(blind,.32)*step(bay.x,.48);
+                glass=lerp(glass,float3(.64,.62,.54),curtain*.72);
+                glass*=lerp(.69,1,smoothstep(.0,.1,edge.y-reveal.y));
+            }
             c=lerp(c,lerp(glass,float3(.54,.52,.49),frame),pane.x*pane.y);
             float fade=smoothstep(.15,.65,max(aa.x,aa.y));
             c=lerp(c,t.rgb*.72,fade);
         }
+        if(id==66) c*=.68+.32*step(.42,frac(v.y*7));
         if(id==33) discard;
         if(id==25||id==43){
             float g=tex2D(_asphalt,p.xz*.42).r;

@@ -7,7 +7,84 @@ import pages from '../src/landmarks.json'
 import buildings from '../src/buildings.json'
 import { routes } from '../src/world'
 
-const output: Record<string, Record<number, [string, number, number]>> = { car: {}, van: {} }
+type Face = [wall: string, shade: string, columns: number, floor: number, treatment: number]
+// Reproject the UV triangles back onto a vertical wall grid, at four
+// samples/metre. A row/column profile retains the spacing of repeated
+// windows without keeping the imagery. Ignore unobserved sample cells.
+class Wall {
+  readonly pixels = new Map<number, number>()
+  constructor(readonly width: number) {}
+  measure(): Face | undefined {
+    if (this.pixels.size < 96) return
+    const columns = new Map<number, number[]>(),
+      rows = new Map<number, number[]>()
+    const samples = [...this.pixels.values()].sort((a, b) => light(a) - light(b))
+    function light(c: number) {
+      return ((c >> 16) + ((c >> 8) & 255) * 2 + (c & 255)) / 4
+    }
+    for (const [key, rgb] of this.pixels) {
+      const x = key % 2048,
+        y = Math.floor(key / 2048)
+      const l = light(rgb)
+      if (!columns.has(x)) columns.set(x, [])
+      if (!rows.has(y)) rows.set(y, [])
+      columns.get(x)!.push(l)
+      rows.get(y)!.push(l)
+    }
+    function cycle(grid: Map<number, number[]>, lo: number, hi: number) {
+      const means = new Map<number, number>()
+      for (const [k, v] of grid) if (v.length >= 4) means.set(k, v.reduce((a, b) => a + b) / v.length)
+      let period = 0,
+        best = 0.17
+      for (let lag = lo; lag <= hi; lag++) {
+        let pairs = 0,
+          match = 0,
+          opposite = 0
+        for (const [k, l] of means) {
+          const next = means.get(k + lag),
+            half = means.get(k + Math.floor(lag / 2))
+          if (next === undefined || half === undefined) continue
+          pairs++
+          match += Math.abs(next - l)
+          opposite += Math.abs(half - l)
+        }
+        const score = (opposite - match) / (opposite + pairs * 5)
+        if (pairs >= lag && score > best) {
+          best = score
+          period = lag / 4
+        }
+      }
+      return period
+    }
+    const width = cycle(columns, 6, 17),
+      floor = cycle(rows, 11, 16)
+    function palette(lo: number, hi: number, neutral: number[]) {
+      const subset = samples.slice(Math.floor(lo * samples.length), Math.floor(hi * samples.length))
+      return neutral
+        .map((n, i) => {
+          const mean = subset.reduce((v, c) => v + ((c >> (16 - i * 8)) & 255), 0) / subset.length
+          return Math.round(0.68 * mean + 0.32 * n)
+            .toString(16)
+            .padStart(2, '0')
+        })
+        .join('')
+    }
+    const wall = palette(0.7, 0.94, [230, 221, 209]),
+      shade = palette(0.08, 0.29, [40, 65, 80])
+    const contrast =
+      light(samples[Math.floor(samples.length * 0.85)]) -
+      light(samples[Math.floor(samples.length * 0.15)])
+    // Interpret repetitive dark ribbons as balconies, interrupted high
+    // contrast windows as older casements with compressor shelves.
+    const treatment = contrast < 21 ? 1 : floor && !width ? 2 : contrast > 62 ? 3 : 4
+    return [wall, shade, width ? Math.max(1, Math.round(this.width / width)) : 0, floor, treatment]
+  }
+}
+
+const output: Record<string, Record<number, [string, number, number, Record<number, Face>]>> = {
+  car: {},
+  van: {},
+}
 const size = 512
 for (const page of pages) {
   const webp = execFileSync('git', ['show', '9726dc8:public/landmarks/' + page.id + '.webp'], {
@@ -20,6 +97,7 @@ for (const page of pages) {
     const sites = page.replace[key].map((index) => ({
       index,
       ring: buildings[key][index][1] as number[][],
+      faces: new Map<number, Wall>(),
       upper: [0, 0, 0],
       weight: 0,
       accent: [0, 0, 0],
@@ -41,7 +119,8 @@ for (const page of pages) {
         const area = Math.hypot(ab[1] * ac[2] - ab[2] * ac[1], ab[0] * ac[1] - ab[1] * ac[0]) * 0.5
         if (area < 0.04) continue
         const [x, y, z] = a.map((n, i) => (n + b[i] + c[i]) / 3)
-        let nearest,
+        let edge = 0,
+          nearest: (typeof sites)[number] | undefined,
           distance = 3
         for (const site of sites) {
           const { ring } = site
@@ -53,12 +132,52 @@ for (const page of pages) {
             const d = Math.hypot(x - ox - dx * t, z - oz - dz * t)
             if (d < distance) {
               distance = d
+              edge = i
               nearest = site
             }
           }
         }
         if (!nearest) continue
         const height = y - path.height({ x, z })
+        if (height > 3 && area > 0.12) {
+          const [ox, oz] = nearest.ring[edge - 1],
+            dx = nearest.ring[edge][0] - ox,
+            dz = nearest.ring[edge][1] - oz
+          const span = Math.hypot(dx, dz)
+          if (span > 2.4 && span < 450 && distance < 1.9) {
+            const [ax, bx, cx] = [a, b, c].map(
+              ([px, , pz]) => (4 * ((px - ox) * dx + (pz - oz) * dz)) / span,
+            )
+            const [ay, by, cy] = [a, b, c].map((p) => p[1] * 4)
+            const det = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+            if (Math.abs(det) > 1) {
+              if (!nearest.faces.has(edge)) nearest.faces.set(edge, new Wall(span))
+              const wall = nearest.faces.get(edge)!
+              const read = (k: number) =>
+                repeat ? mesh.readInt16LE(pos + k) / 1024 : mesh.readUInt16LE(pos + k) / 65535
+              const U = [read(6), read(16), read(26)],
+                V = [read(8), read(18), read(28)]
+              const start = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
+                end = Math.min(span * 4, Math.max(ax, bx, cx))
+              const base = Math.max(Math.ceil((y - height + 4) * 4), Math.ceil(Math.min(ay, by, cy))),
+                top = Math.max(ay, by, cy)
+              for (let j = base; j <= top; j++)
+                for (let i = start; i <= end; i++) {
+                  const t = ((i - ax) * (cy - ay) - (j - ay) * (cx - ax)) / det,
+                    w = ((j - ay) * (bx - ax) - (i - ax) * (by - ay)) / det
+                  if (t < 0 || w < 0 || t + w > 1) continue
+                  const sample = (q: number[], offset: number) => {
+                    const f = q[0] * (1 - t - w) + q[1] * t + q[2] * w
+                    return Math.floor(
+                      ((offset + Math.min(0.99999, repeat ? f - Math.floor(f) : f) * scale) * size) / 4,
+                    )
+                  }
+                  const offset = 3 * (sample(U, u) + sample(V, v) * size)
+                  wall.pixels.set(i + j * 2048, pixels.readUIntBE(offset, 3))
+                }
+            }
+          }
+        }
         const coord = (offset: number, tile: number) => {
           const uv =
             [0, 10, 20].reduce(
@@ -86,7 +205,7 @@ for (const page of pages) {
         }
       }
     }
-    for (const { index, weight, upper, accent, area } of sites) {
+    for (const { index, weight, upper, accent, area, faces } of sites) {
       if (weight < 2) continue
       const [r, g, b] = upper.map((n) => n / weight)
       // Compress the survey's daylight and shadow range to the model palette.
@@ -100,7 +219,12 @@ for (const page of pages) {
       const style = b > r + 6 || g > r + 5 ? 3 : r > b + 25 ? 4 : r < 146 ? 2 : 1
       const peak = Math.max(...accent)
       const hue = peak > Math.max(0.4, area * 0.025) ? 1 + accent.indexOf(peak) : 0
-      output[key][index] = [finish, style, hue]
+      const measured: Record<number, Face> = {}
+      for (const [i, wall] of faces) {
+        const row = wall.measure()
+        if (row) measured[i] = row
+      }
+      output[key][index] = [finish, style, hue, measured]
     }
   }
 }

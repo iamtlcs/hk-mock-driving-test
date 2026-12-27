@@ -159,9 +159,9 @@ try {
           .data.some((v) => v > 0),
       ),
     )
-    const left = await page.locator('.mleft').boundingBox()
-    const right = await page.locator('.mright').boundingBox()
-    assert.equal(left.width, right.width)
+    const left = await page.locator('.checkButtons.left .wingCheck').boundingBox()
+    const right = await page.locator('.checkButtons.right .wingCheck').boundingBox()
+    assert.ok(left.width > 40 && right.width > 40)
     assert.equal(left.height, right.height)
     assert.equal(left.y, right.y)
     assert.equal(await page.locator('.cockpit,.dash,.wheel').count(), 0)
@@ -170,29 +170,15 @@ try {
     assert.ok(instruments.x > signals.x + signals.width)
     assert.ok(instruments.x + instruments.width < page.viewportSize().width * 0.57)
     assert.equal(await page.getByRole('meter').count(), Number(manual))
-    // All four profiles have a live central view outside reverse.
-    assert.equal(await page.locator('.mback small').innerText(), 'X')
-    await page.waitForFunction(() => {
-      const c = document.querySelector('canvas.back')
-      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
-      return data.some((v, i) => i % 4 !== 3 && v > 0)
-    })
+    assert.equal(await page.locator('.rearCheck kbd').innerText(), 'X')
     if (!car && !manual) {
-      const mirror = page.locator('.mback')
-      const normal = await mirror.boundingBox()
       await page.keyboard.down('x')
-      await page.locator('.cab.back').waitFor()
       await page.getByText('Checking rear-view mirror').waitFor()
       await page.waitForFunction(
-        (width) => document.querySelector('.mback').getBoundingClientRect().width > width * 1.5,
-        normal.width,
+        () => Number(document.querySelector('canvas.front').dataset.yaw) < -0.28,
       )
-      assert.equal(await page.locator('canvas.front').getAttribute('data-yaw'), '0.000')
       await page.keyboard.up('x')
-      await page.waitForFunction(
-        (width) => document.querySelector('.mback').getBoundingClientRect().width === width,
-        normal.width,
-      )
+      await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
     }
     if (car && !manual) {
       await page.keyboard.press('m')
@@ -253,12 +239,12 @@ try {
   assert.ok((await page.locator('.yardMap svg').boundingBox()).width > 100)
   assert.match(await page.locator('.yardMap').innerText(), /Stop in .* m/)
   await page.keyboard.press('Shift+r')
-  await page.locator('.reverse .mback').waitFor()
+  await page.locator('.reverse .parkingCamera').waitFor()
   const desktop = page.viewportSize()
   for (const size of [desktop, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
     await page.setViewportSize(size)
     await page.waitForTimeout(250) // camera expansion transition
-    const camera = await page.locator('.mback').boundingBox()
+    const camera = await page.locator('.parkingCamera').boundingBox()
     const yard = await page.locator('.yardMap').boundingBox()
     assert.ok(camera.x + camera.width < yard.x, 'parking camera should leave the yard visible')
     assert.equal(await page.locator('.yardMap polyline').getAttribute('stroke-dasharray'), '1 .45')

@@ -237,7 +237,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   }, [])
   const flags = useRef({
     portrait,
-    glance: null as null | { view: 'leftBlind' | 'rightBlind'; until: number; pointer: number | null },
+    glance: null as null | { view: Exclude<View, 'front'>; until: number; pointer: number | null },
     settings: c,
     overlay: '',
     sound: c.sound,
@@ -257,9 +257,21 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   const observeKey = (k: string) => {
     if (overlay || replay || s.blocked) return
     const shift = keys.has('ShiftLeft') || keys.has('ShiftRight')
-    if (k === 'KeyQ') s.observe(shift ? 'leftBlind' : 'left')
-    if (k === 'KeyE') s.observe(shift ? 'rightBlind' : 'right')
-    if (k === 'KeyX') s.observe('back')
+    if (k !== 'KeyQ' && k !== 'KeyE' && k !== 'KeyX') return
+    const view =
+      k === 'KeyX'
+        ? 'back'
+        : k === 'KeyQ'
+          ? shift
+            ? 'leftBlind'
+            : 'left'
+          : shift
+            ? 'rightBlind'
+            : 'right'
+    s.observe(view)
+    // Give quick keyboard taps time to reach the glass. A held key still
+    // responds to Shift immediately for a shoulder check.
+    flags.glance = shift ? null : { view, until: s.time + 0.36, pointer: null }
   }
   const act = (k: string) => {
     if (k === 'Escape') {
@@ -341,7 +353,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   }, [overlay, portrait])
   useEffect(() => {
     const get = (name: string) => ref.current!.querySelector('canvas.' + name) as HTMLCanvasElement
-    const screens = { front: get('front'), left: get('left'), right: get('right'), back: get('back') }
+    const screens = { front: get('front'), parking: get('parking') }
     let graphics: ReturnType<typeof createScene>
     try {
       graphics = createScene(c, screens)
@@ -367,6 +379,14 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     const has = (k: string) => keys.has(k)
     const turn = new HeadTurn()
     const pitch = new HeadTurn()
+    const focus = new HeadTurn()
+    // Aim at the physical glass in MountedMirrors. The passenger wing is
+    // farther from the driver, so it needs more magnification.
+    const mirrors = {
+      left: { yaw: c.van ? -1.26 : -1.22, pitch: -0.07, zoom: 2.1 },
+      right: { yaw: c.van ? 0.915 : 0.865, pitch: -0.12, zoom: 1.45 },
+      back: { yaw: c.van ? -0.32 : -0.29, pitch: 0.29, zoom: 1.72 },
+    }
     function input(elapsed: number) {
       const pad = navigator.getGamepads?.().find((x) => x?.connected)
       const buttons = pad?.buttons ?? [],
@@ -419,7 +439,12 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       s.flash = has('KeyF')
       const glance = pad?.axes[2] ?? 0
       const tap = flags.glance
-      if (tap && tap.pointer === null && s.time >= tap.until) flags.glance = null
+      if (
+        tap &&
+        tap.pointer === null &&
+        (s.time >= tap.until || (shift && (has('KeyQ') || has('KeyE'))))
+      )
+        flags.glance = null
       const initialView: View =
         flags.glance?.view ??
         (has('KeyQ') || glance < -0.38
@@ -434,14 +459,10 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               ? 'back'
               : 'front')
       let view: View = initialView
-      const yaw = {
-        left: -0.67,
-        right: 0.67,
-        leftBlind: -1.94,
-        rightBlind: 1.94,
-        back: 0, // Enlarge the centre mirror while facing the windscreen.
-        front: flags.drag?.yaw ?? 0,
-      }[view]
+      const mirror = view === 'left' || view === 'right' || view === 'back' ? mirrors[view] : undefined
+      const yaw =
+        mirror?.yaw ??
+        (view === 'leftBlind' ? -1.94 : view === 'rightBlind' ? 1.94 : (flags.drag?.yaw ?? 0))
       // Ignore vertical pedal inputs on wheels and remapped controllers.
       const stick =
         pad?.mapping === 'standard' && !Object.values(map).some((m) => m.axis === 3)
@@ -449,7 +470,8 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           : 0
       const tilt = (Math.sign(stick) * Math.max(0, Math.abs(stick) - 0.16)) / 0.84
       const up = has('PageUp') ? 0.69 : has('PageDown') ? -0.35 : (flags.drag?.up ?? tilt)
-      const target = flags.overhead || view === 'back' ? 0 : clamp(up, -0.5, 1.05)
+      const target = flags.overhead ? 0 : (mirror?.pitch ?? clamp(up, -0.5, 1.05))
+      s.zoom = focus.step(s.zoom, flags.overhead ? 1 : (mirror?.zoom ?? 1), elapsed)
       const dragging = !!flags.drag && initialView === 'front'
       s.lookUp = pitch.step(s.lookUp, target, elapsed, dragging)
       if (view === 'front' && Math.abs(yaw) > 0.53)
@@ -556,12 +578,12 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       onLostPointerCapture: release,
     }
   }
-  const blindSpot = (view: 'leftBlind' | 'rightBlind') => ({
+  const checkView = (view: Exclude<View, 'front'>) => ({
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button !== 0) return
       e.currentTarget.setPointerCapture(e.pointerId)
       s.observe(view)
-      flags.glance = { view, until: s.time + 0.45, pointer: e.pointerId }
+      flags.glance = { view, until: s.time + 0.65, pointer: e.pointerId }
     },
     onLostPointerCapture: (e: React.PointerEvent) => {
       if (flags.glance?.pointer === e.pointerId) flags.glance.pointer = null
@@ -572,7 +594,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     onClick: (e: React.MouseEvent) => {
       if (e.detail !== 0) return
       s.observe(view)
-      flags.glance = { view, until: s.time + 0.45, pointer: null }
+      flags.glance = { view, until: s.time + 0.65, pointer: null }
     },
   })
   const toggle = () => {
@@ -626,6 +648,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
         onPointerDown={(e) => {
           if (replay || flags.overhead || flags.drag || e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
+          flags.glance = null
           flags.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: 0, up: 0 }
           void audio.current?.resume()
         }}
@@ -640,18 +663,10 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           if (flags.drag?.id === e.pointerId) flags.drag = null
         }}
       />
-      {(['left', 'back', 'right'] as const).map((v) => (
-        <div
-          key={v}
-          {...hold(v === 'left' ? 'KeyQ' : v === 'right' ? 'KeyE' : 'KeyX')}
-          className={'mirror m' + v}
-        >
-          <canvas className={v} />
-          {(!touch || (v === 'back' && f.gear === 'R')) && (
-            <small>{v === 'back' ? (f.gear === 'R' ? 'R · CAM' : 'X') : v === 'left' ? 'Q' : 'E'}</small>
-          )}
-        </div>
-      ))}
+      <div className="parkingCamera">
+        <canvas className="parking" />
+        <small>R · CAM</small>
+      </div>
       {s.flash && <div className="beam" />}
       {!ready && (
         <div className="loading">
@@ -706,6 +721,12 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
             </div>
           </div>
           <div className="tools">
+            {!flags.overhead && (
+              <button className="rearCheck" {...checkView('back')}>
+                {!touch && <kbd>X</kbd>}
+                {T('Rear mirror', '中鏡')}
+              </button>
+            )}
             <button
               className="icon"
               title={T('Sound', '聲音')}
@@ -753,7 +774,10 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               {T(
                 s.view === 'back'
                   ? 'Checking rear-view mirror'
-                  : 'Checking ' + s.view.replace('Blind', ' blind spot'),
+                  : 'Checking ' +
+                      (s.view.endsWith('Blind')
+                        ? s.view.replace('Blind', ' blind spot')
+                        : s.view + ' mirror'),
                 {
                   left: '左鏡',
                   right: '右鏡',
@@ -809,12 +833,11 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
             const left = side === 'left'
             return (
               <div key={side} className={'checkButtons ' + side}>
-                {flags.overhead && (
-                  <button onClick={() => s.observe(side)}>
-                    {left ? T('L mirror', '左鏡') : T('R mirror', '右鏡')}
-                  </button>
-                )}
-                <button {...blindSpot(left ? 'leftBlind' : 'rightBlind')}>
+                <button className="wingCheck" {...checkView(side)}>
+                  {!touch && <kbd>{left ? 'Q' : 'E'}</kbd>}
+                  {left ? T('L mirror', '左鏡') : T('R mirror', '右鏡')}
+                </button>
+                <button className="blindCheck" {...checkView(left ? 'leftBlind' : 'rightBlind')}>
                   {left ? T('L blind spot', '左盲點') : T('R blind spot', '右盲點')}
                 </button>
               </div>

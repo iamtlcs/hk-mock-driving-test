@@ -11,11 +11,13 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 
 ![Right-hand driving position with the Unity dashboard, moving hands and live mirrors](docs/preview/cockpit.jpg)
 
-The driver sits on the right. During a [blind-spot check](docs/preview/shoulder-van.png), the camera turns independently of the dashboard. The wheel, hands and gauge needles respond to the vehicle. Enable reduced motion on your device to disable road vibration, cornering lean and brake dive.
+The driver sits on the right. Press **Q** for the [left mirror](docs/preview/left-mirror.jpg), **E** for the [right mirror](docs/preview/right-mirror.jpg) or **X** for the [centre mirror](docs/preview/rear-mirror.jpg). The view turns towards the glass and zooms in. Hold to keep looking.
+
+During a [blind-spot check](docs/preview/shoulder-van.png), the camera turns independently of the dashboard. The wheel, hands and gauge needles respond to the vehicle. Enable reduced motion on your device to disable road vibration, cornering lean and brake dive.
 
 The [driving guide](docs/driving.md#finding-the-return-turn) explains the two return turns. Preview the [Broadwood Road junction](docs/preview/broadwood-link.jpg) and the [practice yard](docs/preview/parking.jpg).
 
-On a phone, turn to landscape. See the [automatic](docs/preview/mobile-auto.png) and [manual](docs/preview/mobile-manual.png) controls. Steer with your left thumb and slide up on the accelerator or brake with your right thumb. Tap for a quick blind-spot check or hold to keep looking.
+On a phone, turn to landscape. See the [automatic](docs/preview/mobile-auto.png) and [manual](docs/preview/mobile-manual.png) controls. Steer with your left thumb and slide up on the accelerator or brake with your right thumb. Tap a mirror or blind-spot button for a quick check or hold to keep looking.
 
 ### Earlier gameplay recordings
 
@@ -101,4 +103,4 @@ Guests keep 10 reports with full replays on this device until replaced or site d
 
 With [Google sign-in configured](DEPLOYMENT.md#optional-google-login-and-cloud-history), cloud history retains the latest 10 reports for up to 15 days and the latest 3 replays for up to 7 days. Each limit applies across both routes. Save a video before the replay expires or a new drive replaces it.
 
-Open a report, select **Replay**, move to the desired start time and choose **Record clip**. Keep the tab visible and choose **Stop & save** or let the replay finish. Supported browsers download a silent WebM or MP4 of the main camera in real time. The dashboard, mirrors and controls are excluded.
+Open a report, select **Replay**, move to the desired start time and choose **Record clip**. Keep the tab visible and choose **Stop & save** or let the replay finish. Supported browsers download a silent WebM or MP4 of the main camera in real time. Cockpit recordings include the dashboard and mounted mirrors. The on-screen controls and separate parking camera are excluded.

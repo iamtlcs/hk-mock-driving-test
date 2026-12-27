@@ -29,9 +29,9 @@ const retail: Record<string, number> = {
 const concrete = ['dad1c2', 'bead9f', 'c4c8c1', 'd3bb9d']
 
 export function facade(path: Path, key: 'car' | 'van', id: number, center: P, pts: P[]) {
-  const rows: Record<number, (string | number)[]> = survey[key]
+  const rows: Record<number, unknown[]> = survey[key]
   const fallback = 1 + (Math.abs(Math.round(center.x + center.z)) % 4)
-  const [wall, layout, accent] = rows[id] ?? [concrete[fallback - 1], fallback, 0]
+  const [wall, layout, accent, edges = {}] = rows[id] ?? [concrete[fallback - 1], fallback, 0]
   const finish = String(wall),
     style = Number(layout)
   const shop = retail[pts[0].x + ',' + pts[0].z]
@@ -62,5 +62,14 @@ export function facade(path: Path, key: 'car' | 'van', id: number, center: P, pt
       label = accent === 3 ? 16 : accent === 2 ? 10 : shop
     }
   }
-  return { finish, style, frontage, label }
+  return {
+    finish,
+    style,
+    frontage,
+    label,
+    edges: edges as Record<
+      number,
+      [wall: string, shadow: string, bays: number, storey: number, treatment: number]
+    >,
+  }
 }

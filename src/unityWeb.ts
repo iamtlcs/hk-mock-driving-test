@@ -25,10 +25,9 @@ export function unityWeb(
   canvas.id = 'hodgson-web-' + Math.random().toString(36).slice(2)
   canvas.style.cssText = 'position:fixed;top:0;left:-5000px;pointer-events:none'
   document.body.append(canvas)
-  // LiveRoute writes one forward view, then left, right and rear across the bottom.
-  const contexts = [screens.front, screens.left, screens.right, screens.back].map((s) =>
-    s.getContext('2d')!,
-  )
+  // The three mirrors are rendered directly onto Unity meshes. Only the
+  // optional reversing aid has its own tile below the main view.
+  const contexts = [screens.front, screens.parking].map((s) => s?.getContext('2d'))
   const scratch = document.createElement('canvas')
   const ctx = scratch.getContext('2d', { willReadFrequently: true })!
   const request = new AbortController()
@@ -66,7 +65,7 @@ export function unityWeb(
       if (!pending || disposed) return -1
       pending = false
       // Frame layout is shared with DriverRig.Draw and LiveRoute.Update.
-      const actors = (driver.length - 23) / 9
+      const actors = (driver.length - 24) / 9
       if (driver.length + 1 > data.length || actors < 0 || !Number.isInteger(actors)) {
         error = true
         return -1
@@ -78,17 +77,16 @@ export function unityWeb(
     present() {
       if (disposed) return
       contexts.forEach((c, i) => {
-        if (i >= views) return
+        if (!c || (i && views !== 5)) return
         const w = i ? width / 3 : width,
           h = i ? height / 4 : height
         if (c.canvas.width !== w || c.canvas.height !== h) {
           c.canvas.width = w
           c.canvas.height = h
         }
-        // Unity cameras face the scene directly. Reflect their rear-facing
-        // feeds once here, including the parking camera. CSS only sizes them.
+        // The bumper camera is the only rearward view copied by the browser.
         c.setTransform(i ? -1 : 1, 0, 0, 1, i ? w : 0, 0)
-        c.drawImage(canvas, i ? (i - 1) * w : 0, i ? height : 0, w, h, 0, 0, w, h)
+        c.drawImage(canvas, 0, i ? height : 0, w, h, 0, 0, w, h)
       })
       ready = true
       onFrame()
