@@ -69,7 +69,7 @@ for (const path of routes) {
   test('Mapped paint and exit assessment agree on ' + path.legs[0].name + ' loop', () => {
     assert.equal(path.boxes.length, 3)
     const controls = path.controls.filter((c) => c.box)
-    assert.equal(controls.length, path.van ? 4 : 3)
+    assert.equal(controls.length, path.van ? 5 : 3)
     for (const c of controls) {
       const { outline, exit, id } = c.box!
       const painted = (s: number) => insideBox(path.at(s, lane), outline)

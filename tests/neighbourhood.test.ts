@@ -139,3 +139,24 @@ test('paving reaches the Leighton and Wong Nai Chung frontages without grass sea
     }
   }
 })
+
+test('Broadwood gates separate the elevated private drive from the public lanes', () => {
+  const path = routes.find((p) => p.van)!
+  for (const [x, z] of [
+    [122, 1088],
+    [126, 1093],
+    [126, 1102],
+  ]) {
+    assert.equal(path.onRoad({ x, z }), false)
+  }
+  for (const [x, z] of [
+    [112, 1084],
+    [114, 1088],
+    [113, 1092],
+  ]) {
+    assert.equal(path.onRoad({ x, z }), true)
+  }
+  for (let s = 1370; s <= 1425; s++) {
+    for (const lane of [-1.65, 1.65]) assert.ok(path.onRoad(path.at(s, lane)))
+  }
+})

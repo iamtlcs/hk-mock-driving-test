@@ -11,7 +11,7 @@ The command generates four [Google Maps Street View links](https://developers.go
 
 ## Current checks
 
-In December 2026 we checked these points in Google Street View. Maps initially showed January 2024 at all four. Open **See more dates** to check for newer views. The links may snap to a different panorama as coverage changes. Each date below describes the image reviewed at that location. Conditions today can differ.
+In December 2026 we checked these points in Google Street View. Maps initially showed January 2024 at several points. Open **See more dates** to check for newer views. The links may snap to a different panorama as coverage changes. Each date below describes the image reviewed at that location. Conditions today can differ.
 
 | Location | Capture | Features visible |
 | --- | --- | --- |
@@ -19,6 +19,12 @@ In December 2026 we checked these points in Google Street View. Maps initially s
 | [42 Leighton Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2776249%2C114.1842080&heading=298&pitch=0&fov=90) | January 2024 | Shop arcade, railings, double yellow kerb lines, transverse stop line and yellow pedestrian crossing. |
 | [188 Wong Nai Chung Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2761631%2C114.1825738&heading=67&pitch=0&fov=90) | January 2026 | Green property shop, recessed passage and raised planter. The January 2024 view also shows the bus stop lettering more clearly. |
 | [131 Wong Nai Chung Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2750470%2C114.1831023&heading=66&pitch=0&fov=90) | January 2024 | The Leighton Hill motor court has a curved podium, gold crest, double yellow lines and white keep-clear markings beside the tram track. |
+| [Broadwood Road uphill](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2744617%2C114.1849498&heading=18&pitch=0&fov=95) | January 2026 | Two uphill lanes, a downhill lane, double white lines, walls and railings. |
+| [Broadwood Road and Link Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2746534%2C114.1850343&heading=302&pitch=0&fov=95) | January 2026 | Skewed yellow box, refuge, tree-lined entrance, peach podium and black gates with gold details. [Looking across the fork](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2746534%2C114.1850343&heading=105&pitch=0&fov=95) shows the retaining wall below the driveway. |
+| [Link Road looking back](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2748006%2C114.1850810&heading=197&pitch=0&fov=95) | January 2026 | Downhill approach to the split. Traffic can take the branch up Broadwood or continue towards Wong Nai Chung Road. |
+| [2 Link Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2763106%2C114.1853612&heading=358&pitch=0&fov=95) | January 2026 | Temporary barriers and roadworks on the return approach. The simulator keeps the mapped junction alignment. |
+
+The [simulated junction](preview/broadwood-link.jpg) uses an estimated outline for the yellow box at the crest. The paint and blocked-exit assessment share its corners. The downhill stop position at the lower crossing, the queue spacing and the traffic light phases are simulated.
 
 We used the views for visual checks. The survey data supplies the building footprints and road alignment. The two Wong Nai Chung Road stencils are approximate and affect only the rendered scene. The review covers these locations, with no route-wide guarantee of current building or shop details.
 

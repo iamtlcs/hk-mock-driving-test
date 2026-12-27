@@ -353,3 +353,42 @@ test('Leighton traffic follows the bend and steers around a car parked at 730 m'
   }
   assert.ok(passed.size >= 3, 'expected several complete passes')
 })
+
+test('downhill Broadwood traffic waits before the refuge and clears Wong Nai Chung beside a waiting pedestrian', () => {
+  const s = new Session({ ...defaults, van: true, traffic: 'high' }, 1160, 123)
+  s.inView = () => true
+  const crossing = s.path.crossings.find((c) => c.id === 280010466)!
+  const downhill = s.actors
+    .filter((a) => (a.id ?? -1) >= 0 && a.x > -25 && a.x < 160 && a.z > 995 && a.z < 1250)
+    .map((a) => a.id!)
+  assert.ok(downhill.length >= 5)
+  let waited = false,
+    passedWalker = false,
+    turned = false
+  for (let i = 1; i <= 1400; i++) {
+    s.time = i / 10
+    s.traffic()
+    const taxi = s.actors.find((a) => a.id === -4)!
+    if (taxi.z > 1060 && taxi.z < 1096) {
+      for (const x of [-taxi.w / 2, taxi.w / 2])
+        for (const z of [-taxi.l / 2, taxi.l / 2]) assert.ok(s.path.onRoad(move(taxi, z, x)))
+      if (taxi.z < 1074 && taxi.x > 114) turned = true
+    }
+    for (const a of s.actors) {
+      if (!downhill.includes(a.id!) || a.z < 995) continue
+      if (a.x > -18 && a.x < -16 && a.v === 0 && phase(crossing.stop, s.time) === 'red') waited = true
+      if (a.x > -22) continue
+      assert.ok(a.v > 0, 'blocked at Wong Nai Chung at ' + s.time)
+      for (const x of [-a.w / 2, a.w / 2])
+        for (const z of [-a.l / 2, a.l / 2]) assert.ok(s.path.onRoad(move(a, z, x)))
+      for (const b of s.actors) {
+        if (a === b || dist(a, b) > 10) continue
+        assert.ok(clearance(a, a.w, a.l, b) > 0)
+        if (b.crossing === crossing.id && b.v === 0) passedWalker = true
+      }
+    }
+  }
+  assert.ok(waited && passedWalker)
+  assert.ok(turned, 'Link Road taxi must turn onto upper Broadwood')
+  for (const id of downhill) assert.ok(s.actors.find((a) => a.id === id)!.z < 975)
+})

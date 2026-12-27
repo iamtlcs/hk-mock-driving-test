@@ -80,6 +80,10 @@ export const move = (p: Pose, along: number, right = 0): Pose => ({
 })
 export const forward = (p: Pose, q: P) => (q.x - p.x) * Math.sin(p.a) + (q.z - p.z) * Math.cos(p.a)
 export const lateral = (p: Pose, q: P) => (q.x - p.x) * Math.cos(p.a) - (q.z - p.z) * Math.sin(p.a)
+// The skew at Broadwood / Link is shared by street paint and exit checks.
+export function linkBoxPoint(x: number, z: number) {
+  return { x: 100.8 + x + z * 0.346, z: 1084.5 + z }
+}
 export function insideBox(p: P, ring: number[][]) {
   let inside = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -380,6 +384,10 @@ function build(van: boolean) {
       }
     }
   const onRoad = (p: P) => {
+    // The private ramp behind the Broadwood gates is mapped as a road
+    // above the retaining wall. It is inaccessible from the junction.
+    if (van && p.z > 1081 && p.z < 1118 && p.x > 119 + Math.max(0, p.z - 1095) * 0.28 && p.x < 145)
+      return false
     let inside = false
     for (const [x, z, u, v] of bands.get(Math.floor(p.z / 5)) ?? [])
       if (z > p.z !== v > p.z && p.x < x + ((u - x) * (p.z - z)) / (v - z)) inside = !inside
@@ -457,6 +465,21 @@ function build(van: boolean) {
     for (const [s, exit] of passes) {
       controls.push({ ...at(s), s, kind: 'box', box: { outline, exit, id } })
     }
+  if (van) {
+    const outline = [
+      [0, 0],
+      [12, 0],
+      [12, 12],
+      [0, 12],
+    ].map(([u, v]) => {
+      const { x, z } = linkBoxPoint(u, v)
+      return [x, z]
+    })
+    // Entry and exit along the northbound practice lane. Negative IDs
+    // distinguish hand-placed controls from survey records.
+    const s = 1390.93
+    controls.push({ ...at(s), s, kind: 'box', box: { outline, exit: 1404.18, id: -1 } })
+  }
   controls.sort((a, b) => a.s - b.s)
   // Shared roads have two navigation distances but only one set of lamps.
   for (const c of controls)

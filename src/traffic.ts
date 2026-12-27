@@ -72,6 +72,7 @@ type Trip = {
   s: number
   speed: number
   next: number
+  entry?: { id: number; join: number; at: (s: number) => Pose }
   exit?: Exit
   style?: number
   continuation?: { offset: number }
@@ -128,7 +129,12 @@ const leightonEast = [
   [215.1, 1523.1],
   [215.5, 1538],
 ]
-type Exit = { turn: number; limit: number; at: (s: number) => Pose }
+type Exit = {
+  turn: number
+  limit: number
+  at: (s: number) => Pose
+  crossing?: Path['crossings'][number]
+}
 function departures(path: Path) {
   function branch(turn: number, points: number[][]): Exit {
     const p = path.laneAt(turn, 2.16),
@@ -169,20 +175,37 @@ function departures(path: Path) {
     [151, 1371],
     ...leightonEast,
   ])
+  // Downhill Broadwood traffic rounds the southern tip of the refuge,
+  // between the waiting area at the crossing and the inside kerb.
   const wong = branch(1237, [
-    [-22, 1008.2],
-    [-26, 1010.4],
-    [-30, 1010.8],
-    [-33.5, 1009.5],
-    [-35.5, 1006],
+    [-21.38, 1008.43],
+    [-25.29, 1010.46],
+    [-27.27, 1010.51],
+    [-30.59, 1009.23],
+    [-33.67, 1006.58],
+    [-34.63, 1003.04],
     [-34.6, 1002],
     [-18, 965],
     [-7, 944],
     [26, 867],
     [71, 764],
   ])
+  wong.crossing = path.crossings.find((c) => c.id === 280010466)!
+  // From Link Road take the left fork up Broadwood. Keep the taxi on
+  // the east side of the splitter and follow the surveyed side street.
+  const upper = branch(1407, [
+    [112.7, 1091],
+    [113.1, 1086],
+    ...path.roads
+      .filter((k) => k.link && path.links[k.leg].name === 'Broadwood Road')
+      .slice(1)
+      .map((k) => {
+        const p = move(k, 0, -1.65)
+        return [p.x, p.z]
+      }),
+  ])
   const caroline = carolineExit(path, path.legs.find((l) => l.name === 'Caroline Hill Road')!.s)
-  return (t: Trip) => (t.start < 400 ? caroline : t.start < 800 ? leighton : wong)
+  return (t: Trip) => (t.entry ? upper : t.start < 400 ? caroline : t.start < 800 ? leighton : wong)
 }
 
 // Circulate through the one-way approaches as well as the two-way streets.
@@ -276,6 +299,34 @@ function schedules(path: Path, seed: number, level: TrafficLevel) {
       })
     }
   }
+  // The Caroline Hill taxi shares the downhill Link Road lane and its
+  // traffic lights before taking the other arm of the Broadwood fork.
+  if (path.van) {
+    const south = path.links.find((l) => l.role === 'caroline-south')!
+    const join = 1555
+    const p = path.laneAt(join, 2.16)
+    const line = roadPath([
+      [137.5, 1349.8],
+      ...south.points.slice(3, -1),
+      [153.1, 1268.1],
+      [151.8, 1265.1],
+      [147.2, 1260.2],
+      [145.3, 1253],
+      [p.x, p.z],
+    ])
+    const end = join + line.length
+    trips.push({
+      kind: 'taxi',
+      start: 1407,
+      end,
+      s: end,
+      speed: 0,
+      cruise: 6,
+      interval: 4,
+      next: 0,
+      entry: { id: -4, join, at: (s) => line.at(end - s) },
+    })
+  }
   const exitFor = departures(path)
   for (const trip of trips) {
     trip.exit = exitFor(trip)
@@ -318,7 +369,6 @@ function junctionTrip(kind: 'car' | 'taxi', points: number[][], key?: number) {
 function forkTraffic(path: Path) {
   if (!path.van) return []
   const key = path.physicalControls.find((c) => c.line?.id === 980354)!.signalKey!
-  const south = path.links.find((l) => l.role === 'caroline-south')!
   return [
     junctionTrip(
       'car',
@@ -334,20 +384,6 @@ function forkTraffic(path: Path) {
       ],
       key,
     ),
-    junctionTrip('taxi', [
-      [137.5, 1349.8],
-      ...south.points.slice(3, -1),
-      [153.1, 1268.1],
-      [151.8, 1265.1],
-      [147.2, 1260.2],
-      [145.3, 1253],
-      [144.8, 1245],
-      [143, 1219],
-      [142, 1203],
-      [139, 1186],
-      [126, 1142],
-      [110, 1090],
-    ]),
   ]
 }
 
@@ -662,6 +698,8 @@ export class Fleet {
           }
         }
       }
+      let gapToLead = Infinity,
+        brakingDistance = 0
       for (let i = 1; i < flow.slots.length; i++) {
         const b = flow.slots[(index + i) % flow.slots.length]
         if (!b.current) continue
@@ -670,7 +708,10 @@ export class Fleet {
           !path.van && gap < 30 && ((t.s >= 245 && t.s < 295) || (t.s >= 950 && t.s < 1017))
             ? dist(body, b.current)
             : gap
-        room = Math.min(room, space - (body.l + b.current.l) / 2 - 1.8)
+        gapToLead = space - (body.l + b.current.l) / 2 - 1.8
+        // A moving leader will travel its braking distance before stopping.
+        // Never extend the available space past a stationary obstruction.
+        brakingDistance = b.current.v ** 2 / 6
         break
       }
       if (this.queue && box?.box) {
@@ -688,8 +729,10 @@ export class Fleet {
         if (gap > 32) continue
         if (c.kind === 'light' && stopRequired(phase(c.signalKey ?? c.s, time)))
           room = Math.min(room, gap - 0.85)
-        if (c.box && room < gap + c.box.exit - c.s + body.l + 1) room = Math.min(room, gap - 1)
+        if (c.box && Math.min(room, gapToLead + brakingDistance) < gap + c.box.exit - c.s + body.l + 1)
+          room = Math.min(room, gap - 1)
       }
+      room = Math.min(room, gapToLead)
       // Leave the Hawthorn Road mouth open when the Sing Woo queue
       // backs up, including room for a vehicle turning out of Hawthorn.
       if (
@@ -753,7 +796,12 @@ export class Fleet {
       const exit = trip.exit!
       const limit = join ? -Infinity : exit.limit
       const leaving = branchOf(trip)
-      const position = (at: number) => (!join && at < exit.turn ? exit.at(at) : opposite(at))
+      const position = (at: number) =>
+        trip.entry && at > trip.entry.join
+          ? trip.entry.at(at)
+          : !join && at < exit.turn
+            ? exit.at(at)
+            : opposite(at)
       const remaining = join ? Infinity : s - limit
       if (current && leaving && s < exit.turn - 36 && !seen(current)) {
         trip.hiddenSince ??= time
@@ -769,7 +817,7 @@ export class Fleet {
         }
       } else trip.hiddenSince = undefined
       if (!current && !this.first) {
-        const entry = actor(kind, opposite(s))
+        const entry = actor(kind, position(s))
         if (seen(entry) || !clear(entry)) continue
         // Wait for room to accelerate into the stream. Never insert a
         // full-speed vehicle immediately against the back of a queue.
@@ -801,6 +849,19 @@ export class Fleet {
           )
             space = Math.min(space, Math.max(0, gap - 0.8))
         }
+      // The downhill stop line is already on the departure curve. Hold
+      // before the refuge until the crossing, track and exit are clear.
+      if (exit.crossing && s >= 1225 && s < 1260) {
+        const gap = s - half - 1225
+        if (
+          gap >= 0 &&
+          (stopRequired(phase(exit.crossing.stop, time)) ||
+            busy.includes(exit.crossing) ||
+            this.trams.some((t) => t.current && t.s > tramStops[1] - 40 && t.s < tramStops[1] + 32) ||
+            leads.some((b) => b.branch === exit && b.s < s && b.s > (b.v > 2 ? 1215 : 1200)))
+        )
+          space = Math.min(space, Math.max(0, gap - 0.85))
+      }
       let braking = space
       if (!leaving)
         for (const c of busy) {
@@ -808,6 +869,9 @@ export class Fleet {
           if (d >= -1) braking = Math.min(braking, d)
         }
       let target = Math.min(free, Math.sqrt(6 * Math.max(0, braking)))
+      if (trip.entry && s < exit.turn + 12 && s > exit.turn - 25) target = Math.min(target, 4.2)
+      if (exit.crossing && s > 1200)
+        target = Math.min(target, Math.sqrt(3.6 ** 2 + 4 * Math.max(0, s - 1228)))
       for (const lead of leads) {
         if (
           lead.s >= s ||
@@ -819,6 +883,12 @@ export class Fleet {
         const d = Math.max(0, s - lead.s - half - lead.half - 1.45)
         space = Math.min(space, d)
         target = Math.min(target, Math.sqrt(lead.v ** 2 + 6 * Math.max(0, d - trip.speed * 0.68)))
+      }
+      // Downhill traffic enters the same box from the opposite side.
+      const nose = s - half
+      if (path.van && !leaving && nose >= 1407 && nose <= 1427 && nose - space > 1392 - 2 * half - 1) {
+        space = Math.min(space, nose - 1407)
+        target = Math.min(target, Math.sqrt(6 * space))
       }
       if (join && s < 319) {
         const approach = path.at(265, lane)
@@ -836,7 +906,7 @@ export class Fleet {
       const transfer = trip.continuation && join && s < 255 ? trip.continuation : undefined
       if (transfer) s += transfer.offset
       const pose = position(s)
-      const proposal = { ...actor(kind, pose, v), id, style: trip.style }
+      const proposal = { ...actor(kind, pose, v), id: trip.entry?.id ?? id, style: trip.style }
       if (clear(proposal) && (current || (this.first ? dist(proposal, driver) > 10 : !seen(proposal)))) {
         if (transfer) trip.joined = true
         trip.current = proposal
