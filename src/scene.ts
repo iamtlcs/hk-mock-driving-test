@@ -1,3 +1,4 @@
+import { stencils, stencilRange } from './paint'
 import { nativeActor } from './actorModels'
 import { directionPanel } from './bluePool'
 import { schoolLabel } from './school'
@@ -164,10 +165,15 @@ function atlas(van: boolean, names: { name: string; zh: string }[]) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = 'white'
-  ctx.font = 'bold 123px Arial, sans-serif'
-  ctx.fillText('STOP', 256, 66, 444)
-  ctx.font = 'bold 108px HK, sans-serif'
-  ctx.fillText('停', 256, 188)
+  for (const name of Object.keys(stencils) as (keyof typeof stencils)[]) {
+    const { start, width } = stencilRange(name)
+    const lines = stencils[name]
+    const height = 256 / lines.length
+    lines.forEach((text, i) => {
+      ctx.font = 'bold ' + Math.floor(height * 0.86) + 'px HK, Arial, sans-serif'
+      ctx.fillText(text, (start + width / 2) * 512, (i + 0.5) * height, width * 454)
+    })
+  }
   ctx.restore()
   siteLabels(ctx)
   if (van) stadiumLabels(ctx)

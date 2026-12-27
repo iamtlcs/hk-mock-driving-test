@@ -7,7 +7,7 @@ import { bluePool, singWoo } from './bluePool'
 import { hawthornEnd, bankTrees } from './hawthorn'
 import { stadiumEnd } from './stadium'
 import { caroline } from './caroline'
-import { lineStrokes } from './paint'
+import { lineStrokes, stencilRange, type stencils } from './paint'
 import woodland from './woodland.json'
 import { stableTreeBase, forestFloor } from './hills'
 import { detailedCell, roadTriangle } from './elevation'
@@ -216,7 +216,17 @@ export function bake(c: Pick<Config, 'van'>) {
   const xyz = (p: P, h: number): XYZ => [p.x, path.height(p) + h, p.z]
   // Every painted surface follows the same height function as the tyre contacts.
   // Subdivide in both directions at junctions where crossfall changes.
-  const surface = (b: Batch, p: Pose, lift: number, w: number, l: number, color: string, tile = 0) => {
+  const surface = (
+    b: Batch,
+    p: Pose,
+    lift: number,
+    w: number,
+    l: number,
+    color: string,
+    tile = 0,
+    text: keyof typeof stencils = 'stop',
+  ) => {
+    const { start, width } = tile === 48 ? stencilRange(text) : { start: 0, width: 1 }
     const spacing = tile === 48 ? 0.5 : 1.0
     const cols = Math.ceil(w / spacing),
       rows = Math.ceil(l / spacing)
@@ -230,10 +240,10 @@ export function bake(c: Pick<Config, 'van'>) {
         b.quad(vertex(u0, v0), vertex(u1, v0), vertex(u1, v1), vertex(u0, v1), color, tile)
         if (tile === 25 || tile === 48)
           b.mapFace(1, 1, [
-            [u0, 1 - v0],
-            [u1, 1 - v0],
-            [u1, 1 - v1],
-            [u0, 1 - v1],
+            [start + width * u0, 1 - v0],
+            [start + width * u1, 1 - v0],
+            [start + width * u1, 1 - v1],
+            [start + width * u0, 1 - v1],
           ])
       }
   }
@@ -812,6 +822,16 @@ export function bake(c: Pick<Config, 'van'>) {
     caroline(path, batch)
     broadwood(path, batch, plant)
     frontages(path, batch)
+    // Wong Nai Chung Road. The survey already includes the bus bay outline
+    // at 188 and double yellow lines across the driveway at 131.
+    const bus = path.at(937, -4.08)
+    surface(batch(bus), bus, 0.058, 2.15, 8.4, 'efece0', 48, 'bus')
+    const drive = path.at(1067, -3.49)
+    const court = batch(drive)
+    surface(court, drive, 0.058, 2.18, 8.6, 'efece0', 48, 'driveway')
+    for (const end of [-5, 5]) surface(court, move(drive, end), 0.058, 2.48, 0.1, 'efece0', 60)
+    for (let x = -4.8; x < 5; x += 2.4)
+      surface(court, move(drive, x, 1.19), 0.058, 0.1, 0.4, 'efece0', 60)
     plant({ x: 146.4, z: 1348, a: 0.67 }, 17, true)
     plant({ x: 133, z: 1287, a: 0.18 }, 15, true)
   }

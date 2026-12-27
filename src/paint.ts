@@ -37,3 +37,15 @@ export function lineStrokes(code: number) {
       return [stroke()]
   }
 }
+
+// Horizontal slots in the existing road-text mask (atlas cell 29).
+export const stencils = {
+  stop: ['STOP', '停'],
+  bus: ['BUS', 'STOP', '巴士站'],
+  driveway: ['KEEP', 'CLEAR', '請 勿', '停 車'],
+}
+
+export function stencilRange(name: keyof typeof stencils) {
+  const keys = Object.keys(stencils)
+  return { start: keys.indexOf(name) / keys.length, width: 1 / keys.length }
+}
