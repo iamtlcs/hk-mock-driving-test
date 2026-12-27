@@ -6,16 +6,14 @@ Run from the repository root. Second argument is a CSDI Building /query result
 """
 
 import json
-import subprocess
 import sys
-import tempfile
 from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 import shapely as sh
 
-ROOT = Path("public/landmarks")
+ROOT = Path("survey/landmarks")
 ROOT.mkdir(parents=True, exist_ok=True)
 SPECIAL = {
     "3734615035",
@@ -190,16 +188,12 @@ def batch(rows, index):
         for size, part in zip(r["sizes"], r["parts"]):
             items.append((size, part))
     tiles = []
-    plan = []
     offset = 0
     with (ROOT / (name + ".bin")).open("wb") as stream:
-        for size, (pos, uv, tex) in sorted(items, key=lambda x: -x[0]):
+        for size, (pos, uv, _) in sorted(items, key=lambda x: -x[0]):
             x = (offset // 4 % 2) * 2 + offset % 2
             y = (offset // 8) * 2 + offset // 2 % 2
             offset += size**2
-            plan.append(
-                {"input": str(tex), "x": x * 512, "y": y * 512, "size": size * 512}
-            )
             repeat = bool(uv.min() < -0.001 or uv.max() > 1.001)
             tiles.append([x, y, size, len(pos), int(repeat)])
             # Five 16-bit values per vertex. Repeating faces use signed UVs.
@@ -227,21 +221,18 @@ def batch(rows, index):
         "parts": tiles,
         "models": [[r["key"], r["name"]] for r in rows],
         "replace": {k: [] for k in routes},
-    }, plan
+    }
 
 
 def main():
     rows = sorted(models(), key=lambda row: row["sort"])
     batches = []
-    jobs = []
     for group in groups(rows):
         for r in group:
             r["batch"] = len(batches)
-        info, plan = batch(group, len(batches))
+        info = batch(group, len(batches))
         batches.append(info)
-        jobs.append([str(ROOT / (info["id"] + ".webp")), plan])
-    # Match each existing low-detail envelope to a single replacement.
-    # The original stays visible until its replacement has loaded.
+    # Retain envelope references for comparing the two surveys offline.
     shapes = json.loads(Path("src/buildings.json").read_text())
     hulls = sh.STRtree([r["hull"] for r in rows])
     for region, blocks in shapes.items():
@@ -267,10 +258,6 @@ def main():
                 r = rows[max(scores)[2]]
                 batches[r["batch"]]["replace"][region].append(i)
     print(len(rows), "models", len(batches), "batches", flush=True)
-    with tempfile.TemporaryDirectory() as temp:
-        config = Path(temp) / "atlas.json"
-        config.write_text(json.dumps(jobs))
-        subprocess.run(["node", "scripts/landmark-atlas.mjs", str(config)], check=True)
     Path("src/landmarks.json").write_text(json.dumps(batches, separators=(",", ":")))
 
 

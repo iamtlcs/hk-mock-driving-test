@@ -1,4 +1,4 @@
-import type { Batch, XYZ } from './scene'
+import type { Batch, XYZ } from './surveyBake'
 import { move, stadiumPoint, type P, type Path, type Pose } from './world'
 
 // Reserve four otherwise unused sign cells for the temporary frontage.
@@ -167,11 +167,9 @@ export function stadiumEnd(path: Path, batch: (p: P) => Batch) {
   for (let i = 0; i < 11; i++) crown(at(-12.9 + (i % 2) * 0.67, -11 + 2.14 * i), 4.9 + 0.8 * Math.cos(i))
   function crown(p: Pose, size: number) {
     const y = h(p) - 1.4
-    for (const a of [0.27, 1.84]) {
-      const q = { ...p, a: p.a + a }
-      const u = move(q, 0, -0.61 * size),
-        v = move(q, 0, 0.61 * size)
-      batch(p).quad(vertex(u, y), vertex(v, y), vertex(v, y + size), vertex(u, y + size), '839d86', 30)
-    }
+    const q = { ...p, a: p.a + 0.27 }
+    const u = move(q, 0, -0.61 * size),
+      v = move(q, 0, 0.61 * size)
+    batch(p).quad(vertex(u, y), vertex(v, y), vertex(v, y + size), vertex(u, y + size), '839d86', 30)
   }
 }

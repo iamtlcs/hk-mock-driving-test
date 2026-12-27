@@ -121,12 +121,17 @@ try {
   // a single player even after changing camera and preview locations.
   await page.waitForFunction(() => {
     const players = document.querySelectorAll('canvas[id^="hodgson-web-"]')
-    return players.length === 1 && players[0].hodgson?.meshes.size > 0
+    return players.length === 1 && players[0].hodgson?.presented
   })
   await places.selectOption('1980')
   assert.match(await profile.getAttribute('aria-valuetext'), /Eastern Hospital Road · 1980 m/)
-  await page.waitForFunction(() =>
-    performance.getEntriesByType('resource').some((r) => r.name.endsWith('/landmarks/street-52.bin')),
+  // Buildings now use in-memory footprint edges. Changing views must never
+  // request a photo atlas or substitute a streamed model for a neighbouring block.
+  assert.equal(
+    await page.evaluate(() =>
+      performance.getEntriesByType('resource').some((r) => r.name.includes('/landmarks/')),
+    ),
+    false,
   )
   await click('Route map')
   await click('Confirm route')
@@ -159,10 +164,11 @@ try {
     assert.equal(left.width, right.width)
     assert.equal(left.height, right.height)
     assert.equal(left.y, right.y)
-    const wheel = await page.locator('.wheel').boundingBox()
+    assert.equal(await page.locator('.cockpit,.dash,.wheel').count(), 0)
     const instruments = await page.locator('.speed').boundingBox()
-    assert.ok(Math.abs(wheel.x + wheel.width / 2 - page.viewportSize().width / 2) < 1)
-    assert.ok(Math.abs(wheel.x + wheel.width / 2 - instruments.x - instruments.width / 2) < 2)
+    const signals = await page.locator('.dashControls').boundingBox()
+    assert.ok(instruments.x > signals.x + signals.width)
+    assert.ok(instruments.x + instruments.width < page.viewportSize().width * 0.57)
     assert.equal(await page.getByRole('meter').count(), Number(manual))
     // All four profiles have a live central view outside reverse.
     assert.equal(await page.locator('.mback small').innerText(), 'X')
@@ -181,7 +187,7 @@ try {
         (width) => document.querySelector('.mback').getBoundingClientRect().width > width * 1.5,
         normal.width,
       )
-      assert.equal(await page.locator('.cockpit').evaluate((c) => getComputedStyle(c).transform), 'none')
+      assert.equal(await page.locator('canvas.front').getAttribute('data-yaw'), '0.000')
       await page.keyboard.up('x')
       await page.waitForFunction(
         (width) => document.querySelector('.mback').getBoundingClientRect().width === width,
@@ -197,13 +203,9 @@ try {
     await page.keyboard.press('c')
     await page.keyboard.down('e')
     await page.waitForTimeout(550)
-    await page.waitForFunction(
-      () => document.querySelector('.wheel').getBoundingClientRect().right < innerWidth / 2,
-    )
+    await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) > 0.65)
     await page.keyboard.up('e')
-    await page.waitForFunction(
-      () => getComputedStyle(document.querySelector('.cockpit')).transform === 'none',
-    )
+    await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
     await page.keyboard.down('Shift')
     await page.waitForTimeout(450)
     await page.keyboard.press('r')

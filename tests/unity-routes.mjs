@@ -16,14 +16,11 @@ try {
   const results = await page.evaluate(async () => {
     const { driveRoute } = await import('/tests/drive-route.mjs')
     const { unityWeb } = await import('/src/unityWeb.ts')
-    const { Geometry } = await import('/src/geometry.ts')
     const canvas = () => document.createElement('canvas')
     const atlas = canvas()
     atlas.width = atlas.height = 2048
     const player = unityWeb(
-      new Geometry(),
-      atlas,
-      [],
+      async () => ({ survey: new Uint8Array(), atlas }),
       { front: canvas(), left: canvas(), right: canvas(), back: canvas() },
       () => {},
     )

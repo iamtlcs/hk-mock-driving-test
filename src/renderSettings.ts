@@ -1,8 +1,8 @@
 export const levels = [
-  { groups: 10, sharp: 3, radius: 200, width: 900 },
-  { groups: 16, sharp: 4, radius: 270, width: 1170 },
-  { groups: 28, sharp: 7, radius: 360, width: 1440 },
-  { groups: 36, sharp: 8, radius: 420, width: 1440 },
+  { radius: 200, width: 900 },
+  { radius: 270, width: 1170 },
+  { radius: 360, width: 1440 },
+  { radius: 420, width: 1440 },
 ]
 export type DetailBudget = (typeof levels)[number]
 

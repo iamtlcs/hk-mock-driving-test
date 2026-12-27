@@ -1,3 +1,4 @@
+import { TouchInput, type TouchAxis } from './touchInput'
 import { portraitPhone } from './phoneDisplay'
 import { HeadTurn } from './headTurn'
 import { recordVideo } from './replayVideo'
@@ -26,7 +27,7 @@ import {
 } from 'lucide-react'
 import { Session, type View, type Frame, type Report } from './sim'
 import { type Config, clamp, vehicle, area, yardLayout } from './world'
-import { createScene, driverFov } from './scene'
+import { createScene } from './scene'
 import { RenderSettings, Controls, Modal, ElevationMap, RouteMap, readMap, clock } from './main'
 
 import './drive.css'
@@ -193,6 +194,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     [ready, setReady] = useState(false)
   const ref = useRef<HTMLDivElement>(null),
     keys = useRef(new Set<string>()).current
+  const [touchInput] = useState(() => new TouchInput())
   const video = useRef<ReturnType<typeof recordVideo> | null>(null)
   const [videoError, setVideoError] = useState(false)
   function stopVideo() {
@@ -271,9 +273,13 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     if (k === 'KeyG' && c.mode !== 'mock') flags.overhead = !flags.overhead
   }
   useEffect(() => {
-    keys.clear()
-    flags.glance = null
-    flags.drag = null
+    const reset = () => {
+      keys.clear()
+      flags.glance = null
+      flags.drag = null
+      touchInput.clear()
+    }
+    reset()
     const down = (e: KeyboardEvent) => {
       if (portrait && !overlay) return
       if (overlay) {
@@ -292,14 +298,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     }
     const up = (e: KeyboardEvent) => keys.delete(e.code)
     const blur = () => {
-      keys.clear()
-      flags.drag = null
+      reset()
       if (!overlay && !replay && !s.blocked) setOverlay('pause')
     }
+    const visibility = () => {
+      if (document.hidden) blur()
+    }
+    document.addEventListener('visibilitychange', visibility)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
     return () => {
+      document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)
@@ -354,15 +364,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       const keyboardGas = has('KeyW') || has('ArrowUp')
       const digitalClutch = !pedal
       const clutchKey = shift && !has('KeyQ') && !has('KeyE')
+      const steering = touchInput.value('steer')
       s.input = {
-        steer: left || right ? Number(right) - Number(left) : Math.abs(st) > 0.06 ? st : 0,
-        throttle: keyboardGas ? 1 : sample('throttle', btn(7)),
-        brake: has('KeyS') || has('ArrowDown') ? 1 : sample('brake', btn(6)),
+        steer:
+          left || right ? Number(right) - Number(left) : (steering ?? (Math.abs(st) > 0.06 ? st : 0)),
+        throttle: keyboardGas ? 1 : (touchInput.value('throttle') ?? sample('throttle', btn(7))),
+        brake:
+          has('KeyS') || has('ArrowDown') ? 1 : (touchInput.value('brake') ?? sample('brake', btn(6))),
         clutch: clutchKey ? 1 : clutch,
         digitalClutch,
         keyboardGas,
         biteHold: has('KeyB'),
-        analog: !!pad && !left && !right && !shift,
+        analog: !left && !right && (steering !== undefined || (!!pad && !shift)),
       }
       if (pad) {
         const send = (index: number, fn: () => void) => {
@@ -433,8 +446,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           )
           return
         }
-        const buildingsReady = graphics.prepare(current())
-        if (!graphics.ready() || (!buildingsReady && now - preparingSince < 2500)) {
+        if (!graphics.ready()) {
           id = requestAnimationFrame(render)
           return
         }
@@ -486,18 +498,6 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   const f = current(),
     d = s.drive,
     panel = s.blocked ? 'blocked' : s.yard && s.yardStep === 2 ? 'parked' : overlay
-  // Project the cockpit around the driver's eye using the same lens as the road.
-  // Only head motion changes this projection. Steering still rotates the wheel locally.
-  const up = f.lookUp ?? 0
-  const height = Math.max(1, window.innerHeight)
-  const focal = height / (2 * Math.tan(driverFov(Math.max(0.8, window.innerWidth / height)) / 2))
-  const cockpit =
-    f.look || up
-      ? {
-          transform: `perspective(${focal}px) translateZ(${focal}px) rotateX(${up}rad) rotateY(${f.look}rad) translateZ(-${focal}px)`,
-          opacity: clamp((1.3 - Math.abs(f.look)) / 0.55, 0, 1),
-        }
-      : undefined
   const blink = Math.floor(f.time * 2.5) % 2 === 0
   const hold = (k: string) => ({
     onPointerDown: (e: React.PointerEvent) => {
@@ -508,6 +508,30 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     },
     onLostPointerCapture: () => keys.delete(k),
   })
+  const pressure = (axis: TouchAxis) => {
+    const release = (e: React.PointerEvent) => touchInput.end(axis, e.pointerId)
+    return {
+      onPointerDown: (e: React.PointerEvent) => {
+        if (e.button !== 0 || overlay || portrait || s.blocked) return
+        if (
+          !touchInput.start(
+            axis,
+            e.pointerId,
+            e.currentTarget.getBoundingClientRect(),
+            e.clientX,
+            e.clientY,
+          )
+        )
+          return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        void audio.current?.resume()
+      },
+      onPointerMove: (e: React.PointerEvent) => touchInput.move(axis, e.pointerId, e.clientX, e.clientY),
+      onPointerUp: release,
+      onPointerCancel: release,
+      onLostPointerCapture: release,
+    }
+  }
   const blindSpot = (view: 'leftBlind' | 'rightBlind') => ({
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button !== 0) return
@@ -563,6 +587,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     >
       <canvas
         className="front"
+        data-yaw={f.look.toFixed(3)}
         aria-label={T('Drag to look around · release to centre', '拖曳環顧四周，放手回正')}
         onPointerDown={(e) => {
           if (replay || flags.overhead || flags.drag || e.button !== 0) return
@@ -581,15 +606,6 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           if (flags.drag?.id === e.pointerId) flags.drag = null
         }}
       />
-      <div className="cockpit" style={cockpit}>
-        <div className="post l" />
-        <div className="post r" />
-        <div className="dash" />
-        <div className="wheel" style={{ transform: 'rotate(' + (f.steer ?? d.steer) * 255 + 'deg)' }}>
-          <i />
-          <b>Hodgson</b>
-        </div>
-      </div>
       {(['left', 'back', 'right'] as const).map((v) => (
         <div
           key={v}
@@ -756,65 +772,79 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
             )
           })}
           <div className="touch">
-            <button {...hold('KeyA')}>
+            <button
+              className="steering"
+              aria-label={T('Slide to steer', '左右滑動轉向')}
+              {...pressure('steer')}
+            >
               <ChevronsLeft />
-            </button>
-            <button {...hold('KeyD')}>
+              <span className="steeringTrack">
+                <i style={{ left: (1 + s.input.steer) * 50 + '%' }} />
+              </span>
               <ChevronsRight />
             </button>
-            <div />
             {c.manual && (
               <>
                 <button {...hold('KeyB')}>{T('Bite', '半聯動')}</button>
                 <button {...hold('ShiftLeft')}>{T('Clutch', '極力子')}</button>
               </>
             )}
-            <button {...hold('KeyS')}>{T('Brake', '腳掣')}</button>
-            <button {...hold('KeyW')}>{T('Gas', '油門')}</button>
-          </div>
-          <div className="speed">
-            <button
-              aria-label={T('Handbrake', '手掣')}
-              className={d.hand ? 'red' : ''}
-              onClick={() => act('Space')}
-            >
-              <span className="hand">P</span>
-            </button>
-            <strong>{s.km}</strong>
-            <small>km/h</small>
-            <b>{d.display}</b>
-            <p>
-              {!d.running ? (
-                <button className="red" onClick={() => d.restart()}>
-                  {T('Restart engine', '重啟引擎')}
-                </button>
-              ) : (
-                Math.round(d.rpm) + ' RPM'
-              )}{' '}
-              {c.manual && ' · ' + T('Clutch ', '極力子 ') + Math.round(d.clutch * 100) + '%'}
-            </p>
-            {c.manual && (
-              <div className="clutchMeter">
-                <span
-                  role="meter"
-                  aria-label={T('Clutch pedal', '極力子踏板')}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(d.clutch * 100)}
-                >
-                  <i style={{ width: d.clutch * 100 + '%' }} />
-                  <b style={{ left: d.bitePedal * 100 + '%' }} />
-                </span>
-                {s.input.digitalClutch &&
-                  (s.input.biteHold && !s.input.clutch
-                    ? T('Bite hold', '半聯動')
-                    : d.assistAvailable
-                      ? T('Assist', '輔助')
-                      : touch
-                        ? T('Bite', '半聯動')
-                        : T('B · Bite', 'B 半聯動'))}
-              </div>
-            )}
+            {(['brake', 'throttle'] as const).map((axis) => (
+              <button key={axis} className={'pedal ' + axis} {...pressure(axis)}>
+                <i style={{ height: s.input[axis] * 100 + '%' }} />
+                <span>{axis === 'brake' ? T('Brake', '腳掣') : T('Gas', '油門')}</span>
+              </button>
+            ))}
+            <div className="speed">
+              <button
+                aria-label={T('Handbrake', '手掣')}
+                className={d.hand ? 'red' : ''}
+                onClick={() => act('Space')}
+              >
+                <span className="hand">P</span>
+              </button>
+              <strong>{s.km}</strong>
+              <small>km/h</small>
+              <b>{d.display}</b>
+              <p>
+                {!d.running ? (
+                  <button className="red restartEngine" onClick={() => d.restart()}>
+                    {T('Restart engine', '重啟引擎')}
+                  </button>
+                ) : (
+                  Math.round(d.rpm) + ' RPM'
+                )}{' '}
+                {c.manual && d.running && (
+                  <>
+                    {' '}
+                    · <span className="clutchLabel">{T('Clutch ', '極力子 ')}</span>
+                    {Math.round(d.clutch * 100)}%
+                  </>
+                )}
+              </p>
+              {c.manual && (
+                <div className="clutchMeter">
+                  <span
+                    role="meter"
+                    aria-label={T('Clutch pedal', '極力子踏板')}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(d.clutch * 100)}
+                  >
+                    <i style={{ width: d.clutch * 100 + '%' }} />
+                    <b style={{ left: d.bitePedal * 100 + '%' }} />
+                  </span>
+                  {s.input.digitalClutch &&
+                    (s.input.biteHold && !s.input.clutch
+                      ? T('Bite hold', '半聯動')
+                      : d.assistAvailable
+                        ? T('Assist', '輔助')
+                        : touch
+                          ? T('Bite', '半聯動')
+                          : T('B · Bite', 'B 半聯動'))}
+                </div>
+              )}
+            </div>
           </div>
           {portrait && !panel && (
             <div className="rotatePhone">

@@ -9,6 +9,16 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 
 ## Gameplay
 
+![Right-hand driving position with the Unity dashboard, moving hands and live mirrors](docs/preview/cockpit.jpg)
+
+The driver sits on the right. During a [blind-spot check](docs/preview/shoulder-van.png), the camera turns independently of the dashboard. The wheel, hands and gauge needles respond to the vehicle. Enable reduced motion on your device to disable road vibration, cornering lean and brake dive.
+
+On a phone, turn to landscape. See the [automatic](docs/preview/mobile-auto.png) and [manual](docs/preview/mobile-manual.png) controls. Steer with your left thumb and slide up on the accelerator or brake with your right thumb. Tap for a quick blind-spot check or hold to keep looking.
+
+### Earlier gameplay recordings
+
+The following clips and route screenshots show the previous cockpit and streets.
+
 [![Hodgson gameplay showing a blind-spot check, a look around the Leighton Road junction and a mirror check beside the tram tracks](docs/preview/hodgson.webp)](docs/preview/hodgson.mp4)
 
 **[Watch the 10-second montage](docs/preview/hodgson.mp4)** · 720p · 24 fps · Silent
@@ -17,7 +27,7 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 - [Leighton Road — looking around the Percival Street junction](docs/preview/percival.mp4)
 - [Wong Nai Chung Road — left mirror check beside the tram tracks](docs/preview/wong-nai-chung.mp4)
 
-[Stadium Path preview](docs/preview/stadium-path.mp4) · [Setup](docs/preview/setup.jpg) · [Cockpit](docs/preview/cockpit.jpg) · [Blue Pool Road](docs/blue-pool-approach.webp) · [Wong Nai Chung Road](docs/wong-nai-chung-tramway.webp)
+[Stadium Path preview](docs/preview/stadium-path.mp4) · [Setup](docs/preview/setup.jpg) · [Blue Pool Road](docs/blue-pool-approach.webp) · [Wong Nai Chung Road](docs/wong-nai-chung-tramway.webp)
 
 ## Start driving
 
@@ -54,7 +64,7 @@ Connect the repository with `main` as the production branch and the repository r
 
 ## APIs and data sources
 
-Hodgson bundles its map data with the app. The [import scripts](scripts/) use [Hong Kong’s CSDI APIs](https://portal.csdi.gov.hk/csdi-webpage/apilist) and government datasets to build the streets. Traffic and pedestrians are simulated locally.
+Hodgson bundles its map data with the app. The [import scripts](scripts/) use [Hong Kong’s CSDI APIs](https://portal.csdi.gov.hk/csdi-webpage/apilist) and government datasets to build the streets. Traffic and pedestrians are simulated locally. See [checking buildings and road paint in Street View](docs/map-review.md) and [how the models are made](ARTWORK.md#driving-scene).
 
 <details>
 <summary>Route, driving and map references</summary>

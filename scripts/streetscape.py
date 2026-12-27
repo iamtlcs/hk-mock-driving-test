@@ -393,7 +393,7 @@ def model_walls():
     edges = []
     for page in json.loads((SRC / "landmarks.json").read_text()):
         raw = np.fromfile(
-            SRC.parent / "public/landmarks" / (page["id"] + ".bin"), dtype="<i2"
+            SRC.parent / "survey/landmarks" / (page["id"] + ".bin"), dtype="<i2"
         )
         v = raw.reshape(-1, 3, 5)[:, :, :3] / 100 + page["origin"]
         x, z = np.rint(v[:, :, [0, 2]]).astype(int).transpose(2, 0, 1)

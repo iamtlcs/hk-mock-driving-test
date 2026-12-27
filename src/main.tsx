@@ -526,6 +526,11 @@ export function Controls({ c, change }: SettingsProps) {
   const [pad, setPad] = useState(false)
   return (
     <>
+      <p className="touchHelp">
+        {zh
+          ? '左手在轉向條上左右滑動，越近兩端轉得越急，放手回正。右手按油門或腳掣，向上滑加力，向下滑減力，放手鬆開。兩手可同時操作。'
+          : 'Slide along the steering bar with your left thumb. The ends turn more sharply. Release to straighten. Hold Gas or Brake with your right thumb and slide up for more pressure or down for less. Release to lift your foot.'}
+      </p>
       <RenderSettings c={c} change={change} />
       <p>
         {zh
@@ -1702,10 +1707,12 @@ function App() {
     </main>
   )
 }
+// Local production previews do not serve Vercel's telemetry endpoints.
+const localPreview = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 createRoot(document.getElementById('root')!).render(
   <>
     <App />
-    <Analytics />
-    <SpeedInsights />
+    {!localPreview && <Analytics />}
+    {!localPreview && <SpeedInsights />}
   </>,
 )

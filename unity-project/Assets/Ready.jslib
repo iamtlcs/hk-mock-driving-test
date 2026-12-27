@@ -2,12 +2,12 @@ mergeInto(LibraryManager.library, {
   LiveRead: function (ptr, capacity) {
     return Module.canvas.hodgson.read(HEAPF32.subarray(ptr >> 2, (ptr >> 2) + capacity))
   },
-  LiveGeometry: function (id, pos, uv, tint, indices) {
-    var mesh = Module.canvas.hodgson.meshes.get(id)
-    HEAPF32.set(mesh.position, pos >> 2)
-    HEAPF32.set(mesh.uv, uv >> 2)
-    HEAPF32.set(mesh.color, tint >> 2)
-    HEAP32.set(mesh.indices, indices >> 2)
+  LiveSurveySize: function () {
+    return Module.canvas.hodgson.survey.length
+  },
+  LiveSurvey: function (ptr) {
+    HEAPU8.set(Module.canvas.hodgson.survey, ptr)
+    Module.canvas.hodgson.survey = null
   },
   LiveImage: function (id, ptr) {
     HEAPU8.set(Module.canvas.hodgson.image(id), ptr)

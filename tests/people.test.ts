@@ -1,17 +1,40 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { foot, walkScale, walkFrames } from '../src/people'
+import { nativeActor } from '../src/actorModels'
+import { actor } from '../src/traffic'
 
-test('the planted shoe holds its position throughout the contact phase at every height', () => {
+const origin = { x: 0, z: 0, a: 0 }
+
+test('the same 12 walker models can be reused at rest or in motion', () => {
   for (let style = 0; style < 12; style++) {
-    const scale = walkScale(style)
-    for (let i = 0; i < walkFrames; i++) {
-      const t = i / walkFrames
-      const { z, lift } = foot(2 * Math.PI * t)
-      if (t <= 0.55) {
-        assert.equal(lift, 0)
-        assert.ok(Math.abs((t * 1.12 + z) * scale - 0.308 * scale) < 1e-6)
-      } else assert.ok(lift > 0 && lift < 0.11)
-    }
+    const pedestrian = { ...actor('walker', origin), style }
+    assert.equal(nativeActor(pedestrian).model, 100 + style)
+    assert.deepEqual(nativeActor(pedestrian), nativeActor({ ...pedestrian, v: 1.2 }))
   }
+})
+
+test('Unity receives exact vehicle dimensions through the float frame buffer', () => {
+  const fleet = [
+    'car',
+    'taxi',
+    'van',
+    'bus',
+    'school',
+    'green',
+    'coach',
+    'tram',
+    'cone',
+    'cart',
+  ] as const
+  const ids = fleet.map((kind) => {
+    const vehicle = actor(kind, origin)
+    const { model, dimensions } = nativeActor(vehicle)
+    const packed = Math.fround(dimensions)
+    assert.equal(Math.floor(packed / 10000) / 100, vehicle.w)
+    assert.equal((packed % 10000) / 100, vehicle.l)
+    return model
+  })
+  assert.deepEqual(ids, [1, 3, 4, 6, 7, 8, 9, 10, 11, 12])
+  assert.equal(nativeActor({ ...actor('car', origin), style: 1 }).model, 2)
+  assert.equal(nativeActor({ ...actor('van', origin), style: 1 }).model, 5)
 })

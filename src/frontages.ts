@@ -1,4 +1,4 @@
-import type { Batch, XYZ } from './scene'
+import type { Batch, XYZ } from './surveyBake'
 import { move, type P, type Path } from './world'
 
 // Local coordinates are metres along the van route and left of its centreline.

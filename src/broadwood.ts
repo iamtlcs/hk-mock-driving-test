@@ -1,4 +1,4 @@
-import type { Batch, XYZ } from './scene'
+import type { Batch, XYZ } from './surveyBake'
 import { forward, lateral, move, type P, type Path, type Pose } from './world'
 
 // The straight section of the two iB1000 CartoTransLine TW rails.
