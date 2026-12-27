@@ -53,6 +53,27 @@ try {
       views.every((n) => n > 10),
       'Expected populated camera canvases, got ' + views,
     )
+    // The tile blit is the only reflection. Resizing a mirror should
+    // preserve DriverRig's lens proportions and full field of view.
+    const mirrors = await page.locator('.mirror canvas').evaluateAll((items) =>
+      items.map((c) => {
+        const box = c.getBoundingClientRect()
+        const transform = c.getContext('2d').getTransform()
+        return {
+          rear: c.classList.contains('back'),
+          aspect: box.width / box.height,
+          reflected: transform.a === -1 && transform.e === c.width,
+          fit: getComputedStyle(c).objectFit,
+          css: getComputedStyle(c).transform,
+        }
+      }),
+    )
+    for (const mirror of mirrors) {
+      assert.ok(mirror.reflected)
+      assert.equal(mirror.css, 'none')
+      assert.equal(mirror.fit, 'fill')
+      assert.ok(Math.abs(mirror.aspect - (mirror.rear ? 3.35 : 1.75)) < 0.01)
+    }
     // Unity derives all cameras from the chassis and head pose. Check the actual
     // driver header consumed by the Web player, not an intermediate HUD state.
     await page.evaluate(() => {
@@ -83,6 +104,10 @@ try {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.waitForFunction(() => window.rig[19] === 1)
     await page.keyboard.down('Shift')
+    await page.keyboard.down('q')
+    await page.waitForFunction(() => window.rig[13] < -1.9)
+    await page.screenshot({ path: 'test-results/shoulder-left-' + mode + '.png' })
+    await page.keyboard.up('q')
     await page.keyboard.down('e')
     await page.waitForFunction(() => window.rig[13] > 1.9)
     assert.deepEqual(await page.evaluate(() => window.rig.slice(0, 13)), initial.slice(0, 13))

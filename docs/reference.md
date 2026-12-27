@@ -32,8 +32,8 @@ The simulator uses approximate arrival intervals. It does not reproduce live tra
 
 | Simulated count location | Low | Medium | High |
 | --- | ---: | ---: | ---: |
-| Sing Woo Road, 1,100 m along the route | 22 | 38 | 57 |
-| Leighton Road, 602 m along the route | 18 | 34 | 53 |
+| Sing Woo Road, 1,100 m along the route | 21 | 38 | 56 |
+| Leighton Road, 602 m along the route | 18 | 34 | 43 |
 
 For the two connected junctions on western Caroline Hill Road, choose **Light goods → Route & parking → Street landmarks** and select an approach. **Practise this turn · Guided** starts a short distance before it. The [cockpit view](caroline-guided.jpg) shows the approach to the left slip.
 
@@ -49,7 +49,7 @@ Compare the Caroline Hill Road centre line [before](caroline-centre-before.jpg) 
 
 Each moving vehicle keeps its identity as it drives. Before adding or retiring vehicles during a drive, the simulator tests a padded volume around each one against the windscreen and all three mirror cameras. The reverse camera takes the centre mirror’s place in R. An extra 35 m zone protects nearby traffic during changes of view. Through traffic continues onto adjoining streets. Vehicles at the outer edge of the model can still wait until they leave view. A taxi deliberately waits beyond a yellow box to practise recognising a blocked exit. Buildings can obscure a vehicle inside a camera’s field of view, so this conservative check can delay new traffic. The initial scene and checkpoint resets populate traffic before the first frame.
 
-The simulator uses six mapped yellow boxes plus one reconstructed box on the adjacent Leighton arm. The latter follows the visible space between pedestrian crossings. It estimates the exit along the entering vehicle's heading, which can give an inaccurate clearance result for a turn. At So Kon Po the outlines and diagonal lines follow the Transport Department’s Traffic Aids Drawings, including the [partial box on Broadwood Road](broadwood-box.jpg) and [L-shaped box by Link Road](link-box.jpg). In Happy Valley only outlines were available for the three selected features, so the diagonals are estimated. The paint uses a 300 mm border and 200 mm hatch lines, following [TPDM Volume 3, diagram 5.3.2.10](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=511). On a mapped approach the assessment checks for a blocked exit as the centre of the front bumper enters the polygon. A box on the opposite side alone does not trigger that check. Paved side street openings beyond the practice network are scenery.
+The simulator uses six mapped yellow boxes and two reconstructed boxes. At [Broadwood Road and Link Road](map-review.md#current-checks), the practice lane crosses an estimated 12 m skewed box. The box on the adjacent Leighton arm follows the visible space between pedestrian crossings. It estimates the exit along the entering vehicle's heading, which can give an inaccurate clearance result for a turn. At So Kon Po the outlines and diagonal lines follow the Transport Department’s Traffic Aids Drawings, including the [partial box on Broadwood Road](broadwood-box.jpg) and [L-shaped box by Link Road](link-box.jpg). In Happy Valley only outlines were available for the three selected features, so the diagonals are estimated. The paint uses a 300 mm border and 200 mm hatch lines, following [TPDM Volume 3, diagram 5.3.2.10](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=511). On a mapped approach the assessment checks for a blocked exit as the centre of the front bumper enters the polygon. A box on the opposite side alone does not trigger that check. Paved side street openings beyond the practice network are scenery.
 
 The [simulated 8X bus on Leighton Road](leighton-8x.jpg) also runs on part of Sing Woo Road. Its placement follows matching stretches of the [Transport Department bus route data](https://data.gov.hk/en-data/dataset/hk-td-tis_23-routes-fares-geojson/resource/e9900c0d-bfb3-4a33-a2c7-8e3fdf301798) in the oncoming direction. The colours approximate [Citybus’s livery](https://www.citybus.com.hk/_common/pdf/Citybus_NWFB_Fuller2023.pdf#page=4). The [green minibus](green-minibus.webp) follows part of the [Transport Department’s route 30](https://h2-app-rr.hkemobility.gov.hk/ris_page/get_gmb_detail.php?lang=EN&route_id=2003472) towards Causeway Bay, along Sing Woo Road from Hawthorn Road and [onto Village Road](village-minibus.webp). Both services use partial routes and simulated intervals. Stadium Path excludes buses and scripted through-taxis as a practice scenario. Real taxi access may differ. Saved replays retain their original traffic.
 
@@ -83,6 +83,20 @@ In **Route & parking**, use **Street landmarks** to preview all six Give Way app
 
 During a drive, drag up or sideways on the windscreen to look around. Release to centre the view. **Page Up** and **Page Down** tilt the view, as does the right stick on a standard gamepad if its vertical axis is free. The mirrors keep their normal angles. See the [close signal on Broadwood Road](broadwood-signal.webp).
 
+### Driver view and mirrors
+
+The [Unity camera rig](../unity-project/Assets/Cabin/DriverRig.cs) raises the eye 85 mm above the original seating reference, with a resting downward pitch of 0.45°. A shoulder check leans the eye forward by up to 135 mm to look past the seat. The front doors, seat backs, headrests and pillars stay attached to the chassis. The rear module supplies either a passenger bench and rear shelf or a longer cargo bay.
+
+The [Hong Kong Transport Department’s Road Users’ Code](https://www.td.gov.hk/en/road_safety/road_users_code/index/chapter_5_for_all_drivers/before_moving_off_/) describes the different roles of mirrors and direct observation. The [NHTSA mirror adjustment guide](https://www.nhtsa.gov/sites/nhtsa.gov/files/blindzoneglaremirrormethod.pdf#page=2) illustrates how rotating the side fields outward by approximately 15° from a conventional setting reduces duplication. This is a change from a starting position. The simulator uses its own virtual camera angles for the modelled vehicles.
+
+| View | Horizontal field | Aim relative to straight behind |
+| --- | --- | --- |
+| Side mirrors | 46° | 19° outward and 4.5° down |
+| Centre mirror | 43° | Straight back and 3.3° down |
+| Parking camera | 88° | Straight back and 21.2° down |
+
+Each side mirror covers 4° inward to 42° outward from its own mounting point. The centre mirror looks through the modelled rear window. The virtual lens sits farther back in the van to keep the road visible through the longer cargo bay. Selecting reverse switches to a separate exterior view. The [web display](../src/unityWeb.ts) reflects each rearward feed horizontally once, and the mirror frames preserve the lens proportions when enlarged.
+
 The light goods route includes the [Wong Nai Chung Road tramway](wong-nai-chung-tramway.webp) and [steps at St Margaret’s Church](st-margaret-steps.webp). The straight rails follow the Lands Department’s iB1000 tram lines. The shelter, planters, entrance and architectural details are approximations based on street views. Traffic was hidden for these previews.
 
 <a id="happy-valley-tramway"></a>
@@ -100,6 +114,10 @@ The light goods route includes [glazed shopfronts behind the Leighton Road colum
 The inverted red triangle with GIVE WAY and 讓 follows the [Transport Department’s TS 102 drawing](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=23). Two rows of broken lines and a hollow triangle follow [RM 1013](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=507) and [RM 1115](https://www.td.gov.hk/filemanager/en/content_5055/V3_08_2026.pdf#page=540). These are simulated priority decisions. The individual locations and markings have not been field verified.
 
 Unity generates the street blocks and their window bays from grouped footprints. The archived [Open3Dhk models](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models) supply wall locations for offline pedestrian routing. Earlier screenshots show the previous textured façades. See [map review](map-review.md) for checking locations and importing missing outlines and markings.
+
+The street compiler uses `src/facadeSurvey.json` for 248 private car and 209 light goods footprints. Each entry contains a wall tint, window style and ground-floor colour cue. Unity builds the window surrounds, entrance canopies, doors and shop fascias in the block mesh. The [Sing Woo Road](preview/sing-woo-shops.jpg) bakery and [Wong Nai Chung Road](preview/wong-nai-chung-shops.jpg) pharmacy have framed display shelves. [Restaurants on Leighton Road](preview/leighton-shops.jpg) have striped awnings and menu boards next to the door. The [shop selection](../src/facades.ts) limits generic Chinese signs to selected commercial frontages. Colours and lettering are illustrative and do not identify current tenants.
+
+To repeat the measurements with the matching archived survey, run `npx tsx scripts/survey-facades.ts` from a checkout containing commit `9726dc8`. The script reads the old WebP pages from Git, samples vertical faces using the survey UV coordinates and saves only the three values per footprint. The normal build uses the checked-in measurements. After changing the source geometry, review the footprint indices, shop corners and fitted Greenway Terrace shell before regenerating the route data.
 
 Building models and the corresponding screenshots contain adapted data © Government of the Hong Kong Special Administrative Region, Lands Department, DATA.GOV.HK. See the [source and rights notice](../public/landmarks/NOTICE.txt).
 

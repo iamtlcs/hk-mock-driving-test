@@ -13,6 +13,8 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 
 The driver sits on the right. During a [blind-spot check](docs/preview/shoulder-van.png), the camera turns independently of the dashboard. The wheel, hands and gauge needles respond to the vehicle. Enable reduced motion on your device to disable road vibration, cornering lean and brake dive.
 
+The [driving guide](docs/driving.md#finding-the-return-turn) explains the two return turns. Preview the [Broadwood Road junction](docs/preview/broadwood-link.jpg) and the [practice yard](docs/preview/parking.jpg).
+
 On a phone, turn to landscape. See the [automatic](docs/preview/mobile-auto.png) and [manual](docs/preview/mobile-manual.png) controls. Steer with your left thumb and slide up on the accelerator or brake with your right thumb. Tap for a quick blind-spot check or hold to keep looking.
 
 ### Earlier gameplay recordings

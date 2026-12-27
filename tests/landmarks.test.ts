@@ -1,3 +1,4 @@
+import { facade } from '../src/facades'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { test } from 'node:test'
@@ -94,5 +95,36 @@ test('loading The Leighton Hill podium preserves the residential towers', () => 
   for (const n of [625, 630, 631, 632, 634, 638, 641]) {
     assert.ok(!podium.replace.van.includes(n))
     assert.ok(towers.some((p) => p.replace.van.includes(n)))
+  }
+})
+
+test('survey finishes and street-facing shop signs are present on both routes', () => {
+  for (const key of ['car', 'van'] as const) {
+    const path = routes[key === 'van' ? 1 : 0]
+    const labels = new Set<number>()
+    let signed = 0
+    for (const [id, [, ring]] of (buildings[key] as [number, number[][]][]).entries()) {
+      const pts = ring.map(([x, z]) => ({ x, z }))
+      const { finish, style, frontage, label } = facade(path, key, id, pts[0], pts)
+      assert.match(finish, /^[a-f0-9]{6}$/)
+      assert.ok(style >= 1 && style <= 4)
+      if (!label) {
+        assert.equal(frontage, -1)
+        continue
+      }
+      labels.add(label)
+      signed++
+      assert.ok(label >= 9 && label <= 16)
+      const a = pts[frontage - 1],
+        b = pts[frontage]
+      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+      const near = path.nearest(mid)
+      assert.ok(near.d <= 18)
+      assert.match(path.name(near.seg.leg, false), /^(Sing Woo|Leighton|Wong Nai Chung) Road$/)
+      const road = path.at(near.s)
+      assert.ok((a.z - b.z) * (road.x - mid.x) + (b.x - a.x) * (road.z - mid.z) > 0)
+    }
+    assert.ok(labels.size >= 4)
+    assert.equal(signed, key === 'van' ? 12 : 5)
   }
 })

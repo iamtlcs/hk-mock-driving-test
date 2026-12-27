@@ -25,7 +25,10 @@ export function unityWeb(
   canvas.id = 'hodgson-web-' + Math.random().toString(36).slice(2)
   canvas.style.cssText = 'position:fixed;top:0;left:-5000px;pointer-events:none'
   document.body.append(canvas)
-  const contexts = Object.values(screens).map((s) => s.getContext('2d')!)
+  // LiveRoute writes one forward view, then left, right and rear across the bottom.
+  const contexts = [screens.front, screens.left, screens.right, screens.back].map((s) =>
+    s.getContext('2d')!,
+  )
   const scratch = document.createElement('canvas')
   const ctx = scratch.getContext('2d', { willReadFrequently: true })!
   const request = new AbortController()
@@ -82,6 +85,8 @@ export function unityWeb(
           c.canvas.width = w
           c.canvas.height = h
         }
+        // Unity cameras face the scene directly. Reflect their rear-facing
+        // feeds once here, including the parking camera. CSS only sizes them.
         c.setTransform(i ? -1 : 1, 0, 0, 1, i ? w : 0, 0)
         c.drawImage(canvas, i ? (i - 1) * w : 0, i ? height : 0, w, h, 0, 0, w, h)
       })

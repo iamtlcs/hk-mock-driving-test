@@ -7,6 +7,7 @@ sealed class DriverRig
 {
     const int CabinLayer = 29;
     readonly Transform cabin, wheel, tach, speedometer;
+    Transform rear;
     readonly Material material = new Material(Shader.Find("Hodgson/Interior"));
     readonly Camera[] views;
     readonly Transform[] hands = new Transform[2], sleeves = new Transform[2];
@@ -19,7 +20,6 @@ sealed class DriverRig
     public DriverRig(Camera[] views)
     {
         this.views = views;
-        for (int i=1; i<views.Length; ++i) views[i].cullingMask &= ~(1<<CabinLayer);
         cabin = Part(Load("cabin"),null,Vector3.zero);
         wheel = Part(Load("wheel"),cabin,new Vector3(0,-.315f,.49f));
         var grip=Load("grip");
@@ -100,6 +100,8 @@ sealed class DriverRig
         var chassis=Quaternion.Euler(-Mathf.Atan(grade)*Mathf.Rad2Deg,heading*Mathf.Rad2Deg,Mathf.Atan(cross)*Mathf.Rad2Deg);
         var eye=center+Vector3.up*height+chassis*new Vector3(.34f,0,van?1.42f:.26f);
         var cam=views[0];
+        // Vehicle class is fixed for a session. Load only its rear module.
+        if (!rear) rear=Part(Load(van?"cargo":"bench"),cabin,Vector3.zero);
         cabin.gameObject.SetActive(!overhead && !preview);
         cabin.SetPositionAndRotation(eye,chassis);
         cabin.localScale=van ? new Vector3(1.15f,1.04f,1.03f) : Vector3.one;
@@ -121,9 +123,14 @@ sealed class DriverRig
         // Road ripple is spatial. No idle shaking, frame-rate clock or gameplay displacement.
         float amplitude = reduced ? 0 : Mathf.SmoothStep(0,1,kmh/30);
         float ripple=amplitude*(Mathf.Sin(center.x*2.1f+center.z*1.6f)+.45f*Mathf.Sin(center.z*3.7f-center.x*3));
-        float tilt = preview ? 2.75f : 6.8f;
+        float tilt = preview ? 2.75f : .45f;
         var head = Quaternion.Euler(tilt-up*Mathf.Rad2Deg+dive+ripple*.09f,look*Mathf.Rad2Deg,lean);
-        cam.transform.SetPositionAndRotation(eye+chassis*new Vector3(0,ripple*.004f,-.18f*Mathf.Max(0,up)),chassis*head);
+        // Raise the eye without lifting the car. Lean forward during a
+        // shoulder check to look past the seat, not through its headrest.
+        float shoulder=Mathf.SmoothStep(0,.135f,Mathf.InverseLerp(.68f,1.9f,Mathf.Abs(look)));
+        float lift=preview?0:.085f;
+        var headOffset=new Vector3(0,lift+ripple*.004f,shoulder-.09f*Mathf.Max(0,up));
+        cam.transform.SetPositionAndRotation(eye+chassis*headOffset,chassis*head);
         cam.ResetProjectionMatrix();
         cam.fieldOfView=Mathf.Clamp((preview?1.5f:1.85f)/aspect,preview?.82f:1.04f,1.47f)*Mathf.Rad2Deg;
         if (!preview && !overhead) {
@@ -139,12 +146,35 @@ sealed class DriverRig
                 yaw*Quaternion.Euler(90,0,0));
             cam.fieldOfView=1.25f*Mathf.Rad2Deg;
         }
-        for (int i=1;i<4;i++) {
-            bool parking=i==3 && reverse;
-            var mount=i==3 ? new Vector3(0,0,-length/2) : new Vector3(i==1?-width/2:width/2,0,.6f);
-            var rotation=Quaternion.Euler(parking?21.2f:5.44f,180+(i==1?10.31f:i==2?-10.31f:0),0);
-            views[i].transform.SetPositionAndRotation(center+Vector3.up*(parking?1.35f:height)+chassis*mount,chassis*rotation);
-            views[i].fieldOfView=(parking?.98f:.53f)*Mathf.Rad2Deg;
+        // Virtual cameras look rearward. Only unityWeb.present reflects
+        // their images. Fix the angular coverage regardless of screen shape.
+        for(int side=-1;side<=1;side+=2) {
+            var wing=views[side<0?1:2];
+            float x=side*(width/2+.105f);
+            var mount=new Vector3(x,-.095f,van?2.06f:.91f);
+            // The inner 4 degrees include the near flank; the outer edge
+            // reaches 42 degrees towards the adjacent lane.
+            Mirror(wing,center+Vector3.up*height+chassis*mount,chassis,
+                -side*19f,4.5f,46f,1.75f);
         }
+        if(reverse) {
+            var bumper=new Vector3(0,1.35f-height,-length/2-.04f);
+            Mirror(views[3],center+Vector3.up*height+chassis*bumper,chassis,
+                0,21.2f,88f,1.9f);
+        } else {
+            // Frame the actual tailgate aperture. In the long van, move
+            // the virtual lens aft so the tall bay doesn't mask the road.
+            float rearPlane=van?-3.81f:-2.012f;
+            var mount=cabin.TransformPoint(-.34f,.161f,rearPlane+1.97f);
+            Mirror(views[3],mount,chassis,0,3.3f,43f,3.35f);
+        }
+    }
+
+    static void Mirror(Camera camera,Vector3 mount,Quaternion chassis,
+        float outward,float pitch,float horizontal,float aspect)
+    {
+        camera.transform.SetPositionAndRotation(mount,chassis*Quaternion.Euler(pitch,180+outward,0));
+        camera.aspect=aspect;
+        camera.fieldOfView=Camera.HorizontalToVerticalFieldOfView(horizontal,aspect);
     }
 }

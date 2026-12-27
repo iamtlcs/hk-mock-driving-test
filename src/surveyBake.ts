@@ -1,4 +1,5 @@
 // Offline survey compiler. The web player reads only the baked cells.
+import { facade } from './facades'
 import { frontages } from './frontages'
 import { tramway } from './tramScene'
 import { signalPoles, signalSight } from './signalSight'
@@ -253,7 +254,7 @@ export function bake(c: Pick<Config, 'van'>) {
   // Unity expands each survey edge into a closed wall and roof, with street-level
   // joinery on nearby bays. Group whole footprints to avoid partial façades at cull boundaries.
   const buildings = buildingData[c.van ? 'van' : 'car'] as [number, number[][]][]
-  function envelope(ht: number, ring: number[][], background: boolean) {
+  function envelope(ht: number, ring: number[][], background: boolean, id = -1) {
     const pts = ring.map(([x, z]) => ({ x, z }))
     const center = {
       x: pts.reduce((a, p) => a + p.x, 0) / pts.length,
@@ -263,38 +264,38 @@ export function bake(c: Pick<Config, 'van'>) {
     const ground = offGrid ? -18 : Math.min(...pts.map(path.height)) - 5
     const roof = background ? ht : path.height(center) + ht
     const b = background ? cell(center, 180, skyline) : cell(center, 85, blocks)
-    const style = 1 + (Math.abs(Math.round(center.x + center.z)) % 4)
+    const { finish, style, frontage, label } = facade(path, c.van ? 'van' : 'car', id, center, pts)
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1],
         q = pts[i]
       const nearest = background ? undefined : path.nearest(p, undefined, undefined, true)
       const near = nearest && nearest.d < 28
-      const shop =
-        near &&
-        ht > 8 &&
-        dist(p, q) > 6 &&
-        ['Sing Woo Road', 'Wong Nai Chung Road', 'Leighton Road'].includes(
-          path.name(nearest.seg.leg, false),
-        )
-      // Two grounded endpoints, roof and roof centre. UV.y selects level of detail.
+      const shop = i === frontage
+      // The third vertex alpha stores a label cell for Unity's CityBlock.
       b.quad(
         [p.x, background ? ground : path.height(p), p.z],
         [q.x, background ? ground : path.height(q), q.z],
         [q.x, roof, q.z],
         [center.x, roof, center.z],
-        'ffffff',
+        finish,
         style,
         1,
         background ? 1 : shop ? 4 : near ? 3 : 2,
+        shop ? label : 0,
       )
     }
   }
   for (const [roof, ring] of [...geo.outerBuildings, ...geo.skyline, ...supplement.buildings])
     envelope(Number(roof), ring as number[][], true)
-  for (const [ht, ring] of buildings) {
+  for (const [id, [ht, ring]] of buildings.entries()) {
     // The service cabin has its own fitted model at the Stadium Path end.
     if (c.van && ht === 3 && ring[0][0] === 328.9 && ring[0][1] === 981.1) continue
-    envelope(ht, ring, false)
+    // Recess the Greenway Terrace shell behind the pink car park and arch.
+    if (c.van && id === 527) {
+      const recessed = ring.slice()
+      recessed.splice(4, 2, [129.5, 1115.8], [124.4, 1117.3])
+      envelope(ht, recessed, false, id)
+    } else envelope(ht, ring, false, id)
   }
   const base = new Batch()
   const planted: P[] = []

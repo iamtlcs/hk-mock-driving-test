@@ -73,23 +73,135 @@ for x in (-.451,-.37,-.289):
     disc(x,-.49,.56,.026,.014,rubber)
     box((x,-.475,.55),(.004,.011,.004),lamp,0)
 
-# Glazed side openings, roof liner, door cards and rear quarter pillars
+# The lower tub and headlining overlap the rear module at the B-pillars.
+# Avoid a visible seam when the eye leans forward for a shoulder check.
+box((-.34,-1.055,.282),(1.58,.07,1.65),ink,0)
+box((-.34,-.804,.946),(1.57,.536,.119),rubber,.016)
+box((-.34,.419,-.028),(1.57,.103,.986),linen,.012)
+box((-.34,.36,.409),(1.554,.064,.104),ink,.011)
+box((-.34,.346,.112),(.208,.053,.142),trim,.01)
+box((-.34,.316,.103),(.164,.01,.069),'e7dec1',.004)
+
+def door(sign, start, end, front):
+    x = -.34 + .765*sign
+    mid=(start+end)/2
+    span=end-start
+    # Weather belt, sill, inset door pad and satin latch in its recess.
+    box((x,-.635,mid),(.075,.856,span+.012),rubber,.005)
+    box((x,-.218,mid),(.101,.049,span+.016),trim,.011)
+    box((x,-.194,mid),(.088,.016,span+.014),ink,.004)
+    box((x,-.735,mid),(.093,.587,span-.028),ink,.011)
+    rail = .88 if front else span
+    rail_z = start+rail/2
+    box((x,.382,rail_z),(.093,.091,rail+.024),linen,.009)
+    box((x,.335,rail_z),(.089,.024,rail+.022),ink,.005)
+    depth=min(.93, span-.115)
+    cx=x-.044*sign
+    z=mid-.05 if front else mid
+    box((cx,-.407,z),(.045,.291,depth),fascia,.021)
+    box((cx-.018*sign,-.316,z+.18),(.021,.079,.225),ink,.009)
+    box((cx-.037*sign,-.321,z+.164),(.029,.023,.15),alloy,.008)
+    box((cx-.047*sign,-.505,z),(.13,.093,depth*.82),rubber,.029)
+    box((cx-.06*sign,-.456,z+.14),(.053,.012,.14),ink,.004)
+    box((cx-.06*sign,-.448,z+.14),(.033,.01,.052),trim,.002)
+    box((cx,-.884,z),(.13,.212,depth*.83),rubber,.026)
+    box((cx-.02*sign,-.782,z),(.078,.02,depth*.71),ink,.005)
+
+def pillar(sign,z,width):
+    x=-.34+.765*sign
+    box((x,.062,z),(.083,.668,width+.028),ink,.008)
+    box((x-sign*.023,.082,z),(.078,.642,width),linen,.009)
+
 for sign in (-1,1):
     x = -.34 + .765*sign
-    box((x,-.47,-.23),(.074,.54,2.5),rubber,.025)
-    box((x,-.234,-.2),(.09,.051,2.37),trim,.01)
-    box((x,-.378,.011),(.11,.137,.91),fascia,.027)
-    box((x-sign*.056,-.33,.227),(.04,.025,.163),alloy)
-    box((x,.111,-.451),(.061,.735,.119),trim,.009)
-    box((x,.353,-.28),(.08,.061,1.42),linen,.015)
-    bar((x,-.213,.934),(x-.037*sign,.37,.385),.062,.084,ink,.01)
-    bar((x,-.217,.896),(x-.037*sign,.37,.347),.057,.069,linen,.012)
-box((-.34,.417,-.28),(1.55,.104,1.41),linen,.015)
-box((-.34,.339,.359),(1.49,.064,.103),ink,.011)
-for x in (-.70,0):
-    box((x,.315,.301),(.44,.082,.028),linen,.009)
+    door(sign,-.464,.964,True)
+    pillar(sign,-.45,.106)
+    # A-pillar and seals run up to the header on both sides. Above the
+    # diagonal is open sky, so the roof rail must end at the header itself.
+    bar((x,-.231,.952),(x-.026*sign,.40,.393),.078,.096,ink,.009)
+    bar((x,-.223,.897),(x-.026*sign,.377,.363),.063,.073,linen,.009)
+    # Seat-belt anchor, webbing, B-pillar base and overhead grab handle.
+    ix=x-sign*.071
+    box((ix,.153,-.45),(.031,.099,.082),trim,.01)
+    box((ix-sign*.019,.148,-.45),(.014,.036,.069),ink,.003)
+    bar((ix-sign*.019,.137,-.45),(ix-sign*.019,-.798,-.423),.024,.047,rubber)
+    box((x-sign*.046,-.634,-.449),(.06,.8,.116),rubber,.005)
+    box((ix,.35,-.112),(.033,.033,.247),trim,.012)
+    for dz in (-.103,.103):
+        box((ix+.023*sign,.35,-.112+dz),(.073,.038,.035),trim,.008)
+
+for x in (-.68,0):
+    box((x,.333,.308),(.427,.078,.029),linen,.01)
+    box((x,.328,.288),(.207,.054,.012),'ada99e',.004)
+    # Bucket seats with side bolsters, contrast seam and twin headrest posts.
+    box((x,-.803,-.01),(.475,.403,.429),ink,.039)
+    box((x,-.636,.045),(.484,.127,.518),rubber,.048)
+    box((x,-.566,.067),(.314,.032,.439),fascia,.016)
+    box((x,-.373,-.273),(.457,.561,.119),rubber,.042)
+    box((x,-.359,-.207),(.319,.476,.043),fascia,.02)
+    for side in (-1,1):
+        box((x+side*.191,-.404,-.206),(.083,.494,.135),rubber,.038)
+        box((x+side*.146,-.361,-.181),(.005,.427,.007),trim,.001)
+        box((x+side*.067,-.068,-.284),(.014,.123,.014),alloy,.002)
+    box((x,.016,-.284),(.265,.167,.131),rubber,.043)
+    box((x,.016,-.221),(.201,.124,.02),fascia,.009)
+    box((x,-.334,-.34),(.327,.216,.032),ink,.01)
+    box((x,-.226,-.343),(.317,.01,.036),trim,.002)
+
+# Tunnel and handbrake tie the centre stack into the floor.
+box((-.34,-.78,.141),(.185,.427,.897),rubber,.025)
+box((-.34,-.553,.06),(.136,.043,.485),ink,.014)
+bar((-.378,-.552,-.141),(-.378,-.47,.117),.041,.041,trim,.009)
+box((-.34,-.503,.381),(.147,.169,.231),fascia,.014)
+bar((-.34,-.432,.381),(-.34,-.343,.344),.026,.026,alloy)
+box((-.34,-.33,.337),(.061,.072,.068),rubber,.021)
+
+# The same car and van layouts serve live driving and replay.
+# The tailgate closes below the rear light. Leave the aperture empty for the
+# centre mirror to see the street between the rear pillars and headrests.
+for van in (False,True):
+    group='cargo' if van else 'bench'
+    back=-3.81 if van else -2.012
+    span=-.44-back
+    mid=(back-.44)/2
+    box((-.34,-1.055,mid),(1.58,.07,span+.071),ink,0)
+    box((-.34,.419,mid),(1.57,.103,span+.044),linen,.01)
+    box((-.34,.347,back),(1.58,.071,.127),trim,.008)
+    box((-.34,-.651,back),(1.58,.843,.1),rubber,.012)
+    box((-.34,-.224,back),(1.58,.054,.114),trim,.008)
+    for sign in (-1,1):
+        x=-.34+.765*sign
+        pillar(sign,back+.023,.18)
+        box((x-sign*.067,.064,back),(.141,.57,.084),ink,.008)
+        door(sign,-1.516,-.448,False)
+        pillar(sign,-1.488,.114)
+        span=-1.50-back
+        z=(back-1.50)/2
+        box((x,-.637,z),(.081,.877,span+.019),rubber,.008)
+        box((x,-.208,z),(.104,.049,span+.036),trim,.011)
+        box((x,.365,z),(.092,.092,span+.037),linen,.009)
+        if van:
+            pillar(sign,-2.647,.092)
+            box((x-sign*.063,-.84,-2.734),(.228,.36,.91),fascia,.055)
+    if van:
+        for i in range(7):
+            box((-.34+.146*(i-3),-1.014,mid),(.061,.032,3.19),rubber,.009)
+        for z in (-1.44,-2.63):
+            box((-.34,.368,z),(1.49,.062,.093),trim,.011)
+    else:
+        box((-.34,-.694,-1.206),(1.425,.199,.478),rubber,.058)
+        box((-.34,-.437,-1.471),(1.401,.506,.132),rubber,.039)
+        box((-.34,-.243,-1.752),(1.431,.053,.484),trim,.017)
+        for x in (-.744,.064):
+            box((x,-.431,-1.407),(.403,.384,.064),fascia,.024)
+            box((x,-.117,-1.461),(.267,.161,.118),rubber,.043)
+            for side in (-1,1):
+                box((x+side*.069,-.185,-1.46),(.014,.092,.014),alloy,.002)
+
+group='cabin'
 # Bonnet, scuttle seam and parked wipers
-box((-.34,-.302,1.40),(1.50,.08,.72),'a62f33',.03)
+bonnet=box((-.34,-.33,1.40),(1.50,.08,.72),'a62f33',.03)
+bonnet.rotation_euler.x=-.17
 for x in (-.70,-.06):
     bar((x-.29,-.176,1.03),(x+.25,-.172,1.06),.012,.012,ink)
     bar((x+.17,-.192,1.00),(x-.025,-.181,1.039),.011,.01,rubber)
@@ -170,6 +282,7 @@ for key,items in groups.items():
                 p=ev.matrix_world @ mesh.vertices[i].co
                 row=struct.pack('<6f3s',p.x,p.z,p.y,normal.x,normal.z,normal.y,color)
                 indices.append(vertices.setdefault(row,len(vertices)))
+    assert len(vertices) <= 65535, key
     with (out/(key+'.bytes')).open('wb') as file:
         file.write(struct.pack('<II',len(vertices),len(indices)))
         file.writelines(vertices)
