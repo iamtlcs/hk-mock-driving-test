@@ -84,17 +84,7 @@ async function replayStore(key: number, frames?: Frame[], remove = false) {
     tx.onabort = () => reject(tx.error)
   })
 }
-export function RouteMap({
-  c,
-  p,
-  zoom = false,
-  sample,
-}: {
-  c: Config
-  p?: Pose
-  zoom?: boolean
-  sample?: Pose
-}) {
+export function RouteMap({ c, p, sample }: { c: Config; p?: Pose; sample?: Pose }) {
   const r = route(c),
     pts = r.segs,
     all = pts.map((k) => [k.x, k.z])
@@ -102,16 +92,11 @@ export function RouteMap({
     ys = pts.map((k) => k.z)
   const x = (Math.min(...xs) + Math.max(...xs)) / 2,
     z = (Math.min(...ys) + Math.max(...ys)) / 2
-  const w = zoom
-    ? 220
-    : Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.22
+  const w = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.22
   const scale = w / 190
   const line = (a: number[][]) => a.map(([x, y]) => [x, -y].join(',')).join(' ')
   return (
-    <svg
-      className="map"
-      viewBox={[(zoom ? p!.x : x) - w / 2, -(zoom ? p!.z : z) - w / 2, w, w].join(' ')}
-    >
+    <svg className="map" viewBox={[x - w / 2, -z - w / 2, w, w].join(' ')}>
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {r.links.map((l, i) => (
           <polyline key={i} stroke="#799ab9" strokeWidth={3 * scale} points={line(l.points)} />
@@ -119,10 +104,9 @@ export function RouteMap({
         <polyline stroke="#090e15" strokeWidth={8 * scale} points={line(all)} />
         <polyline stroke="#ffcc39" strokeWidth={4 * scale} points={line(all)} />
       </g>
-      {!zoom &&
-        r.legs.map((l, i) => (
-          <circle key={i} cx={l.points[0][0]} cy={-l.points[0][1]} r={scale * 3} fill="#fff" />
-        ))}
+      {r.legs.map((l, i) => (
+        <circle key={i} cx={l.points[0][0]} cy={-l.points[0][1]} r={scale * 3} fill="#fff" />
+      ))}
       <circle
         cx={pts[0].x}
         cy={-pts[0].z}
@@ -194,12 +178,15 @@ export function ElevationMap({
         [623, 'Leighton Road crossing', '禮頓道過路處'],
         [1284, 'St Margaret’s Church', '聖瑪加利大堂', -0.44],
         [1318, 'Broadwood Road hillside', '樂活道斜坡', 0.18],
+        [1195, 'Uphill left · Broadwood Road', '上斜左轉 · 樂活道', 0, 1166],
+        [1380, 'Broadwood Road → Link Road', '樂活道 → 連道', 0, 1350],
         [1980, 'Hong Kong Stadium', '香港大球場'],
         [2064, 'Stadium Path · road end', '大球場徑 · 路盡頭', 0, 2036],
       ]
     : [
         [6, 'Hawthorn Road', '荷塘道'],
         [255, 'Tight left · Blue Pool Road', '急左彎 · 藍塘道', 0, 224],
+        [1642, 'Return right · Holly Road', '回程右轉 · 冬青道', 0, 1610],
         [1771, 'Uphill left · Hawthorn Road', '上斜左轉 · 荷塘道', 0, 1758],
         [1841, '15 Hawthorn Road · test centre', '荷塘道15號 · 駕駛考試中心', -0.17, 1808],
         [1866, 'Test centre · training yard', '駕駛考試中心 · 練習場', 0, 1808],

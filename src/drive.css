@@ -28,16 +28,17 @@
   background: #222;
   border-radius: 15% 25% 24% 20%;
   border: 7px solid #171a20;
-  width: 16%;
-  height: 16%;
+  /* Match DriverRig.Mirror projection inside the bezel. The browser scales
+     each packed Unity tile to this ratio without cropping the outer lanes. */
+  box-sizing: content-box;
+  width: min(15vw, 27dvh);
+  aspect-ratio: 1.75;
   bottom: 29%;
   overflow: hidden;
   box-shadow: 0 5px 8px #0006;
   transition:
     width 0.16s,
-    height 0.2s,
     top 0.2s,
-    left 0.2s,
     border-radius 0.2s;
   pointer-events: auto;
   touch-action: none;
@@ -55,9 +56,11 @@
 }
 .mback {
   top: 2%;
-  left: 38%;
-  width: 24%;
-  height: 11.7%;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(23vw, 39dvh);
+  aspect-ratio: 3.35;
   border-radius: 14px;
 }
 .mirror small,
@@ -69,22 +72,19 @@
   padding: 4px 9px;
   font-size: 11px;
 }
-.mleft canvas,
-.mright canvas {
-  object-fit: cover;
-}
 .left .mleft,
 .right .mright,
 .back .mback,
 .reverse .mback {
-  width: 38%;
-  height: 31%;
+  width: min(37vw, 61dvh);
   border-radius: 14px;
 }
 .back .mback,
 .reverse .mback {
   top: 14%;
-  left: 31%;
+}
+.reverse .mback {
+  aspect-ratio: 1.9;
 }
 .reverse .mback:after {
   content: '';
@@ -486,12 +486,12 @@
     border-width: 4px;
   }
   .mback {
-    min-height: 40px;
+    width: clamp(134px, 23vw, 39dvh);
   }
   .mleft,
   .mright {
     bottom: calc(var(--check-bottom) + 48px);
-    height: clamp(44px, 16dvh, 90px);
+    width: clamp(77px, 15vw, 27dvh);
   }
   .touch > button:not(.pedal):active {
     background: #0656a6;
@@ -568,14 +568,11 @@
   .left .mleft,
   .right .mright {
     width: 46%;
-    height: 16%;
   }
   .back .mback,
   .reverse .mback {
     top: 13%;
-    left: 19%;
     width: 62%;
-    height: 16%;
   }
   .cab.back .mini,
   .cab.reverse .mini {
@@ -732,5 +729,48 @@
   }
   .cab:has(.lookText) .guide {
     display: none;
+  }
+}
+
+.driveNav .turnDetail {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: #ffdc78;
+}
+.offRoute .direction {
+  background: #a4421d;
+}
+/* Keep reverse guidance clear of the enlarged parking camera. */
+@media (min-width: 901px) and (pointer: fine) {
+  .cab.reverse .guide {
+    top: calc(14% + min(19.48vw, 32.11dvh) + 22px);
+  }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .driveNav .turnDetail {
+    font-size: 10px;
+  }
+  .cab.reverse:has(.yardMap) .mback {
+    left: 45%;
+    top: max(64px, 14%);
+    width: min(31vw, 56dvh);
+  }
+  .cab .mini.yardMap {
+    right: 18%;
+    top: 58px;
+    width: clamp(108px, 16vw, 155px);
+  }
+}
+.yardMap small {
+  width: 100%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #ffdc78;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .yardMap small {
+    padding: 1px;
+    font-size: 9px;
   }
 }

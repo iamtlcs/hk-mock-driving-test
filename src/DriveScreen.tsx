@@ -1,3 +1,4 @@
+import { DrivingMap } from './DrivingMap'
 import { TouchInput, type TouchAxis } from './touchInput'
 import { portraitPhone } from './phoneDisplay'
 import { HeadTurn } from './headTurn'
@@ -28,7 +29,7 @@ import {
 import { Session, type View, type Frame, type Report } from './sim'
 import { type Config, clamp, vehicle, area, yardLayout } from './world'
 import { createScene } from './scene'
-import { RenderSettings, Controls, Modal, ElevationMap, RouteMap, readMap, clock } from './main'
+import { RenderSettings, Controls, Modal, ElevationMap, readMap, clock } from './main'
 
 import './drive.css'
 
@@ -37,6 +38,13 @@ function YardMap({ s }: { s: Session }) {
   const v = s.drive.v,
     p = s.pose
   const active = '#297867'
+  const { stage, stop } = s.exercise
+  const path = s.plan.paths[stage]
+  const target = stop && stage !== 6 ? path[0] : path.at(-1)!
+  const straight = stage === 0 || stage === 4
+  const distance = Math.abs(p.z - target.z)
+  const stageLabel = stage < 4 ? stage + 1 + '/4' : stage - 3 + '/3'
+  const track = path.map((k) => k.z + ',' + k.x).join(' ')
   return (
     <div className="mini yardMap">
       <svg
@@ -79,6 +87,14 @@ function YardMap({ s }: { s: Session }) {
         {s.c.van && (
           <rect x={z - opening / 2} y={half + depth - 1} width={opening} height="1" fill="#ffc448" />
         )}
+        <polyline
+          points={track}
+          fill="none"
+          stroke="#ffce45"
+          strokeWidth=".42"
+          strokeDasharray={stage === 2 || stage >= 5 ? '1 .45' : undefined}
+        />
+        <circle cx={target.z} cy={target.x} r=".86" fill="#ffce45" stroke="#261b09" strokeWidth=".24" />
         {s.actors.map((a, i) => (
           <circle key={i} cx={a.z} cy={a.x} r=".32" fill="#ff9256" />
         ))}
@@ -96,6 +112,18 @@ function YardMap({ s }: { s: Session }) {
           <path d="M0 -.64L1.45 0 0 .64Z" fill="white" />
         </g>
       </svg>
+      <small>
+        {stageLabel} ·{' '}
+        {straight
+          ? s.tr(stage === 0 ? 'Turn in ' : 'Stop in ', stage === 0 ? '轉彎前 ' : '停車前 ') +
+            distance.toFixed(1) +
+            ' m'
+          : stop
+            ? s.tr('Stop', '停車')
+            : stage === 2 || stage >= 5
+              ? s.tr('Reverse', '倒後')
+              : s.tr('Forward', '向前')}
+      </small>
     </div>
   )
 }
@@ -146,20 +174,16 @@ function AudioFX() {
       }
       if (
         s.c.mode !== 'free' &&
-        (s.yard || s.wrong || (s.next?.s ?? s.path.length) - s.progress < 70) &&
+        (s.yard || s.wrong || s.manoeuvre.distance < 70) &&
         said !== s.tip &&
         window.speechSynthesis
       ) {
         said = s.tip
-        const voices = speechSynthesis.getVoices(),
-          voice = voices.find((v) => /zh[-_]HK|yue/i.test(v.lang))
-        const zh = s.c.zh || !!voice
-        const msg = new SpeechSynthesisUtterance(
-          !s.wrong && !s.yard && s.next && zh
-            ? (s.next.dir === 1 ? '前面右轉' : s.next.dir === -1 ? '前面左轉' : '向前直駛') + s.next.zh
-            : s.tip,
-        )
-        msg.lang = zh ? 'zh-HK' : 'en-GB'
+        const voice = speechSynthesis
+          .getVoices()
+          .find((v) => (s.c.zh ? /zh[-_]HK|yue/i.test(v.lang) : /en[-_]GB/i.test(v.lang)))
+        const msg = new SpeechSynthesisUtterance(s.tip)
+        msg.lang = s.c.zh ? 'zh-HK' : 'en-GB'
         if (voice) msg.voice = voice
         speechSynthesis.cancel()
         speechSynthesis.speak(msg)
@@ -572,6 +596,16 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   )
   const touch = window.matchMedia('(pointer: coarse), (max-width: 900px)').matches
   const hint = s.guide(touch)
+  const practice = s.yard && c.mode !== 'mock'
+  const cue = s.manoeuvre
+  const direction = practice ? s.exercise.dir : cue.dir
+  const detail = !s.yard && !s.wrong && cue.distance < 90 && cue.detail
+  const exercise =
+    s.yardStep === 0
+      ? T('Three-point turn', '三手軚')
+      : c.van
+        ? T('L-parking', 'L 位')
+        : T('S-parking', 'S 位')
   return (
     <div
       ref={ref}
@@ -631,15 +665,25 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       )}
       {ready && !replay && (
         <>
-          <div className="driveNav">
+          <div className={s.wrong ? 'driveNav offRoute' : 'driveNav'}>
             <div className="direction">
               {s.wrong ? (
                 <MapIcon />
-              ) : s.yard || s.canFinish ? (
+              ) : (s.yard && !practice) || s.canFinish ? (
                 <Flag />
-              ) : s.next?.dir === 1 ? (
+              ) : practice && s.exercise.stop ? (
+                <span>
+                  {Math.abs(s.drive.speed) >= 0.05 || s.exercise.stage === 6
+                    ? T('Stop', '停')
+                    : s.exercise.stage === 3
+                      ? c.manual
+                        ? '1'
+                        : 'D'
+                      : 'R'}
+                </span>
+              ) : direction === 1 ? (
                 <CornerUpRight />
-              ) : s.next?.dir === -1 ? (
+              ) : direction === -1 ? (
                 <CornerUpLeft />
               ) : (
                 <ArrowUp />
@@ -647,13 +691,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
             </div>
             <div>
               <small>
-                {s.road}{' '}
+                {practice
+                  ? T('Practice yard', '練習場') + ' · ' + exercise
+                  : s.wrong
+                    ? T('Off route', '偏離路線')
+                    : s.road}
                 {!s.yard &&
                   !s.wrong &&
                   !s.canFinish &&
-                  ' · ' + Math.max(0, Math.ceil((s.next?.s ?? s.path.length) - s.progress)) + ' m'}
+                  ' · ' + (cue.distance ? cue.distance + ' m' : T('Now', '現在'))}
               </small>
               <b>{s.tip}</b>
+              {detail && <span className="turnDetail">{detail}</span>}
             </div>
           </div>
           <div className="tools">
@@ -692,7 +741,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           {s.yard && c.mode !== 'mock' && <YardMap s={s} />}
           {!s.yard && (
             <button className="mini" aria-label="Map" onClick={() => setOverlay('map')}>
-              <RouteMap c={c} p={s.pose} zoom />
+              <DrivingMap s={s} />
               <small>
                 {Math.round((100 * s.progress) / s.path.length)}% · {clock(s.time)}
               </small>

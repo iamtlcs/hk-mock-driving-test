@@ -15,14 +15,25 @@
 - Cloud history keeps up to 10 reports for 15 days and 3 replays for 7 days from saving. A new drive can replace a replay before its expiry date. To keep a video, open **Replay**, choose **Record clip**, then **Stop & save**. Reports remain readable after their replays expire.
 - Desktop is the primary input target. Touch controls are experimental. For a wheel, use **Controls → Controller** to map axes exposed by the browser. Hardware compatibility and force feedback are not guaranteed.
 
+## Finding the return turn
+
+The small map rotates with the vehicle. Follow the yellow arrows. Grey roads include streets you have already driven. Near the end, look for the green finish flag.
+
+- **Light goods** — go straight through the box at Broadwood Road onto Link Road. On the downhill approach [take the sharp right onto Caroline Hill Road](preview/link-return.jpg) towards the stadium. The left slip leads back towards Leighton Road.
+- **Private car** — take the sharp left onto Blue Pool Road on the first visit. On the return along Sing Woo Road [turn right onto Holly Road](preview/holly-return.jpg) and then left onto Hawthorn Road.
+
+To rehearse either approach, open **Route & parking → Street landmarks** and select **Link Road → Caroline Hill Road** or **Return right · Holly Road**. Choose **Practise this turn · Guided**.
+
+If you miss a turn, the orange marker shows where you left the route. Progress pauses until you rejoin the required section. You can pause and choose **Retry checkpoint · assisted** or **Retry this turn** when practising a specific turn. A mapped detour that rejoins the same leg before the next turn can also count as assisted.
+
 ## Practise the test centre manoeuvres
 
-Select **Guided practice → Route & parking** and tick the centre’s three-point turn and parking option. Confirm the route and start driving. The practice map highlights the active area in green. Press **G** for an overhead view. Mock tests hide both aids.
+Select **Guided practice → Route & parking** and tick the centre’s three-point turn and parking option. Confirm the route and start driving. The [practice map](preview/parking.jpg) shows the car in red, the active area in green and the next target as a gold dot. The yellow line is solid for forward travel and dashed for reverse. Watch the distance count down on straight approaches. The dot guides the centre of the vehicle. The test checks the whole vehicle when you park. Press **G** or tap the camera for an overhead view. Mock tests hide the map, overhead view and step-by-step hints.
 
-1. Drive past the dashed line into the cone lane. Turn right, reverse with left steering, then drive forward to straighten on the return side. Stay inside the kerbs. The prompt changes to parking when the simulator recognises the turn.
+1. Drive past the dashed line into the cone lane. At the dot, turn right across the lane. Stop, select reverse and steer left. Stop again, select a forward gear and steer right to straighten on the return side. Stay inside the kerbs. The prompt changes to parking when the simulator recognises the turn.
 2. Drive past the opening on your left and reverse into the designated bay. You can pause while reversing. Driving forward again ends the attempt.
-   - **Happy Valley · private car** — reverse parallel to the lane into the S-bay. Stop with the whole car inside the white lines.
-   - **So Kon Po · light goods** — reverse into the perpendicular left L-bay. Keep both sides inside the lines and the entire rear edge in the one-metre yellow strip.
+   - **Happy Valley · private car** — steer left as you reverse, then steer right to bring the front into the S-bay. Stop with the whole car inside the white lines.
+   - **So Kon Po · light goods** — reverse left, then straighten and back into the perpendicular L-bay. Keep both sides inside the lines and the entire rear edge in the one-metre yellow strip.
 3. Stop to complete parking and select **Start road test**. For separate parking practice, press **Esc** in guided or free practice and select the parking exercise. **Retry parking** resets just that exercise and marks the run assisted.
 
 The [Transport Department guide, pages 10–11](https://www.td.gov.hk/filemanager/en/publication/guide%20to%20private%20car%20and%20light%20goods%20vehicle%20driving%20test_eng_202511.pdf#page=10) describes the manoeuvres and stopping criteria. [Fai Sir’s chapters 80 and 81](https://www.hkfaisir665.com/members/video?ecbc848c_page=4) identify the S and L exercises. [Tak On Driving School](https://www.driving.com.hk/exam-routes-hongkong) describes the So Kon Po sequence.
