@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Session, clearance } from '../src/sim'
+import { clearance } from '../src/sim'
+import { Session } from './referencePhysics'
 import { defaults, dist, insideBox, move, routes, stadiumPoint, forward } from '../src/world'
 import mesh from '../src/streetMeshes.json'
 

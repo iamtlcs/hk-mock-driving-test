@@ -384,7 +384,7 @@ export class Fleet {
     people: Actor[],
     camera?: (a: Actor) => boolean,
     driverLength = path.van ? 5.265 : 4.15,
-    native?: NativePhysics,
+    native?: Pick<NativePhysics, 'traffic'>,
   ) {
     if (this.first) {
       const [start, end] = tramRange(path.van)
@@ -829,12 +829,8 @@ export class Fleet {
         if (hold) space = Math.min(space, distance)
         target = Math.min(target, Math.sqrt((hold ? 0 : 3.1 ** 2) + 5 * distance))
       }
-      let v = native
-        ? native.traffic(trip.speed, target, dt, space)
-        : Math.min(
-            trip.speed + clamp(target - trip.speed, -5 * dt, 2 * dt),
-            dt > 0 ? space / dt : Infinity,
-          )
+      // A static preview can place traffic before Unity has bound the clock.
+      let v = native?.traffic(trip.speed, target, dt, space) ?? trip.speed
       if (v < 1e-6) v = 0
       s -= v * dt
       const transfer = trip.continuation && join && s < 255 ? trip.continuation : undefined

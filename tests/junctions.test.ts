@@ -3,7 +3,8 @@ import { signalPoles } from '../src/signalSight'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { lineStrokes } from '../src/paint'
-import { actor, Session } from '../src/sim'
+import { actor } from '../src/sim'
+import { Session } from './referencePhysics'
 import { defaults, dist, move, routes, phase, insideBox } from '../src/world'
 
 const path = routes[1]

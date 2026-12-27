@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Session, clearance } from '../src/sim'
+import { clearance } from '../src/sim'
+import { Session } from './referencePhysics'
 import { routes, defaults, dist, angle, move, vehicle } from '../src/world'
 
 for (const manual of [true, false]) {

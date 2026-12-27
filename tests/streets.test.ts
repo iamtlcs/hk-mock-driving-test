@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { defaults, insideBox, lane, move, routes } from '../src/world'
-import { Session, actor } from '../src/sim'
+import { actor } from '../src/sim'
+import { Session } from './referencePhysics'
 import { streetView } from '../src/streetView'
 
 test('Street View follows the selected road position and bearing, without sending a key to Maps URLs', () => {

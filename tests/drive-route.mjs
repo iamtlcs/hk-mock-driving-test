@@ -1,6 +1,7 @@
 // Drive with normal controls. This checks reachability, not exam scores or observations.
 import { defaults, move, lane, lateral, forward, dist, angle, phase } from '../src/world.ts'
-import { Session, clearance } from '../src/sim.ts'
+import { clearance } from '../src/sim.ts'
+import { Session } from './referencePhysics.ts'
 export function driveRoute(van, native, traffic = 'medium', seed = 0) {
   const s = new Session({ ...defaults, manual: false, van, traffic }, undefined, seed),
     p = s.path

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Drive, idleInput, type Input } from '../src/drive'
-import { Session } from '../src/sim'
+import { Drive, Session } from './referencePhysics'
+import { idleInput, type Input } from '../src/drive'
 import { defaults, routes } from '../src/world'
 import mesh from '../src/streetMeshes.json'
 

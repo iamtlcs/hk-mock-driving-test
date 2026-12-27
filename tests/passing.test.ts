@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Session } from '../src/sim'
+import { Session } from './referencePhysics'
 import { defaults, lane } from '../src/world'
 
 function passing(van = false) {

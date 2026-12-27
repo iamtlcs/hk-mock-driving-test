@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { angle, defaults, dist, forward, lateral, routes, move, phase } from '../src/world'
-import { Session, clearance, type Actor } from '../src/sim'
+import { clearance, type Actor } from '../src/sim'
+import { Session } from './referencePhysics'
 import geometry from '../src/streetMeshes.json'
 
 const vehicles = (list: Actor[]) =>

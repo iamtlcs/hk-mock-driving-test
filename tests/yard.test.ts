@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Session, clearance } from '../src/sim'
-import { advance } from '../src/drive'
+import { clearance } from '../src/sim'
+import { advance, Session } from './referencePhysics'
 import { defaults, yardLayout, move, bayTest } from '../src/world'
 
 for (const van of [false, true]) {

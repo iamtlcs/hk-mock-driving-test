@@ -2,7 +2,8 @@ import streetMeshes from '../src/streetMeshes.json'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { defaults, dist, insideBox, lane, move, phase, routes } from '../src/world'
-import { actor, Session, clearance } from '../src/sim'
+import { actor, clearance } from '../src/sim'
+import { Session } from './referencePhysics'
 import { crossingWalker, Pedestrians, previewPeople, pavementWalkers } from '../src/pedestrians'
 
 const [car, van] = routes

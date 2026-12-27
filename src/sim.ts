@@ -3,7 +3,7 @@ import { Fleet, actor, clearance, hawthornParking, type Actor } from './traffic'
 export { actor, clearance, type Actor } from './traffic'
 import { streetParking } from './parking'
 import { Pedestrians } from './pedestrians'
-import { Drive, idleInput, advance } from './drive'
+import { Drive, idleInput } from './drive'
 import {
   stadiumPoint,
   type Config,
@@ -100,7 +100,7 @@ export function result(events: Finding[]) {
   return false
 }
 export class Session {
-  native?: NativePhysics
+  native?: Pick<NativePhysics, 'powertrain' | 'advance' | 'traffic' | 'clearance'>
   distance = clearance
   path
   drive
@@ -925,6 +925,7 @@ export class Session {
 
   step() {
     if (this.blocked || this.done) return
+    if (!this.native) throw Error('Driving requires the Unity physics bridge')
     const h = 1 / 120,
       d = this.drive,
       T = this.tr.bind(this)
@@ -937,7 +938,7 @@ export class Session {
     )
       this.assisted = true
     const running = d.running,
-      rate = this.native ? this.native.powertrain(d, this.input, grade, h) : d.step(this.input, grade, h)
+      rate = this.native.powertrain(d, this.input, grade, h)
     if (running && !d.running)
       this.record(
         'stall',
@@ -948,9 +949,7 @@ export class Session {
     const previousPose = this.pose
     // Wheel speed measures distance along the slope. Map coordinates are horizontal.
     const dt = h / Math.hypot(1, grade)
-    this.pose = this.native
-      ? this.native.advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
-      : advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
+    this.pose = this.native.advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
     this.metres += Math.abs(d.speed) * h
     if (Math.abs(d.speed) > 0.3) this.moving = true
     if (this.signal && this.signal !== 2) {
