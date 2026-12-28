@@ -78,6 +78,7 @@ def shell(page, parts, plaster, glazing, roof):
         -1, 5
     )
     base = np.array(list(bytes.fromhex(plaster)))
+    parts_xyz = []
     offset = 0
     for i, (x, y, size, count, repeat) in enumerate(page["parts"]):
         chunk = raw[offset : offset + count]
@@ -85,6 +86,7 @@ def shell(page, parts, plaster, glazing, roof):
         if i not in parts:
             continue
         xyz = chunk[:, :3].reshape(-1, 3, 3)[:, :, [0, 2, 1]] * 0.01 + origin
+        parts_xyz.append(xyz.reshape(-1, 3))
         uv = chunk[:, 3:] / 1024 if repeat else chunk[:, 3:].view("<u2") / 65535
         st = np.array(
             [[1 / 3] * 3, [0.65, 0.2, 0.15], [0.15, 0.65, 0.2], [0.2, 0.15, 0.65]]
@@ -118,6 +120,8 @@ def shell(page, parts, plaster, glazing, roof):
                     a, b = tri[j], tri[j - 1]
                     if max(a[2], b[2]) < low + 0.6 and abs(a[2] - b[2]) < 0.15:
                         face([b, a, a - [0, 0, 5], b - [0, 0, 5]], plaster)
+
+    return parts_xyz
 
 
 class Wall:
@@ -646,14 +650,88 @@ def church():
             )
 
 
+# Street-15, part 1. One level terrace supports the entire row, even
+# where the road drops almost twenty metres. These are the actual wall
+# corners and survey contact heights from street-15, not shop frontages.
+pool_edge = [
+    (383.57, 376.82, 41.0),
+    (378.21, 384.97, 40.2),
+    (372.81, 392.77, 39.3),
+    (369.08, 397.55, 38.7),
+    (354.74, 414.12, 36.5),
+    (343.05, 427.52, 34.7),
+    (331.95, 440.11, 33.0),
+    (325.47, 447.75, 32.0),
+    (308.75, 467.45, 29.5),
+    (300.14, 477.29, 28.1),
+    (284.93, 495.05, 25.9),
+    (273.88, 506.82, 24.3),
+    (266.85, 513.14, 23.4),
+]
+
+
+def terrace():
+    # Warm stone courses, recessed expansion joints and a planted coping.
+    top = 43.69
+    stone = ["b9a58c", "c5b39c", "cdbba3", "c2ae97", "bfab94"]
+    for i, (a, b) in enumerate(itertools.pairwise(pool_edge)):
+        wall = Wall(*a[:2], *b[:2])
+        wall.band(b[2] - 0.6, top - b[2] + 0.6, 0.035, "86796b")
+        width = wall.w / round(wall.w / 3.2)
+        for j in range(round(wall.w / width)):
+            low = a[2] + (b[2] - a[2]) * (j + 1) * width / wall.w
+            for k in range(math.ceil((top - low + 0.3) / 0.77)):
+                z = top - (k + 1) * 0.77
+                wall.panel(
+                    j * width + 0.01,
+                    z,
+                    width - 0.02,
+                    0.74,
+                    0.063,
+                    stone[(i + 2 * j + 3 * k) % 5],
+                )
+            # Drainage slots near the foot of each run.
+            wall.panel((j + 0.45) * width, low + 0.61, 0.24, 0.09, 0.077, "4d4841")
+        wall.band(top - 0.23, 0.24, 0.14, "e0cdb2")
+        wall.band(top - 0.49, 0.26, 0.11, "53603e")
+        for k in range(1, int((top - b[2]) / 3.08) + 1):
+            wall.band(top - k * 3.08, 0.12, 0.13, "aa9279")
+
+
+def villas(unit_faces):
+    # Fit the glazing to each projecting bay of the actual terrace houses.
+    # Units share a floor datum but their roof heights step down the hill.
+    for v in unit_faces:
+        normal = np.array([-0.75, -0.662])
+        along = np.array([-0.662, 0.75])
+        front = (v[:, :2] - [351, 408]) @ normal
+        edge = v[front > front.max() - 1.3, :2]
+        t = edge @ along
+        x, y = edge[t.argmin()]
+        a, b = edge[t.argmax()]
+        wall = Wall(x, y, a, b)
+        height = (v[:, 2].max() - 44.05) / 4
+        for i in range(4):
+            z = 43.78 + i * height
+            wall.lights(
+                0.49, z + 0.2, wall.w - 1.1, height - 0.27, 4, 0.48, "425763", "60676a"
+            )
+            wall.band(z, 0.19, 0.54, "a49488")
+        for left in (0, wall.w - 0.58):
+            wall.panel(left, 43.7, 0.58, 4 * height + 0.25, 0.61, "ad9787", 1.02)
+
+
 def model(name, page_id, parts, ids, ground, palette, design):
     global origin, foundation, vertices, polygons, colors
     page = pages[page_id]
     origin = np.array(page["origin"])[[0, 2, 1]]
     foundation = ground
     vertices, polygons, colors = [], [], []
-    shell(page, parts, *palette)
-    design()
+    surfaces = shell(page, parts, *palette)
+    if design is villas:
+        villas(surfaces)
+    else:
+        design()
     # Blender welds the survey seams and detail panels into a single editable
     # local-space mesh. Export the evaluated mesh, preserving hard edges.
     mesh = bpy.data.meshes.new(name)
@@ -735,6 +813,27 @@ model(
 model(
     "happy-valley-police", 44, [0, 2], [183], 23, ("babebe", "48515e", "868b87"), police
 )
+model("blue-pool-terrace", 15, [1], [501], 24, ("c7b398", "917f6a", "aca28e"), terrace)
+for sheet, units, footprints in [
+    (11, [2], [226]),
+    (12, [0, 1, 2], [555, 227, 548]),
+    (13, [0, 1], [228, 547]),
+    (14, [2, 3], [229, 546]),
+    (15, [0, 2], [234, 553]),
+    (16, [2, 3], [233, 552]),
+    (17, [0, 2], [232, 551]),
+    (18, [0, 2], [231, 550]),
+    (19, [0, 2], [230, 554]),
+]:
+    model(
+        f"blue-pool-villas-{sheet}",
+        sheet,
+        units,
+        footprints,
+        0,
+        ("ad9787", "45575b", "a5a09a"),
+        villas,
+    )
 model("olympic-house", 51, [0, 1], [372], 21, ("70828b", "23545d", "938476"), olympic)
 model(
     "hong-kong-stadium",

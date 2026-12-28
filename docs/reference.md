@@ -138,12 +138,14 @@ To repeat the measurements, run `npx tsx scripts/survey-facades.ts` from a check
 
 ### Individually modelled landmarks
 
-Twelve [Blender models](../ARTWORK.md#blender-landmarks) replace 18 building footprints. The original survey provides locations, heights and massing. The archived WebPs guide the colours and details. Signs and architectural finishes are interpretations of the historical survey.
+The 22 [Blender models](../ARTWORK.md#blender-landmarks) replace 37 survey footprints. The original survey provides locations, heights and massing. The archived WebPs guide the colours and details. Signs and architectural finishes are interpretations of the historical survey.
 
 | Route | Sites | Unity views |
 | --- | --- | --- |
 | Private car | Precious Blood Kindergarten, Precious Blood Primary School, Blue Garden, The Ellipsis, Wong Nai Chung Municipal Services Building and Happy Valley Police Station | The Ellipsis [before](preview/ellipsis-before.jpg) · [after](preview/ellipsis.jpg) and the [municipal entrance](preview/municipal.jpg) |
 | Light goods | Olympic House, Hong Kong Stadium, Road Safety Association, Academy of Innovation, Crowne Plaza and St Margaret’s Church | St Margaret’s [before](preview/church-before.jpg) · [after](preview/church.jpg), [uphill view](preview/church-uphill.jpg) and [Olympic House](preview/olympic-house.jpg) |
+
+On the Blue Pool Road descent, the [retaining wall](preview/blue-pool-wall.jpg) carries 18 houses on a common terrace about 43.7 m above Hong Kong Principal Datum. Compare the [previous street-level façades](preview/blue-pool-wall-before.jpg) from the same position. The wall follows surveyed corners from sheet 15. Sheets 11 through 19 supply the houses.
 
 At Broadwood Road the simulated bend runs inside the survey outline. The uphill end of the church is pulled back to preserve the view of the traffic lights. The downhill porch still meets the existing steps. On Stadium Path the temporary scaffolding ends just beyond the barrier arm so drivers can see the north bays of Olympic House.
 
@@ -160,6 +162,15 @@ Compare [Broadwood Road before](broadwood-before.jpg) and [after](broadwood-afte
 ## Hillside materials
 
 Choose **Light goods → Route & parking → Street landmarks → Broadwood Road hillside** to inspect the bend at 1,318 m. Compare the same approach [before](broadwood-hill-before.jpg) and [after](broadwood-hill.jpg) at 1,290 m.
+
+At the hairpin, the [Broadwood Road retaining wall](preview/broadwood-wall.jpg) follows the lower footway at its base and the upper road at its crest. The [previous view](preview/broadwood-wall-before.jpg) shows the gap beneath the higher road.
+
+The street generator fills small enclosed gaps in the footway mesh that do not touch a road. During the Unity bake, neighbouring triangles share edge subdivisions so the surface stays joined on slopes and kerb ramps.
+
+| Footway | Before | After |
+| --- | --- | --- |
+| Private car · shopfronts | [Gap](preview/footway-car-before.jpg) | [Paved](preview/footway-car.jpg) |
+| Light goods · pedestrian refuge | [Gap](preview/footway-van-before.jpg) | [Paved](preview/footway-van.jpg) |
 
 Unity blends grass and rock according to the angle of the terrain. Retaining walls use separate materials. The woodland importer uses heights from the [CEDD slope register](https://data.gov.hk/en-data/dataset/hk-cedd-csu-cedd-man-made-slopes) to keep trees off wall faces. The [AFCD habitat map](https://data.gov.hk/en-data/dataset/hk-afcd-afcdlist-habitatmap) supplies woodland and woody shrubland areas. The importer scatters trees inside them and excludes roads and nearby buildings. These visual layers leave tyre contact, hill starts and driving assessment unchanged.
 

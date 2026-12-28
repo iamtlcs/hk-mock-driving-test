@@ -75,6 +75,134 @@
     ]
   },
   {
+    "name": "blue-pool-terrace",
+    "page": 15,
+    "parts": [
+      1
+    ],
+    "route": "car",
+    "replace": [
+      501
+    ]
+  },
+  {
+    "name": "blue-pool-villas-11",
+    "page": 11,
+    "parts": [
+      2
+    ],
+    "route": "car",
+    "replace": [
+      226
+    ]
+  },
+  {
+    "name": "blue-pool-villas-12",
+    "page": 12,
+    "parts": [
+      0,
+      1,
+      2
+    ],
+    "route": "car",
+    "replace": [
+      555,
+      227,
+      548
+    ]
+  },
+  {
+    "name": "blue-pool-villas-13",
+    "page": 13,
+    "parts": [
+      0,
+      1
+    ],
+    "route": "car",
+    "replace": [
+      228,
+      547
+    ]
+  },
+  {
+    "name": "blue-pool-villas-14",
+    "page": 14,
+    "parts": [
+      2,
+      3
+    ],
+    "route": "car",
+    "replace": [
+      229,
+      546
+    ]
+  },
+  {
+    "name": "blue-pool-villas-15",
+    "page": 15,
+    "parts": [
+      0,
+      2
+    ],
+    "route": "car",
+    "replace": [
+      234,
+      553
+    ]
+  },
+  {
+    "name": "blue-pool-villas-16",
+    "page": 16,
+    "parts": [
+      2,
+      3
+    ],
+    "route": "car",
+    "replace": [
+      233,
+      552
+    ]
+  },
+  {
+    "name": "blue-pool-villas-17",
+    "page": 17,
+    "parts": [
+      0,
+      2
+    ],
+    "route": "car",
+    "replace": [
+      232,
+      551
+    ]
+  },
+  {
+    "name": "blue-pool-villas-18",
+    "page": 18,
+    "parts": [
+      0,
+      2
+    ],
+    "route": "car",
+    "replace": [
+      231,
+      550
+    ]
+  },
+  {
+    "name": "blue-pool-villas-19",
+    "page": 19,
+    "parts": [
+      0,
+      2
+    ],
+    "route": "car",
+    "replace": [
+      230,
+      554
+    ]
+  },
+  {
     "name": "olympic-house",
     "page": 51,
     "parts": [

@@ -129,22 +129,7 @@ export function streetside(path: Path, batch: (p: P) => Batch) {
       }
     }
 
-    // Tiered limestone and planted ledges below the projecting villas
-    // opposite the school on the descent at 62 Blue Pool Road.
-    for (const s of [635, 655, 675, 695]) {
-      const a = path.at(s, 7.68),
-        end = path.at(s + 15, 7.68)
-      const { block, ground, length } = span(a.x, a.z, end.x, end.z, -1)
-      for (let j = 0; j < 3; j++) {
-        const mid = ((j + 0.5) * length) / 3,
-          y = ground(mid),
-          w = length / 3
-        block(mid, 0, y - 0.6, w, 0.46, 3.9, 'c7baaa')
-        for (let k = 0; k < 5; k++) block(mid, 0.238, y + 0.15 + k * 0.62, w, 0.03, 0.044, '968d81')
-        block(mid, 0.04, y + 3.26, w + 0.02, 0.59, 0.16, white)
-        block(mid, 0, y + 3.42, w - 0.14, 0.39, 0.23, '65764b')
-      }
-    }
+    // The continuous Blue Pool terrace and houses are baked by landmarkModels.
     return
   }
 
@@ -219,16 +204,96 @@ export function streetside(path: Path, batch: (p: P) => Batch) {
     }
   }
 
-  // Broadwood Road, opposite the existing retaining wall. Pale coping
-  // and open railings trace the upper walkway above the stonework.
-  for (let s = 1327; s < 1369; s += 2) {
-    const a = path.at(s, 7.45),
-      end = path.at(s + 2, 7.45)
-    const { face, block, ground } = span(a.x, a.z, end.x, end.z, -1)
-    face(0, -0.6, 4.6, '8d8b82', 59)
-    face(0.04, 4.48, 4.68, 'bbb4a6')
-    block(0, 0, ground(0) + 4.56, 0.08, 0.08, 1.13, '788780')
-    for (const h of [5.02, 5.59]) face(0, h, h + 0.06, '87928d')
+  // The two arms of Broadwood Road are only a few metres apart in plan.
+  // Sample each road separately. Sampling the cliff at the wall itself
+  // put its foundation as much as 12 m above the lower pavement.
+  const section = (s: number) => {
+    const lower = path.height(path.at(s, 4.5))
+    // Follow the narrowing strip between the two kerbs as the roads join.
+    let kerb = 7
+    while (kerb < 15 && !path.onRoad(path.at(s, kerb))) kerb += 0.1
+    const back = kerb - 0.86
+    const upper = path.height(path.at(s, kerb))
+    const mid = lower + Math.min(4, (upper - lower) * 0.64)
+    const at = (offset: number, y: number): XYZ => {
+      const p = path.at(s, offset)
+      return [p.x, y, p.z]
+    }
+    return { lower, mid, upper, at, back }
+  }
+  for (let s = 1320; s < 1381; s++) {
+    const p = section(s),
+      q = section(s + 1)
+    const b = batch(path.at(s, 6))
+    if (s === 1320 || s === 1380) {
+      const end = s === 1320 ? p : q
+      b.quad(
+        end.at(6.05, end.lower - 1.4),
+        end.at(6.05, end.mid + 0.16),
+        end.at(6.48, end.mid + 0.16),
+        end.at(6.48, end.lower - 1.4),
+        '97958e',
+        29,
+      )
+      b.quad(
+        end.at(6.48, end.lower - 1.4),
+        end.at(6.48, end.upper + 0.13),
+        end.at(end.back, end.upper + 0.06),
+        end.at(end.back, end.lower - 1.4),
+        '97958e',
+        29,
+      )
+    }
+    const panel = (
+      offset: number,
+      lo: 'lower' | 'mid' | 'upper',
+      bottom: number,
+      hi: 'mid' | 'upper',
+      top: number,
+      color: string,
+      tile = 0,
+    ) => {
+      b.quad(
+        p.at(offset, p[lo] + bottom),
+        q.at(offset, q[lo] + bottom),
+        q.at(offset, q[hi] + top),
+        p.at(offset, p[hi] + top),
+        color,
+        tile,
+        1,
+        dist(path.at(s, offset), path.at(s + 1, offset)),
+        (p[hi] + q[hi] - p[lo] - q[lo]) / 2 + top - bottom,
+      )
+    }
+    // Keep the courses level across sloping panels. Tile 59 takes its
+    // vertical coordinate in the tint alpha and repeats every 0.95 m across.
+    const stone: [XYZ, XYZ, XYZ, XYZ] = [
+      p.at(6.05, p.lower - 1.4),
+      q.at(6.05, q.lower - 1.4),
+      q.at(6.05, q.mid),
+      p.at(6.05, p.mid),
+    ]
+    b.quad(...stone, '98988e', 59, 1, 0.95)
+    for (let j = 0; j < 4; j++) b.colors[b.colors.length - 13 + 4 * j] = stone[j][1]
+    panel(6.05, 'mid', 0, 'mid', 0.16, 'c9c4b8')
+    b.quad(
+      p.at(6.05, p.mid + 0.16),
+      q.at(6.05, q.mid + 0.16),
+      q.at(6.48, q.mid + 0.16),
+      p.at(6.48, p.mid + 0.16),
+      'cbc9ba',
+    )
+    panel(6.48, 'mid', 0, 'upper', 0, '87877c', 29)
+    panel(6.48, 'upper', 0, 'upper', 0.13, 'beb9af')
+    b.quad(
+      p.at(6.48, p.upper + 0.13),
+      q.at(6.48, q.upper + 0.13),
+      q.at(q.back, q.upper + 0.06),
+      p.at(p.back, p.upper + 0.06),
+      'b6b2a8',
+    )
+    if (s % 2 === 0) b.box(path.at(s, 6.61), p.upper, 0.07, 1.14, 0.07, '687571')
+    for (const h of [0.53, 1.06]) panel(6.61, 'upper', h, 'upper', h + 0.055, '798580')
   }
 
   // Stepped school boundary on the way down Link Road. Keep the surveyed

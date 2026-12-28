@@ -86,3 +86,40 @@ for (const path of routes) {
     }
   })
 }
+
+test('Blue Pool Road has a continuous retaining wall below the raised row of houses', () => {
+  const path = routes[0]
+  const assets = catalog.filter((m) => m.route === 'car')
+  const models: Batch[] = []
+  landmarkModels('car', () => {
+    const b = new Batch()
+    models.push(b)
+    return b
+  })
+  const homes = assets.filter((m) => m.name.startsWith('blue-pool-villas-'))
+  assert.equal(homes.flatMap((m) => m.replace).length, 18)
+  for (const asset of homes) {
+    const vertices = models[assets.indexOf(asset)].positions
+    for (let i = 1; i < vertices.length; i += 3) assert.ok(vertices[i] > 43.5, asset.name)
+  }
+  const wall = models[assets.findIndex((m) => m.name === 'blue-pool-terrace')].positions
+  const at = (i: number): XYZ => [wall[i], wall[i + 1], wall[i + 2]]
+  for (let s = 580; s <= 750; s++) {
+    const a = path.at(s, 5.5),
+      b = path.at(s, 9)
+    const y = path.height(a) + 1.35
+    const eye: XYZ = [a.x, y, a.z],
+      target: XYZ = [b.x, y, b.z]
+    let found = false
+    for (let i = 0; i < wall.length; i += 12) {
+      if (
+        intersects(eye, target, at(i), at(i + 3), at(i + 6)) ||
+        intersects(eye, target, at(i), at(i + 6), at(i + 9))
+      ) {
+        found = true
+        break
+      }
+    }
+    assert.ok(found, 'Missing wall at ' + s + ' m')
+  }
+})

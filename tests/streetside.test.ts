@@ -18,7 +18,7 @@ for (const path of routes) {
       assert.ok(b.positions.every(Number.isFinite))
       assert.ok(b.colors.every(Number.isFinite))
       assert.ok(b.uv.every(Number.isFinite))
-      const sites = new Set(path.van ? [276, 482, 1340, 1500] : [178, 327, 484, 651])
+      const sites = new Set(path.van ? [276, 482, 1340, 1500] : [178, 327, 484])
       for (let i = 0; i < b.positions.length; i += 12) {
         const point = { x: b.positions[i], z: b.positions[i + 2] }
         for (const s of sites)
@@ -50,5 +50,27 @@ test('Sing Woo fuel stations leave both side roads and signal views clear', () =
   for (let i = 0; i < b.positions.length; i += 3) {
     const p = { x: b.positions[i], z: b.positions[i + 2] }
     assert.ok(!path.onRoad(p) && !blocked(p, 0), JSON.stringify(p))
+  }
+})
+
+test('Broadwood retaining wall reaches from the lower footway to the upper road', () => {
+  const path = routes[1]
+  const b = new Batch()
+  streetside(path, () => b)
+  for (let s = 1320; s <= 1381; s++) {
+    const foot = path.at(s, 6.05)
+    const cap = path.at(s, 6.48)
+    const base = path.height(path.at(s, 4.5))
+    let bottom = Infinity,
+      top = -Infinity
+    for (let i = 0; i < b.positions.length; i += 3) {
+      const x = b.positions[i],
+        y = b.positions[i + 1],
+        z = b.positions[i + 2]
+      if (Math.abs(x - foot.x) < 0.01 && Math.abs(z - foot.z) < 0.01) bottom = Math.min(bottom, y)
+      if (Math.abs(x - cap.x) < 0.01 && Math.abs(z - cap.z) < 0.01) top = Math.max(top, y)
+    }
+    assert.ok(bottom <= base, 'Floating wall at ' + s)
+    assert.ok(top > base && Number.isFinite(top), 'Missing upper wall at ' + s)
   }
 })

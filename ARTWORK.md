@@ -27,7 +27,7 @@ The script writes vertex colours, normals and indexed triangles into [Cabin/Reso
 
 Open [Hodgson-landmarks.blend](survey/Hodgson-landmarks.blend) in Blender 4.5. Select a building in the `car` or `van` collection and use **Frame Selected** to jump to it. The scene starts at St Margaret’s Church. Each object records its survey sheet and the parts used.
 
-[The generator](scripts/landmark_models.py) pairs the UV triangles in `survey/landmarks` with 11 archived Lands Department WebP sheets. It samples colours on the corresponding faces, groups similar tones and adds site-specific geometry for the entrances, windows, roofs and other details. Coordinates are metres east and north of HK1980 (837000, 814000), with heights in HKPD. Keep the [source and rights notice](public/landmarks/NOTICE.txt) with copies.
+[The generator](scripts/landmark_models.py) pairs the UV triangles in `survey/landmarks` with 20 archived Lands Department WebP sheets. It samples colours on the corresponding faces, groups similar tones and adds site-specific geometry for the entrances, windows, roofs and other details. Coordinates are metres east and north of HK1980 (837000, 814000), with heights in HKPD. Keep the [source and rights notice](public/landmarks/NOTICE.txt) with copies.
 
 To change a model in the game, edit its function in the generator. The Blender file is an editable snapshot. Regeneration overwrites it, so save any manual edits separately. Run these commands from a checkout with Git commit `9726dc8` available. Set `LANDMARK_GIT` to the Git executable if Blender cannot find it on PATH.
 
