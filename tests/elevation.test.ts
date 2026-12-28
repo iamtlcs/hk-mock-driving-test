@@ -3,7 +3,7 @@ import type { P } from '../src/world'
 import streetMeshes from '../src/streetMeshes.json'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Session } from '../src/sim'
+import { Session } from './referencePhysics'
 import { defaults, half, lane, move, routes } from '../src/world'
 
 const [car, van] = routes

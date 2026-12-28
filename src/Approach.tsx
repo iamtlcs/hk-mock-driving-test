@@ -26,14 +26,12 @@ export default function Approach({
     const front = ref.current!
     let graphics: ReturnType<typeof createScene>
     try {
-      const mirror = () => document.createElement('canvas')
-      graphics = createScene(c, { front, left: mirror(), right: mirror(), back: mirror() })
+      graphics = createScene(c, { front })
     } catch {
       setStatus('error')
       return
     }
-    let frame = 0,
-      requestedAt = performance.now()
+    let frame = 0
     const draw = () => {
       if (graphics.failed()) {
         setStatus('error')
@@ -44,8 +42,7 @@ export default function Approach({
         p = path.laneAt(s)
       const eye = previewEye(c.van, landmark)
       const pose = eye && !overhead ? move(eye, c.van ? -1.42 : -0.26, -0.34) : p
-      const nearbyReady = graphics.prepare({ p: pose, yard: false })
-      if (graphics.ready() && (nearbyReady || performance.now() - requestedAt >= 2500)) {
+      if (graphics.ready()) {
         const snapshot =
           c.van && eye ? new Session({ ...c, yard: false }, s).frame() : previewPeople(path, p, s)
         graphics.draw(
@@ -58,6 +55,7 @@ export default function Approach({
             signal: 0,
             yard: false,
             look,
+            lookUp: eye?.pitch,
             rpm: 0,
             steer: 0,
           },
@@ -73,7 +71,6 @@ export default function Approach({
     }
     redraw.current = () => {
       cancelAnimationFrame(frame)
-      requestedAt = performance.now()
       frame = requestAnimationFrame(draw)
     }
     const observer = new ResizeObserver(redraw.current)

@@ -1,6 +1,7 @@
 // Drive with normal controls. This checks reachability, not exam scores or observations.
 import { defaults, move, lane, lateral, forward, dist, angle, phase } from '../src/world.ts'
-import { Session, clearance } from '../src/sim.ts'
+import { clearance } from '../src/sim.ts'
+import { Session } from './referencePhysics.ts'
 export function driveRoute(van, native, traffic = 'medium', seed = 0) {
   const s = new Session({ ...defaults, manual: false, van, traffic }, undefined, seed),
     p = s.path
@@ -53,7 +54,7 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
       }
     const v = s.drive.speed,
       rear = move(s.pose, -w / 2)
-    const tight = [157, 278, 970, 1613, 1663, 1784, 109, 1977, 2001].some(
+    const tight = [157, 278, 970, 1592, 1622, 1743, 109, 1936, 1960].some(
       (t) => Math.abs(track - t) < 24,
     )
     const look = tight ? 3.55 : Math.max(4, Math.min(6, v * 0.9))
@@ -86,13 +87,24 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
       })
     )
       desired = Math.min(desired, Math.sqrt(Math.max(0, first - track - s.drive.v.length / 2 - 1) * 3.5))
+    // Give way to Link Road through traffic before entering the slip merge.
+    const merge = p.controls.find((c) => c.kind === 'give')
+    if (van && merge && track < merge.s && merge.s - track < 16) {
+      const target = p.laneAt(430)
+      if (s.actors.some((b) => b.id <= -5 && forward(b, target) > -5 && dist(b, target) < 9 + b.v * 6))
+        desired = Math.min(
+          desired,
+          Math.sqrt(Math.max(0, merge.s - track - s.drive.v.length / 2 - 1) * 3.5),
+        )
+    }
     for (const [stop] of passes) {
       if (
         stop - track > 10 &&
         stop - track < 36 &&
         s.actors.some(
           (b) =>
-            ['taxi', 'car', 'bus', 'school', 'coach', 'green'].includes(b.kind) &&
+            b.id !== undefined &&
+            ['taxi', 'car', 'scooter', 'bus', 'school', 'coach', 'green'].includes(b.kind) &&
             Math.cos(b.a - s.pose.a) < -0.8 &&
             forward(s.pose, b) > -4 &&
             forward(s.pose, b) < 65 &&
@@ -112,7 +124,7 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
       // On the Holly Road pass, wait at the light for vehicles already
       // committed to the opposing Blue Pool turn to clear the box.
       const turning =
-        !van && c.s > 1640 && s.actors.some((b) => b.id >= 0 && dist(b, p.at(278, 2.16)) < 9)
+        !van && c.s > 1640 && s.actors.some((b) => b.id >= 0 && dist(b, p.at(278, 2.16)) < 17)
       if (c.kind === 'light' && (turning || phase(c.signalKey ?? c.s, s.time) !== 'green'))
         desired = Math.min(desired, Math.sqrt(Math.max(0, gap) * 3.5))
     }
@@ -127,7 +139,7 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
       const gap = forward(s.pose, b) - s.drive.v.length / 2 - b.l / 2 - 2.2
       if (gap < -2.2 || gap > 17) continue
       if (
-        ((b.kind === 'taxi' || (b.kind === 'car' && b.id !== undefined)) &&
+        ((b.kind === 'taxi' || b.kind === 'scooter' || (b.kind === 'car' && b.id !== undefined)) &&
           Math.abs(angle(b.a - s.pose.a)) < 1 &&
           Math.abs(lateral(s.pose, b)) < 1.9) ||
         (b.kind === 'walker' && b.crossing !== undefined && b.v > 0 && Math.abs(lateral(s.pose, b)) < 6)
@@ -150,8 +162,30 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
 
   const label = van ? 'Light goods' : 'Private car'
   const where = label + ' near ' + Math.round(s.progress) + ' m on ' + s.road
-  if (s.blocked || s.wrong || !s.done) throw Error(where + ' failed to finish ' + s.blocked)
+  if (s.blocked || s.wrong || !s.done) {
+    const reason =
+      s.blocked || (s.wrong ? 'off route' : wait > 65 ? 'stationary for 65s' : 'did not finish')
+    throw Error(where + ' · ' + reason)
+  }
   const incidents = s.events.filter((e) => ['kerb', 'route'].includes(e.item))
   if (incidents.length) throw Error(where + ' ' + JSON.stringify(incidents))
   return label + ' finished in ' + Math.round(s.time) + ' simulated seconds'
+}
+
+// Keep going after a failed drive so one bad junction doesn't hide the others.
+export function stressRoutes(native) {
+  const results = []
+  for (const seed of [0, 1, 17, 62, 315, 9001, 273924082]) {
+    for (const van of [false, true]) {
+      for (const traffic of ['low', 'medium', 'high']) {
+        const run = { seed, van, traffic }
+        try {
+          results.push({ ...run, ok: true, message: driveRoute(van, native, traffic, seed) })
+        } catch (error) {
+          results.push({ ...run, ok: false, message: error.message })
+        }
+      }
+    }
+  }
+  return results
 }

@@ -129,3 +129,54 @@ export function roadTriangle(a: P, b: P, c: P, emit: (a: P, b: P, c: P) => void,
   roadTriangle(u, m, w, emit, background)
   roadTriangle(m, v, w, emit, background)
 }
+
+// Adaptive refinement can leave one long edge facing two shorter ones.
+// Split the opposite face at the same vertex before sampling kerb ramps
+// and elevation, otherwise their heights diverge at the shared midpoint.
+export function pavementTriangles(
+  triangles: number[][][],
+  emit: (a: P, b: P, c: P) => void,
+  border?: (a: P, b: P) => void,
+) {
+  const faces: [P, P, P][] = []
+  const vertices = new Map<string, P>()
+  const key = (x: number, z: number) => Math.round(x * 1e6) + ':' + Math.round(z * 1e6)
+  const point = ([x, z]: number[]) => ({ x, z })
+  const collect = (a: P, b: P, c: P) => {
+    if (Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) < 1e-10) return
+    faces.push([a, b, c])
+    for (const p of [a, b, c]) vertices.set(key(p.x, p.z), p)
+  }
+  for (const [a, b, c] of triangles) roadTriangle(point(a), point(b), point(c), collect)
+  // Match edges after refinement so the vertical returns share the exact
+  // same samples as the walking surface, even on a steep switchback.
+  const boundary = new Map<string, [P, P]>()
+  const edge = (a: P, b: P) => {
+    const u = key(a.x, a.z),
+      v = key(b.x, b.z)
+    const id = u < v ? u + '/' + v : v + '/' + u
+    if (!boundary.delete(id)) boundary.set(id, [a, b])
+  }
+  const stitch = (a: P, b: P, c: P) => {
+    for (const [u, v, w] of [
+      [a, b, c],
+      [b, c, a],
+      [c, a, b],
+    ]) {
+      if (Math.abs(u.x - v.x) + Math.abs(u.z - v.z) < 0.0001) continue
+      const m = vertices.get(key((u.x + v.x) / 2, (u.z + v.z) / 2))
+      if (!m) continue
+      stitch(u, m, w)
+      stitch(m, v, w)
+      return
+    }
+    if (border) {
+      edge(a, b)
+      edge(b, c)
+      edge(c, a)
+    }
+    emit(a, b, c)
+  }
+  for (const face of faces) stitch(...face)
+  if (border) for (const [a, b] of boundary.values()) border(a, b)
+}

@@ -34,13 +34,33 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/inter/wght.css'
 import { previewEye, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
+import { pedestrianPractice } from './pedestrians'
 import { ruleGuide, type Report, type Frame } from './sim'
 import { cloud, listDrives, loadFrames, type HistoryEntry } from './cloud'
 import { historyLimit } from './replayCodec'
 import { PendingDrives, type SaveStatus } from './pendingDrives'
 import './style.css'
-const Approach = React.lazy(() => import('./Approach'))
-const DriveScreen = React.lazy(() => import('./DriveScreen'))
+// React.lazy caches a rejected import. Keep setup and history reachable and
+// offer a fresh document so a stale deployment can load its new chunk URLs.
+function ScreenUnavailable({ c, exit }: { c: Config; exit?: () => void }) {
+  return (
+    <div role="alert" className="screenUnavailable">
+      <p>
+        {c.zh
+          ? '未能載入畫面。請檢查網絡連線後重新載入。'
+          : 'Could not load this view. Check your connection and reload.'}
+      </p>
+      <button className="cta" onClick={() => location.reload()}>
+        {c.zh ? '重新載入' : 'Reload page'}
+      </button>
+      {exit && <button onClick={exit}>{c.zh ? '返回' : 'Back'}</button>}
+    </div>
+  )
+}
+const Approach = React.lazy(() => import('./Approach').catch(() => ({ default: ScreenUnavailable })))
+const DriveScreen = React.lazy(() =>
+  import('./DriveScreen').catch(() => ({ default: ScreenUnavailable })),
+)
 export const clock = (t: number) =>
   Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 function getSaved<T>(name: string, fallback: T): T {
@@ -49,6 +69,34 @@ function getSaved<T>(name: string, fallback: T): T {
   } catch {
     return fallback
   }
+}
+function guestHistory(): Report[] {
+  const rows = getSaved<unknown>('history', [])
+  if (!Array.isArray(rows)) return []
+  return rows.filter(
+    (row) =>
+      Number.isFinite(row?.when) &&
+      Number.isFinite(row.time) &&
+      Number.isFinite(row.metres) &&
+      typeof row.c?.van === 'boolean' &&
+      typeof row.c.manual === 'boolean' &&
+      modes.includes(row.c.mode) &&
+      Array.isArray(row.events) &&
+      row.events.every(
+        (event: Report['events'][number]) =>
+          Number.isFinite(event?.time) &&
+          typeof event.text === 'string' &&
+          typeof event.street === 'string' &&
+          typeof event.grade === 'string' &&
+          (event.fix == null || typeof event.fix === 'string'),
+      ),
+  )
+}
+// Serialize the read/merge/write and replay eviction across same-origin tabs.
+// On older browsers the history read and write still run without an await.
+async function withGuestHistory(task: () => Promise<void>) {
+  if (navigator.locks) await navigator.locks.request('hodgson-guest-history', task)
+  else await task()
 }
 function save(name: string, v: unknown) {
   try {
@@ -84,17 +132,7 @@ async function replayStore(key: number, frames?: Frame[], remove = false) {
     tx.onabort = () => reject(tx.error)
   })
 }
-export function RouteMap({
-  c,
-  p,
-  zoom = false,
-  sample,
-}: {
-  c: Config
-  p?: Pose
-  zoom?: boolean
-  sample?: Pose
-}) {
+export function RouteMap({ c, p, sample }: { c: Config; p?: Pose; sample?: Pose }) {
   const r = route(c),
     pts = r.segs,
     all = pts.map((k) => [k.x, k.z])
@@ -102,16 +140,11 @@ export function RouteMap({
     ys = pts.map((k) => k.z)
   const x = (Math.min(...xs) + Math.max(...xs)) / 2,
     z = (Math.min(...ys) + Math.max(...ys)) / 2
-  const w = zoom
-    ? 220
-    : Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.22
+  const w = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.22
   const scale = w / 190
   const line = (a: number[][]) => a.map(([x, y]) => [x, -y].join(',')).join(' ')
   return (
-    <svg
-      className="map"
-      viewBox={[(zoom ? p!.x : x) - w / 2, -(zoom ? p!.z : z) - w / 2, w, w].join(' ')}
-    >
+    <svg className="map" viewBox={[x - w / 2, -z - w / 2, w, w].join(' ')}>
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {r.links.map((l, i) => (
           <polyline key={i} stroke="#799ab9" strokeWidth={3 * scale} points={line(l.points)} />
@@ -119,10 +152,9 @@ export function RouteMap({
         <polyline stroke="#090e15" strokeWidth={8 * scale} points={line(all)} />
         <polyline stroke="#ffcc39" strokeWidth={4 * scale} points={line(all)} />
       </g>
-      {!zoom &&
-        r.legs.map((l, i) => (
-          <circle key={i} cx={l.points[0][0]} cy={-l.points[0][1]} r={scale * 3} fill="#fff" />
-        ))}
+      {r.legs.map((l, i) => (
+        <circle key={i} cx={l.points[0][0]} cy={-l.points[0][1]} r={scale * 3} fill="#fff" />
+      ))}
       <circle
         cx={pts[0].x}
         cy={-pts[0].z}
@@ -191,21 +223,43 @@ export function ElevationMap({
         [1560, 'Link Road → Caroline Hill Road', '連道 → 加路連山道', 0, 1544],
         [488, 'Leighton Road · signal fork', '禮頓道 · 燈位分岔口', 0, 484],
         [1567, 'Link Road · works entrance', '連道 · 地盤入口', 0, 1544],
+        [175, '88 Caroline Hill Road', '加路連山道88號', 0.65],
+        [512, 'Lee Gardens · Hoi Ping Road', '利園 · 開平道'],
+        [676, 'Leighton Centre · tram junction', '禮頓中心 · 電車路口', 0.26],
+        [1032, 'Wong Nai Chung Road · The Leighton Hill', '黃泥涌道 · 禮頓山', -0.38],
         [623, 'Leighton Road crossing', '禮頓道過路處'],
         [1284, 'St Margaret’s Church', '聖瑪加利大堂', -0.44],
         [1318, 'Broadwood Road hillside', '樂活道斜坡', 0.18],
-        [1980, 'Hong Kong Stadium', '香港大球場'],
-        [2064, 'Stadium Path · road end', '大球場徑 · 路盡頭', 0, 2036],
+        [1195, 'Uphill left · Broadwood Road', '上斜左轉 · 樂活道', 0, 1166],
+        [1380, 'Broadwood Road → Link Road', '樂活道 → 連道', 0, 1350],
+        [1939, 'Hong Kong Stadium', '香港大球場'],
+        [2023, 'Stadium Path · road end', '大球場徑 · 路盡頭', 0, 1995],
       ]
     : [
         [6, 'Hawthorn Road', '荷塘道'],
         [255, 'Tight left · Blue Pool Road', '急左彎 · 藍塘道', 0, 224],
+        [1642, 'Return right · Holly Road', '回程右轉 · 冬青道', 0, 1610],
         [1771, 'Uphill left · Hawthorn Road', '上斜左轉 · 荷塘道', 0, 1758],
         [1841, '15 Hawthorn Road · test centre', '荷塘道15號 · 駕駛考試中心', -0.17, 1808],
         [1866, 'Test centre · training yard', '駕駛考試中心 · 練習場', 0, 1808],
         [1860, 'Shan Kwong Road entrance', '山光道入口', 0.02, 1808],
+        [298, 'Blue Pool Road · Moulin Court', '藍塘道 · 玫林別墅'],
+        [838, 'Friendship Court shops', '友誼大廈商舖', -0.5],
+        [1385, 'Sing Woo Road · Le Cachet', '成和道 · 嘉逸軒'],
+        [1683, 'Holly Court', '冬青道 · 冬青閣'],
+        [458, 'Blue Pool Road · The Hampton', '藍塘道 · The Hampton', 0.55],
+        [1082, 'Sing Woo Road shops', '成和道商舖', -0.41],
+        [1687, 'Holly Road arcade', '冬青道騎樓', 0.36],
         [933, 'Blue Pool Road crossing', '藍塘道過路處'],
       ]
+  const drill = pedestrianPractice(c.van)
+  locations.push([
+    drill.crossing,
+    'Pedestrian hazard · ' + (c.van ? 'Caroline Hill Road' : 'Blue Pool Road'),
+    '行人危險預判 · ' + (c.van ? '加路連山道' : '藍塘道'),
+    0,
+    drill.start,
+  ])
   for (const control of path.controls) {
     if (control.kind !== 'give' || control.line) continue
     const leg = path.legs.findLastIndex((l) => l.s <= control.s)
@@ -419,13 +473,17 @@ export function ElevationMap({
             className="turnPractice secondary"
             onClick={() => onPractise(practiseFrom)}
           >
-            {!c.van && practiseFrom === 1808
+            {practiseFrom === drill.start
               ? c.zh
-                ? '練習返回考試中心 · 引導模式'
-                : 'Practise the finish · Guided'
-              : c.zh
-                ? '練習此彎位 · 引導模式'
-                : 'Practise this turn · Guided'}{' '}
+                ? '練習留意橫過馬路的行人 · 引導模式'
+                : 'Practise spotting pedestrians · Guided'
+              : !c.van && practiseFrom === 1808
+                ? c.zh
+                  ? '練習返回考試中心 · 引導模式'
+                  : 'Practise the finish · Guided'
+                : c.zh
+                  ? '練習此彎位 · 引導模式'
+                  : 'Practise this turn · Guided'}{' '}
             <ArrowRight size={16} />
           </button>
         )}
@@ -526,6 +584,11 @@ export function Controls({ c, change }: SettingsProps) {
   const [pad, setPad] = useState(false)
   return (
     <>
+      <p className="touchHelp">
+        {zh
+          ? '左手在轉向條上左右滑動，越近兩端轉得越急，放手回正。右手按油門或腳掣，向上滑加力，向下滑減力，放手鬆開。兩手可同時操作。'
+          : 'Slide along the steering bar with your left thumb. The ends turn more sharply. Release to straighten. Hold Gas or Brake with your right thumb and slide up for more pressure or down for less. Release to lift your foot.'}
+      </p>
       <RenderSettings c={c} change={change} />
       <p>
         {zh
@@ -758,15 +821,17 @@ function VideoNotice({ zh }: { zh: boolean }) {
 }
 
 function DisclaimerCheck({
+  retry,
   zh,
   signedIn,
   onConfirm,
 }: {
   zh: boolean
   signedIn: boolean
+  retry: boolean
   onConfirm: () => void
 }) {
-  const [seconds, setSeconds] = useState(readingSeconds)
+  const [seconds, setSeconds] = useState(retry ? 0 : readingSeconds)
   const [checked, setChecked] = useState(false)
   useEffect(() => {
     if (!seconds) return
@@ -816,6 +881,8 @@ function DisclaimerCheck({
 function App() {
   const [c, setC] = useState(() => ({
     ...defaults,
+    manual: false,
+    traffic: 'low' as const,
     zh: /^zh-(?:HK|TW|Hant)(?:-|$)/i.test(navigator.language),
     ...getSaved<Partial<Config>>('prefs', {}),
   }))
@@ -830,15 +897,23 @@ function App() {
     [driving, setDriving] = useState(false),
     [report, setReport] = useState<Report>(),
     [replay, setReplay] = useState<number>()
-  const [localDrives, setHistory] = useState(() =>
-    getSaved<Report[]>('history', []).slice(0, historyLimit),
-  )
+  const [localDrives, setHistory] = useState(() => guestHistory().slice(0, historyLimit))
   useEffect(() => {
-    const previous = getSaved<Report[]>('history', [])
-    if (previous.length > historyLimit && save('history', previous.slice(0, historyLimit))) {
-      for (const item of previous.slice(historyLimit))
-        void replayStore(item.when, undefined, true).catch(() => {})
+    const sync = () => setHistory(guestHistory().slice(0, historyLimit))
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'history' || e.key === null) sync()
     }
+    window.addEventListener('storage', onStorage)
+    if (guestHistory().length > historyLimit)
+      void withGuestHistory(async () => {
+        const previous = guestHistory()
+        if (previous.length > historyLimit && save('history', previous.slice(0, historyLimit))) {
+          sync()
+          for (const item of previous.slice(historyLimit))
+            await replayStore(item.when, undefined, true).catch(() => {})
+        }
+      }).catch(sync)
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
   const [filter, setFilter] = useState(''),
     [warning, setWarning] = useState('')
@@ -1060,8 +1135,10 @@ function App() {
   useEffect(() => {
     if (driving) return () => leaveDisplay.current?.()
   }, [driving])
+  const acknowledged = useRef(false)
   const confirmStart = () => {
     if (!pendingStart) return
+    acknowledged.current = true
     if (pendingStart.retry) change({ ...pendingStart.retry, sound, zh, ...displaySettings })
     setPracticeStart(pendingStart.distance)
     setPendingStart(undefined)
@@ -1088,19 +1165,23 @@ function App() {
   }
   async function saveGuest(data: Report) {
     setGuestSave({ when: data.when, state: 'saving' })
-    const all = [{ ...data, frames: [] }, ...localDrives.filter((h) => h.when !== data.when)]
-    const updated = all.slice(0, historyLimit)
-    const stored = save('history', updated)
-    setHistory(updated)
     let complete = false
     try {
-      await replayStore(data.when, data.frames)
-      complete = stored
-      if (stored)
+      await withGuestHistory(async () => {
+        const others = guestHistory().filter((h) => h.when !== data.when)
+        const all = [{ ...data, frames: [] }, ...others]
+        const updated = all.slice(0, historyLimit)
+        const stored = save('history', updated)
+        setHistory(updated)
+        if (!stored) return
+        // A failed replay write must not strand the evicted replay on retry.
         for (const item of all.slice(historyLimit))
-          void replayStore(item.when, undefined, true).catch(() => {})
+          await replayStore(item.when, undefined, true).catch(() => {})
+        await replayStore(data.when, data.frames)
+        complete = true
+      })
     } catch {
-      // The current report remains playable even if IndexedDB is unavailable.
+      // The current report remains playable even if local storage is unavailable.
     }
     setGuestSave((last) =>
       last?.when === data.when ? { when: data.when, state: complete ? 'local' : 'failed' } : last,
@@ -1696,16 +1777,23 @@ function App() {
       )}
       {pendingStart && (
         <Modal title={T('Before you drive', '開始駕駛前')} close={() => setPendingStart(undefined)}>
-          <DisclaimerCheck zh={zh} signedIn={!!account} onConfirm={confirmStart} />
+          <DisclaimerCheck
+            retry={!!pendingStart.retry && acknowledged.current}
+            zh={zh}
+            signedIn={!!account}
+            onConfirm={confirmStart}
+          />
         </Modal>
       )}
     </main>
   )
 }
+// Local production previews do not serve Vercel's telemetry endpoints.
+const localPreview = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 createRoot(document.getElementById('root')!).render(
   <>
     <App />
-    <Analytics />
-    <SpeedInsights />
+    {!localPreview && <Analytics />}
+    {!localPreview && <SpeedInsights />}
   </>,
 )

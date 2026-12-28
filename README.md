@@ -9,6 +9,24 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 
 ## Gameplay
 
+[![A delivery scooter overtakes on the right, followed by a before-and-after view of Leighton Road](docs/preview/four-drives.webp)](docs/preview/four-drives.mp4?raw=true)
+
+**[Watch the four-drive montage](docs/preview/four-drives.mp4?raw=true)** · 1:11 · 720p · MP4 · 34 MB
+
+Compare the streets and cockpits before and after the Unity overhaul across two 1A private car drives and two 2A light goods drives. At **0:26**, watch the scooters overtake from above and from the driver’s seat.
+
+The [driver’s seat](docs/preview/cockpit.jpg) is on the right. Press **Q** for the [left mirror](docs/preview/left-mirror.jpg), **E** for the [right mirror](docs/preview/right-mirror.jpg) or **X** for the [centre mirror](docs/preview/rear-mirror.jpg). The door mirrors stay to either side as you glance towards them. A quick glance up shows the centre mirror with the road still in view. Hold the key to keep looking.
+
+During a [blind-spot check](docs/preview/shoulder-van.png), the camera turns independently of the dashboard. The wheel and gauge needles respond to the vehicle. Enable reduced motion on your device to disable road vibration, cornering lean and brake dive.
+
+The [driving guide](docs/driving.md#finding-the-return-turn) explains the two return turns. Preview the [Broadwood Road junction](docs/preview/broadwood-link.jpg) and the [practice yard](docs/preview/parking.jpg). In **Route & parking → Street landmarks**, explore [Lee Gardens](docs/preview/lee-gardens.jpg) on the light-goods route or [Moulin Court](docs/preview/moulin-court.jpg) on the [private-car loop](docs/private-streets.md).
+
+On a phone, turn to landscape. See the [automatic](docs/preview/mobile-auto.png) and [manual](docs/preview/mobile-manual.png) controls. Steer with your left thumb and slide up on the accelerator or brake with your right thumb. Tap a mirror or blind-spot button for a quick check or hold to keep looking.
+
+### Earlier gameplay recordings
+
+The following clips and route screenshots show the previous cockpit and streets.
+
 [![Hodgson gameplay showing a blind-spot check, a look around the Leighton Road junction and a mirror check beside the tram tracks](docs/preview/hodgson.webp)](docs/preview/hodgson.mp4)
 
 **[Watch the 10-second montage](docs/preview/hodgson.mp4)** · 720p · 24 fps · Silent
@@ -17,15 +35,21 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 - [Leighton Road — looking around the Percival Street junction](docs/preview/percival.mp4)
 - [Wong Nai Chung Road — left mirror check beside the tram tracks](docs/preview/wong-nai-chung.mp4)
 
-[Stadium Path preview](docs/preview/stadium-path.mp4) · [Setup](docs/preview/setup.jpg) · [Cockpit](docs/preview/cockpit.jpg) · [Blue Pool Road](docs/blue-pool-approach.webp) · [Wong Nai Chung Road](docs/wong-nai-chung-tramway.webp)
+[Stadium Path preview](docs/preview/stadium-path.mp4) · [Setup](docs/preview/setup.jpg) · [Blue Pool Road](docs/blue-pool-approach.webp) · [Wong Nai Chung Road](docs/wong-nai-chung-tramway.webp)
 
 ## Start driving
 
-Choose **Guided practice** for prompts, **Free practice** for retries or **Mock test** for a simulated assessment. Pick low, medium or high traffic. Open **Route & parking** to preview the streets or practise parking and three-point turns.
+New players start in **Guided practice** with automatic transmission and low traffic. The simulator remembers your selections. Choose **Free practice** for retries or **Mock test** for a simulated assessment. Open **Route & parking** to preview the streets or practise parking and three-point turns.
+
+Before moving off, check the right mirror with **E**, check the right blind spot with **Shift + E** and signal with **C** in any order. Let each glance finish before starting the next one. Once all three checks are complete, the guide shows how to move off. If you wait too long, it tells you which check to repeat.
 
 Use **W / S** to accelerate or brake, **A / D** to steer and **Space** for the handbrake. Signal with **Z / C** and cancel with **V**. Drag the windscreen to look around or hold **Page Up** to see a [nearby traffic light](docs/broadwood-signal.webp).
 
 Press **Esc** to pause or end the drive. Guest reports and replays stay in your browser. See the [driving guide](docs/driving.md) for manual gears, touch controls and gamepads.
+
+For a short exercise, open **Route & parking → Street landmarks → Pedestrian hazard** and choose **Practise spotting pedestrians · Guided**. [See how to retry or return to your road checkpoint](docs/driving.md#practise-spotting-pedestrians).
+
+If the graphics stop, choose **Retry** to restore the view, then **Resume drive**. You can replay the most recently loaded route offline in the same tab. Reloading the page or switching routes may require a connection.
 
 > **For familiarisation only.** Hodgson is unofficial and cannot replace professional driving lessons. The techniques shown may differ from your instructor’s teaching, and the scoring criteria may differ from those your examiner applies. A simulated score cannot predict or guarantee a pass.
 >
@@ -42,6 +66,8 @@ npm run dev
 
 Open the address printed by Vite, usually [localhost:5173](http://localhost:5173). Run `npm test` for the simulation tests and `npm run build` to create the deployable `dist/` folder. See [Unity Web build and verification](unity-project/README.md) when changing the player.
 
+The [chaos test report](docs/playtest.md) includes the traffic sweeps, browser interruptions and commands for reproducing them.
+
 ## Deployment
 
 See the [build and deployment guide](DEPLOYMENT.md) for testing, publishing, troubleshooting and rollback.
@@ -54,7 +80,7 @@ Connect the repository with `main` as the production branch and the repository r
 
 ## APIs and data sources
 
-Hodgson bundles its map data with the app. The [import scripts](scripts/) use [Hong Kong’s CSDI APIs](https://portal.csdi.gov.hk/csdi-webpage/apilist) and government datasets to build the streets. Traffic and pedestrians are simulated locally.
+Hodgson bundles its map data with the app. The [import scripts](scripts/) use [Hong Kong’s CSDI APIs](https://portal.csdi.gov.hk/csdi-webpage/apilist) and government datasets to build the streets. Traffic and pedestrians are simulated locally. See [checking buildings and road paint in Street View](docs/map-review.md) and [how the models are made](ARTWORK.md#driving-scene).
 
 <details>
 <summary>Route, driving and map references</summary>
@@ -89,4 +115,4 @@ Guests keep 10 reports with full replays on this device until replaced or site d
 
 With [Google sign-in configured](DEPLOYMENT.md#optional-google-login-and-cloud-history), cloud history retains the latest 10 reports for up to 15 days and the latest 3 replays for up to 7 days. Each limit applies across both routes. Save a video before the replay expires or a new drive replaces it.
 
-Open a report, select **Replay**, move to the desired start time and choose **Record clip**. Keep the tab visible and choose **Stop & save** or let the replay finish. Supported browsers download a silent WebM or MP4 of the main camera in real time. The dashboard, mirrors and controls are excluded.
+Open a report, select **Replay**, move to the desired start time and choose **Record clip**. Keep the tab visible and choose **Stop & save** or let the replay finish. Supported browsers download a silent WebM or MP4 of the main camera in real time. Cockpit recordings include the dashboard and mounted mirrors. The on-screen controls and separate parking camera are excluded.

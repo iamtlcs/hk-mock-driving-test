@@ -21,46 +21,43 @@
   z-index: 30;
   background: #0d1119;
   text-align: center;
-  padding: 15%;
+  align-content: center;
+  gap: 20px;
+  padding: 20px;
 }
-.mirror {
+.loadActions {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.loadActions button {
+  min-width: 100px;
+  min-height: 46px;
+  justify-content: center;
+}
+.parkingCamera {
+  display: none;
+  pointer-events: none;
   position: absolute;
-  background: #222;
-  border-radius: 15% 25% 24% 20%;
-  border: 7px solid #171a20;
-  width: 16%;
-  height: 16%;
-  bottom: 29%;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(37vw, 61dvh);
+  aspect-ratio: 1.9;
+  border-radius: 14px;
   overflow: hidden;
+  background: #171a20;
+  border: 5px solid #171a20;
   box-shadow: 0 5px 8px #0006;
-  transition:
-    width 0.16s,
-    height 0.2s,
-    top 0.2s,
-    left 0.2s,
-    border-radius 0.2s;
-  pointer-events: auto;
-  touch-action: none;
 }
-.mirror canvas {
+.reverse:not(.overhead):not(.looking) .parkingCamera {
+  display: block;
+}
+.parkingCamera canvas {
   width: 100%;
   height: 100%;
 }
-.mleft {
-  left: 0;
-}
-.mright {
-  right: 0;
-  border-radius: 25% 15% 20% 24%;
-}
-.mback {
-  top: 2%;
-  left: 38%;
-  width: 24%;
-  height: 11.7%;
-  border-radius: 14px;
-}
-.mirror small,
+.parkingCamera small,
 .mini small {
   position: absolute;
   bottom: 0;
@@ -69,24 +66,7 @@
   padding: 4px 9px;
   font-size: 11px;
 }
-.mleft canvas,
-.mright canvas {
-  object-fit: cover;
-}
-.left .mleft,
-.right .mright,
-.back .mback,
-.reverse .mback {
-  width: 38%;
-  height: 31%;
-  border-radius: 14px;
-}
-.back .mback,
-.reverse .mback {
-  top: 14%;
-  left: 31%;
-}
-.reverse .mback:after {
+.parkingCamera:after {
   content: '';
   position: absolute;
   bottom: 6%;
@@ -96,75 +76,6 @@
   border: 3px solid #efcc39;
   border-top: none;
   transform: perspective(80px) rotateX(28deg);
-}
-.cockpit {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.post {
-  position: absolute;
-  bottom: 10%;
-  height: 100%;
-  width: 5%;
-  background: linear-gradient(90deg, #090c12, #282d37 57%, #3b4046);
-  box-shadow: 2px 0 #151a20;
-  transform-origin: bottom;
-  pointer-events: none;
-}
-.post.l {
-  left: -6%;
-  transform: rotate(12deg);
-}
-.post.r {
-  right: -6%;
-  transform: rotate(-12deg) scaleX(-1);
-}
-.dash {
-  pointer-events: none;
-  position: absolute;
-  bottom: -12%;
-  left: -18%;
-  width: 122%;
-  height: 61%;
-  background: url(/scene/dash.webp) center bottom / 100% 100% no-repeat;
-  mask-image: linear-gradient(to right, transparent, black 14%, black 96%, transparent);
-}
-.wheel {
-  pointer-events: none;
-  position: absolute;
-  border-radius: 50%;
-  left: 34%;
-  width: 32vw;
-  height: 32vw;
-  top: 71%;
-  background: radial-gradient(circle, #141921 31%, transparent 32%);
-  border: clamp(15px, 2.4vw, 46px) solid #1a1b1e;
-  outline: 1px dashed #90877985;
-  outline-offset: -2.1vw;
-  box-shadow:
-    0 -3px 0 #595b5e,
-    inset 0 0 0 4px #373c47,
-    0 5px 14px #0008;
-}
-.wheel i {
-  position: absolute;
-  left: -4%;
-  top: 44%;
-  height: 20%;
-  width: 108%;
-  background: #30343d;
-  border: 4px solid #101620;
-  border-radius: 22%;
-}
-.wheel b {
-  position: absolute;
-  display: grid;
-  place-content: center;
-  background: #1d2128;
-  inset: 28%;
-  border-radius: 40%;
-  font-style: normal;
 }
 .driveNav,
 .tools,
@@ -241,12 +152,10 @@
   text-align: center;
 }
 .lookText {
-  top: 19%;
-  bottom: auto;
+  bottom: 18%;
 }
-.back .lookText,
-.reverse .lookText {
-  top: 47%;
+.cab.looking .guide {
+  display: none;
 }
 .guide {
   border-bottom: 2px solid #ffcc39;
@@ -265,7 +174,7 @@
 }
 .gearbox button,
 .dashControls button,
-.touch button {
+.touch > button {
   border-radius: 8px;
   font-size: 14px;
   padding: 12px;
@@ -337,48 +246,112 @@
   pointer-events: none;
 }
 .touch {
-  display: none;
+  display: contents;
 }
-.overhead .mirror,
-.overhead .cockpit {
+.touch > button,
+.blindCheck {
   display: none;
 }
 @media (pointer: coarse), (max-width: 900px) {
   .cab {
-    --pedal-height: clamp(52px, 15dvh, 68px);
-    --control-bottom: calc(var(--pedal-height) + 12px);
+    --pedal-height: clamp(60px, 16dvh, 76px);
+    --foot: max(5px, env(safe-area-inset-bottom));
+    --control-bottom: calc(var(--foot) + var(--pedal-height) + 6px);
     --check-bottom: max(calc(var(--control-bottom) + 56px), 29dvh);
-    --gear-size: clamp(32px, 5.3vw, 48px);
     --edge-left: max(8px, env(safe-area-inset-left));
     --edge-right: max(8px, env(safe-area-inset-right));
   }
   .touch {
     display: flex;
-    gap: 7px;
+    align-items: end;
+    gap: clamp(4px, 0.8vw, 10px);
     position: absolute;
-    bottom: 5px;
-    width: 100%;
-    padding: 0 var(--edge-right) 0 var(--edge-left);
+    bottom: var(--foot);
+    left: var(--edge-left);
+    right: var(--edge-right);
+    pointer-events: none;
   }
-  .touch div {
+  .touch > button,
+  .touch .speed {
+    pointer-events: auto;
+    border: 1px solid #ffffff32;
+  }
+  .touch > button {
+    display: flex;
+    background: #192131f2;
+    min-width: 50px;
+    width: clamp(56px, 9vw, 88px);
+    height: var(--pedal-height);
+    font-size: clamp(13px, 1.9vw, 17px);
+    padding: 4px;
+    white-space: nowrap;
+    order: 1;
+    border-radius: 13px;
+    font-weight: 600;
+  }
+  .touch > .steering {
+    order: -1;
+    width: clamp(148px, 29vw, 286px);
+    min-width: 120px;
+    gap: 4px;
+    padding: 0 10px;
+    color: #bcd7ee;
+  }
+  .steering svg {
+    font-size: 18px;
+  }
+  .steeringTrack {
     flex: 1;
+    position: relative;
+    height: 6px;
+    border-radius: 5px;
+    background: #7895ad62;
   }
-  .touch button {
-    background: #242a38e8;
-    min-width: clamp(66px, 10vw, 100px);
-    min-height: var(--pedal-height);
-    font-size: clamp(15px, 2vw, 18px);
-    padding: 8px;
+  .steeringTrack::after,
+  .steeringTrack i {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    height: 30px;
+    width: 2px;
+    background: #bcd7ee;
+    border-radius: 8px;
   }
-  .touch svg {
-    font-size: 22px;
+  .steeringTrack i {
+    z-index: 1;
+    width: 22px;
+    height: 22px;
+    background: #62c8ff;
+    border: 3px solid white;
+    box-shadow: 0 2px 6px #0005;
+  }
+  .touch > .pedal {
+    width: clamp(66px, 11vw, 108px);
+    position: relative;
+    overflow: hidden;
+    --pedal-color: #34d399;
+    border-bottom: 4px solid var(--pedal-color);
+  }
+  .pedal.brake {
+    --pedal-color: #ff8171;
+  }
+  .pedal i {
+    position: absolute;
+    inset: auto 0 0;
+    background: var(--pedal-color);
+    opacity: 0.52;
+  }
+  .pedal span {
+    position: relative;
+    text-shadow: 0 1px 3px #000;
   }
   .dashControls {
     left: var(--edge-left);
   }
   .gearbox {
     right: var(--edge-right);
-    border: 1px solid #ffffff24;
   }
   .dashControls,
   .gearbox {
@@ -393,32 +366,60 @@
     min-height: 44px;
     font-size: 16px;
   }
-  /* Reserve space for up to eight manual gears beside the instruments. */
   .gearbox:has(:nth-child(7)) button {
-    min-width: var(--gear-size);
-  }
-  .gearbox:has(:nth-child(7)) ~ .speed {
-    left: min(50%, calc(100% - var(--edge-right) - 8 * var(--gear-size) - 107px));
+    min-width: clamp(32px, 5.3vw, 48px);
   }
   .speed > button {
+    grid-area: 1 / 1 / 3 / 2;
     min-width: 40px;
     min-height: 40px;
   }
   .speed {
-    bottom: var(--control-bottom);
-    font-size: 17px;
-    gap: 5px;
-    width: 145px;
-    padding: 3px;
+    position: relative;
+    inset: auto;
+    transform: none;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 40px auto auto auto;
+    grid-template-rows: 24px 16px;
+    font-size: 16px;
+    gap: 0 4px;
+    width: 138px;
+    padding: 2px;
+    align-self: center;
+    flex-shrink: 0;
   }
   .speed strong {
-    font-size: 22px;
+    font-size: 21px;
   }
   .speed p {
+    grid-column: 2 / -1;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .speed .clutchMeter {
+    grid-column: 1 / -1;
     font-size: 10px;
   }
+  .speed .clutchLabel {
+    display: none;
+  }
+  .speed:has(.restartEngine) {
+    grid-template-rows: 40px;
+  }
+  .speed:has(.restartEngine) > button {
+    grid-row: 1;
+  }
+  .speed:has(.restartEngine) > :is(strong, small, b) {
+    display: none;
+  }
+  .restartEngine {
+    min-height: 40px;
+    white-space: normal;
+    font-size: 13px;
+  }
   .driveNav {
-    left: 8px;
+    left: var(--edge-left);
     top: 8px;
     padding: 8px;
     gap: 6px;
@@ -435,7 +436,7 @@
   }
   .tools {
     top: 8px;
-    right: 8px;
+    right: var(--edge-right);
     padding: 2px;
   }
   .tools .icon {
@@ -456,61 +457,19 @@
     pointer-events: none;
     text-wrap: balance;
     max-width: 55%;
-    bottom: max(150px, 34%);
+    bottom: calc(var(--check-bottom) + 4px);
     padding: 7px;
   }
-  .mirror {
-    border-width: 4px;
-  }
-  .mleft,
-  .mright {
-    bottom: calc(var(--check-bottom) + 48px);
-    height: clamp(44px, 16dvh, 90px);
-  }
-  .touch button:active {
+  .touch > button:not(.pedal):active {
     background: #0656a6;
   }
 }
 @media (max-width: 650px) {
-  .speed {
-    width: 128px;
-    gap: 2px;
-  }
-  .gearbox:has(:nth-child(7)) ~ .speed {
-    left: min(50%, calc(100% - var(--edge-right) - 8 * var(--gear-size) - 92px));
-  }
-  .gearbox {
-    right: 4px;
-  }
-  .dashControls {
-    left: 4px;
-  }
-  .mback {
-    top: 92px;
-    left: 30%;
-    width: 40%;
-    height: 9%;
+  .tools .icon {
+    width: 36px;
   }
   .driveNav {
-    max-width: 52%;
-  }
-  .guide {
-    bottom: max(196px, 26%);
-    max-width: 88%;
-  }
-  .mini {
-    top: 190px;
-  }
-  .mleft,
-  .mright {
-    width: 24%;
-    height: 10%;
-  }
-  .touch button {
-    font-size: 14px;
-  }
-  .dashControls button {
-    gap: 2px;
+    max-width: 34%;
   }
   .playbar {
     gap: 7px;
@@ -562,14 +521,6 @@
   border: 1px solid #7d4f16;
 }
 @media (max-width: 650px) {
-  .touch {
-    gap: 3px;
-    padding: 0 4px;
-  }
-  .touch button {
-    padding: 5px;
-    min-width: 60px;
-  }
   .gearbox,
   .dashControls {
     gap: 1px;
@@ -581,23 +532,9 @@
   }
 }
 @media (orientation: portrait) {
-  .post.l {
-    transform: rotate(5deg);
-  }
-  .post.r {
-    transform: rotate(-5deg) scaleX(-1);
-  }
-  .left .mleft,
-  .right .mright {
-    width: 46%;
-    height: 16%;
-  }
-  .back .mback,
-  .reverse .mback {
+  .reverse .parkingCamera {
     top: 13%;
-    left: 19%;
     width: 62%;
-    height: 16%;
   }
   .cab.back .mini,
   .cab.reverse .mini {
@@ -631,31 +568,53 @@
 }
 
 .checkButtons {
-  display: none;
+  display: flex;
+  position: absolute;
+  bottom: var(--check-bottom, 26%);
+  gap: 4px;
+}
+.checkButtons.left {
+  left: var(--edge-left, 24px);
+}
+.checkButtons.right {
+  right: var(--edge-right, 24px);
+  flex-direction: row-reverse;
+}
+.checkButtons button,
+.rearCheck {
+  background: #101724e8;
+  color: white;
+  font-size: 13px;
+  padding: 8px 12px;
+  min-height: 40px;
+  border: 1px solid #ffffff27;
+  border-radius: 10px;
+  gap: 7px;
+}
+.cab kbd {
+  border: 1px solid #ffffff52;
+  color: #e4ecf8;
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+.cab.left .left .wingCheck,
+.cab.right .right .wingCheck,
+.cab.back .rearCheck,
+.checkButtons button:active,
+.rearCheck:active {
+  background: #0656a6;
 }
 @media (pointer: coarse), (max-width: 900px) {
-  .checkButtons {
+  .checkButtons button,
+  .rearCheck {
     display: flex;
-    position: absolute;
-    bottom: var(--check-bottom);
-    gap: 4px;
-  }
-  .checkButtons.left {
-    left: 8px;
-  }
-  .checkButtons.right {
-    right: 8px;
-  }
-  .checkButtons button {
-    background: #242a38ed;
-    color: white;
-    font-size: 14px;
-    padding: 8px 12px;
     min-height: 44px;
-    border-radius: 8px;
+    font-size: clamp(12px, 1.9vw, 14px);
+    padding: 6px 8px;
   }
-  .checkButtons button:active {
-    background: #0656a6;
+  .rearCheck {
+    max-width: 58px;
+    min-width: 44px;
   }
 }
 
@@ -701,9 +660,111 @@
   .checkButtons.right {
     right: var(--edge-right);
   }
+  .lookText {
+    font-size: 12px;
+    padding: 5px 9px;
+    pointer-events: none;
+  }
   .mini:not(.yardMap) {
     top: 62px;
     right: 18%;
     width: clamp(68px, 10vw, 92px);
+  }
+}
+
+/* Keep the horizon visible on short landscape phones. */
+@media (orientation: landscape) and (max-height: 395px) and (min-width: 560px) {
+  .guide {
+    left: calc(var(--edge-left) + 154px);
+    transform: none;
+    bottom: var(--control-bottom);
+    max-width: calc(53vw - var(--edge-left) - var(--edge-right) - 187px);
+    font-size: 11px;
+    line-height: 1.2;
+    padding: 5px;
+  }
+}
+@media (orientation: landscape) and (max-height: 395px) and (min-width: 560px) and (max-width: 650px) {
+  .guide {
+    left: calc(var(--edge-left) + 128px);
+    max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 426px);
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .cab:has(.yardMap) .gearbox button {
+    min-width: 44px;
+  }
+}
+@media (orientation: landscape) and (max-height: 395px) and (min-width: 560px) {
+  .cab:has(.yardMap) .guide {
+    max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 365px);
+  }
+}
+
+/* Leave the Unity wheel and needles clear from the driving position. */
+@media (min-width: 901px) and (pointer: fine) {
+  .speed {
+    left: max(31%, 340px);
+    width: 204px;
+    font-size: 18px;
+    column-gap: 9px;
+  }
+  .speed strong {
+    font-size: 32px;
+  }
+  .guide {
+    top: 8px;
+    bottom: auto;
+    max-width: 31%;
+    padding: 8px 12px;
+    font-size: 13px;
+    pointer-events: none;
+  }
+}
+
+.driveNav .turnDetail {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: #ffdc78;
+}
+.offRoute .direction {
+  background: #a4421d;
+}
+/* Keep reverse guidance clear of the enlarged parking camera. */
+@media (min-width: 901px) and (pointer: fine) {
+  .cab.reverse .guide {
+    top: calc(14% + min(19.48vw, 32.11dvh) + 22px);
+  }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .driveNav .turnDetail {
+    font-size: 10px;
+  }
+  .cab.reverse:has(.yardMap) .parkingCamera {
+    left: 45%;
+    top: max(64px, 14%);
+    width: min(31vw, 56dvh);
+  }
+  .cab.right .mini {
+    visibility: hidden;
+  }
+  .cab .mini.yardMap {
+    right: 18%;
+    top: 58px;
+    width: clamp(108px, 16vw, 155px);
+  }
+}
+.yardMap small {
+  width: 100%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #ffdc78;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .yardMap small {
+    padding: 1px;
+    font-size: 9px;
   }
 }

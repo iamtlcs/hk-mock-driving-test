@@ -1,17 +1,18 @@
-import type { Batch, XYZ } from './scene'
-import { forward, lateral, move, type P, type Path, type Pose } from './world'
+import type { Batch, XYZ } from './surveyBake'
+import { forward, lateral, linkBoxPoint, move, type P, type Path, type Pose } from './world'
 
 // The straight section of the two iB1000 CartoTransLine TW rails.
 // Keep the track datum independent of the lane shift at the bus stop.
 const track = { x: -137.79, z: 1240, a: Math.atan2(105.11, -234.67) }
 const door = { x: 27, z: 1023.1, a: 1.34 }
 
-// The textured models include buildings but no ground between them.
-// Keep the automatic tree scatter out of the two paved approaches.
+// Keep the paved approaches between the survey footprints clear.
+
 export function onForecourt(p: P) {
   const along = forward(track, p),
     across = lateral(track, p)
   return (
+    (p.x > 84 && p.x < 106 && p.z > 1093 && p.z < 1119) ||
     (along > 137 && along < 225 && across > 4 && across < 23) ||
     (forward(door, p) > -22 && forward(door, p) < 2 && Math.abs(lateral(door, p)) < 7)
   )
@@ -210,5 +211,186 @@ export function broadwood(
       4.8,
     )
     if ((s - 1325) % 6 === 0) plant(path.at(s, -11.5), 12 + (s % 4), true)
+  }
+
+  // Link Road at the crest. The former survey stops at the tower footprint,
+  // leaving the entrance podium, gates and private drive across empty terrain.
+  const podium = { x: 94, z: 1119, a: -0.53 }
+  const site = batch(podium)
+  // Project the tower wing over its stepped podium.
+  const tower = move(podium, 1.25)
+  site.box(tower, 54, 12, 69, 13, 'c99a78')
+  for (const side of [-1, 1]) {
+    site.box(move(tower, 0, side * 5.94), 54, 0.42, 69, 13.26, 'd5af8c')
+    site.box(move(tower, -6.51, side * 4.26), 54, 1.2, 69, 0.28, 'e2b991')
+  }
+  for (let floor = 0; floor < 22; floor++) {
+    const y = 54 + floor * 3.11
+    for (const x of [-2.32, 0, 2.32])
+      site.box(move(tower, -6.56, x), y + 0.54, 2.05, 2.39, 0.19, '37505b', 34)
+    site.box(move(tower, -6.72), y + 0.29, 7.37, 0.26, 0.57, 'ad7e61')
+    site.box(move(tower, 0, 6.08), y + 0.62, 0.21, 2.24, 9, '455c63', 34)
+  }
+  const facade = move(podium, -8)
+  strip({ x: 86, z: 1109, a: 2.08 }, 20, -5, 5, 0.084, 'ffffff', 43)
+  strip({ x: 89, z: 1115, a: 2.08 }, 16, -1, 3, 0.135, 'b9ab97', 31)
+  site.box(podium, 28, 15, 15, 16, 'b29b82')
+  site.box(podium, 43, 14.5, 11, 15.5, 'd59f79')
+  for (let j = 0; j < 7; j++) {
+    site.box(podium, 43 + j * 1.54, 14.63, 0.34, 15.62, 'e7bc95')
+    site.box(podium, 32 + j * 1.54, 15.06, 0.095, 16.06, '746553')
+  }
+  for (const h of [42, 42.6, 52.8, 53.45]) site.box(podium, h, 15.7, 0.35, 16.7, 'dec4a3')
+  site.box(facade, 31.1, 10, 7, 0.3, '32363a', 34)
+  for (const x of [-5, -2.5, 0, 2.5, 5]) {
+    const pier = move(facade, -0.32, x)
+    site.box(pier, 30, 0.48, 8.8, 0.69, 'ceb99f')
+    site.box(pier, 38, 0.72, 0.36, 0.94, 'e2c8a3')
+  }
+  site.box(move(facade, -1.4), 38.4, 11.4, 0.41, 3.5, '91745b')
+  site.box(move(facade, -3.12), 38.49, 11.6, 0.15, 0.16, 'd4b680')
+
+  // Open ironwork so the approach and the planting remain visible through
+  // the fence. Thin gold rails, diamonds and capped columns frame the entry.
+  function gate(start: Pose, panels: number, stone: string) {
+    const b = batch(start),
+      width = 3
+    for (let i = 0; i <= panels; i++) {
+      const post = move(start, i * width)
+      const y = path.height(post)
+      b.box(post, y - 0.47, 0.54, 3.65, 0.54, stone)
+      b.box(post, y + 3.16, 0.63, 0.16, 0.63, 'efe2c9')
+      b.round(post, y + 3.31, 0.17, 0.12, 0.24, 'fff4db', 'y', 0, 8)
+      if (i === panels) break
+      const mid = move(post, width * 0.5)
+      const level = path.height(mid)
+      b.box(mid, level - 0.5, 0.32, 1.04, width, 'ab9079')
+      for (let k = 1; k < 14; k++)
+        b.box(move(post, (k * width) / 14), level + 0.52, 0.056, 2.3, 0.056, '282c2d')
+      for (const h of [0.56, 0.87, 2.38, 2.79]) b.box(mid, level + h, 0.078, 0.073, width, '23272a')
+      for (const h of [1, 2.24]) b.box(mid, level + h, 0.087, 0.055, width, 'c5a05e')
+      for (const side of [-1, 1]) {
+        const a = vertex(move(mid, side * 0.44), level + 1.62)
+        for (const h of [1.02, 2.24]) {
+          const c = vertex(mid, level + h)
+          b.quad(a, c, [c[0], c[1] + 0.1, c[2]], [a[0], a[1] + 0.1, a[2]], 'e2b75f')
+        }
+      }
+    }
+  }
+  gate({ x: 96, z: 1107, a: 1.04 }, 3, '9c907e')
+  gate({ x: 103.76, z: 1111.55, a: 0.23 }, 4, '9c907e')
+  gate({ x: 120.6, z: 1097, a: 0.31 }, 4, 'eee7d9')
+  // Street View shows the private drive climbing behind the gates. The
+  // surface survey alone would drape asphalt over the whole hillside.
+  const bank = { x: 120.3, z: 1082, a: 0 }
+  const retaining = batch(bank)
+  for (let i = 0; i < 15; i++) {
+    const p = move(bank, i + 0.5)
+    const level = path.height(p)
+    retaining.box(p, level - 0.5, 0.82, 1.74, 1.02, '928f81', 59)
+    retaining.box(p, level + 1.2, 0.91, 0.15, 1.02, 'bfb5a1')
+    retaining.box(move(p, 0, 2), level + 0.9, 3.4, 1.24, 1.06, '50653a', 44)
+    if (i % 4 === 0) plant(move(p, 0, 3), 11 + (i % 3), true)
+  }
+  const ramp = { x: 126.5, z: 1085, a: 0.17 }
+  for (let i = 0; i <= 7; i++) {
+    const p = move(ramp, 4 * i)
+    const top = 42 - i * 0.49
+    retaining.box(p, 29, 0.49, top - 29, 0.52, 'dddbcf')
+    retaining.box(p, top, 0.095, 1.1, 0.095, '484f4d')
+    if (i === 7) break
+    const across = (s: number, d: number, h: number) => vertex(move(p, s, d), top - (0.49 * s) / 4 + h)
+    for (const h of [0, -3.2]) {
+      retaining.quad(across(0, 0, h), across(4, 0, h), across(4, 6, h), across(0, 6, h), 'bebdb2')
+      retaining.quad(
+        across(0, 0, h),
+        across(4, 0, h),
+        across(4, 0, h - 0.34),
+        across(0, 0, h - 0.34),
+        'e4ded0',
+      )
+      retaining.quad(
+        across(0, 6, h - 0.34),
+        across(4, 6, h - 0.34),
+        across(4, 0, h - 0.34),
+        across(0, 0, h - 0.34),
+        '86857b',
+      )
+    }
+    for (const h of [0.42, 0.77, 1.04])
+      retaining.quad(
+        across(0, 0, h),
+        across(4, 0, h),
+        across(4, 0, h + 0.055),
+        across(0, 0, h + 0.055),
+        '444b48',
+      )
+    for (const d of [1.35, 2.6]) plant(move(p, 0, d), 15 + (i % 3), true)
+  }
+  for (const [x, z] of [
+    [94, 1110],
+    [99, 1111],
+    [103, 1115],
+    [101, 1120],
+    [102, 1126],
+    [86, 1098],
+    [88, 1092],
+    [96, 1087],
+  ])
+    plant({ x, z, a: 0.4 }, 12 + (x % 4), true)
+
+  // Pink-and-white car park opposite the tower. Follow its actual angled
+  // edge and close the parapet around a semicircular opening.
+  const carPark = { x: 123, z: 1116.4, a: 0.3 }
+  const garage = batch(carPark)
+  for (let floor = 0; floor < 4; floor++) {
+    const level = 28 + floor * 3.22
+    garage.box(move(carPark, 16, 0.3), level, 1.12, 3.23, 32, 'dcb8ac')
+    garage.box(move(carPark, 16, 0.3), level, 1.26, 0.62, 32, 'e5dfd6')
+    for (let bay = 0; bay < 10; bay++)
+      garage.box(move(carPark, 1.6 + bay * 3.2, -0.32), level + 1.1, 0.17, 0.95, 1.69, '3b4142')
+  }
+  const edge = move(carPark, -0.29, 2.5)
+  garage.box(edge, 28, 5.2, 12.9, 0.6, 'dcbbaf')
+  for (let level = 28; level < 41; level += 3.22) garage.box(edge, level, 5.3, 0.62, 0.7, 'e9e2da')
+  for (const side of [-1, 1]) garage.box(move(edge, 0, side * 2.27), 40.87, 0.66, 2.7, 0.6, 'e9e2da')
+  const arch = (a: number, r: number) =>
+    vertex(move(edge, -0.32, r * Math.cos(a)), 40.9 + r * Math.sin(a))
+  for (let i = 0; i < 20; i++) {
+    const a = (Math.PI * i) / 20,
+      c = (Math.PI * (i + 1)) / 20
+    garage.quad(arch(a, 1.94), arch(c, 1.94), arch(c, 2.23), arch(a, 2.23), '8c8881')
+    const cap = (u: number) => vertex(move(edge, -0.32, 2.23 * Math.cos(u)), 43.57)
+    garage.quad(arch(a, 2.23), arch(c, 2.23), cap(c), cap(a), 'e9e2da')
+  }
+
+  // January 2026 Street View shows a skewed yellow box spanning all three
+  // approaches. Subdivide at metre intervals to follow the crown.
+  function hatch(x: number, z: number, u: number, v: number) {
+    const p = linkBoxPoint(x, z)
+    const endPoint = linkBoxPoint(u, v)
+    const dx = endPoint.x - p.x,
+      dz = endPoint.z - p.z
+    const origin = { ...p, a: Math.atan2(dx, dz) }
+    const len = Math.hypot(dx, dz)
+    const at = (s: number, r: number) => {
+      const q = move(origin, s, r)
+      return vertex(q, path.height(q) + 0.083)
+    }
+    for (let s = 0; s < len; s++) {
+      const end = Math.min(len, s + 1)
+      batch(p).quad(at(s, -0.075), at(s, 0.075), at(end, 0.075), at(end, -0.075), 'd3a53b', 60)
+    }
+  }
+  for (const edge of [0, 12]) {
+    hatch(edge, 0, edge, 12)
+    hatch(0, edge, 12, edge)
+  }
+  for (let k = -9; k <= 9; k += 3) {
+    const lo = Math.max(0, -k),
+      hi = Math.min(12, 12 - k)
+    hatch(lo, lo + k, hi, hi + k)
+    hatch(12 - lo, lo + k, 12 - hi, hi + k)
   }
 }

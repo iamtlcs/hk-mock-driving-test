@@ -69,12 +69,14 @@ try {
     await page.evaluate(async () => !!(await document.fonts.load('bold 14px HK', '駕駛')).length),
   )
   const traffic = page.locator('.trafficChoice')
+  assert.equal(await traffic.locator('[aria-pressed=true]').innerText(), '低')
   await traffic.getByRole('button', { name: '高' }).click()
   await click('EN')
   assert.equal(await traffic.locator('[aria-pressed=true]').innerText(), 'High')
   await traffic.getByRole('button', { name: 'Low' }).click()
   assert.equal(await traffic.locator('[aria-pressed=true]').innerText(), 'Low')
   await traffic.getByRole('button', { name: 'Medium' }).click()
+  await click('Manual')
   const assist = page.getByRole('checkbox', { name: 'Clutch assist' })
   assert.ok(await assist.isChecked())
   await assist.uncheck()
@@ -87,7 +89,7 @@ try {
   const profile = page.getByRole('slider', { name: 'Route elevation' })
   await profile.focus()
   await page.keyboard.press('End')
-  assert.match(await profile.getAttribute('aria-valuetext'), /2092 m/)
+  assert.match(await profile.getAttribute('aria-valuetext'), /2051 m/)
   await click('Next yellow box')
   assert.match(await profile.getAttribute('aria-valuetext'), /402 m/)
   const streetLink = page.locator('.referenceTools a')
@@ -112,6 +114,8 @@ try {
       assert.equal(new URL(href).searchParams.get('heading'), heading)
     }
   }
+  await places.selectOption({ label: 'Pedestrian hazard · Caroline Hill Road' })
+  await page.getByText('Practise spotting pedestrians · Guided').waitFor()
   await places.selectOption('779')
   assert.match(await profile.getAttribute('aria-valuetext'), /Leighton Road · 779 m/)
   await page.locator('.approach button').getByText('Overhead').waitFor()
@@ -121,12 +125,17 @@ try {
   // a single player even after changing camera and preview locations.
   await page.waitForFunction(() => {
     const players = document.querySelectorAll('canvas[id^="hodgson-web-"]')
-    return players.length === 1 && players[0].hodgson?.meshes.size > 0
+    return players.length === 1 && players[0].hodgson?.presented
   })
-  await places.selectOption('1980')
-  assert.match(await profile.getAttribute('aria-valuetext'), /Eastern Hospital Road · 1980 m/)
-  await page.waitForFunction(() =>
-    performance.getEntriesByType('resource').some((r) => r.name.endsWith('/landmarks/street-52.bin')),
+  await places.selectOption('1939')
+  assert.match(await profile.getAttribute('aria-valuetext'), /Eastern Hospital Road · 1939 m/)
+  // Buildings now use in-memory footprint edges. Changing views must never
+  // request a photo atlas or substitute a streamed model for a neighbouring block.
+  assert.equal(
+    await page.evaluate(() =>
+      performance.getEntriesByType('resource').some((r) => r.name.includes('/landmarks/')),
+    ),
+    false,
   )
   await click('Route map')
   await click('Confirm route')
@@ -154,56 +163,48 @@ try {
           .data.some((v) => v > 0),
       ),
     )
-    const left = await page.locator('.mleft').boundingBox()
-    const right = await page.locator('.mright').boundingBox()
-    assert.equal(left.width, right.width)
+    const left = await page.locator('.checkButtons.left .wingCheck').boundingBox()
+    const right = await page.locator('.checkButtons.right .wingCheck').boundingBox()
+    assert.ok(left.width > 40 && right.width > 40)
     assert.equal(left.height, right.height)
     assert.equal(left.y, right.y)
-    const wheel = await page.locator('.wheel').boundingBox()
+    assert.equal(await page.locator('.cockpit,.dash,.wheel').count(), 0)
     const instruments = await page.locator('.speed').boundingBox()
-    assert.ok(Math.abs(wheel.x + wheel.width / 2 - page.viewportSize().width / 2) < 1)
-    assert.ok(Math.abs(wheel.x + wheel.width / 2 - instruments.x - instruments.width / 2) < 2)
+    const signals = await page.locator('.dashControls').boundingBox()
+    assert.ok(instruments.x > signals.x + signals.width)
+    assert.ok(instruments.x + instruments.width < page.viewportSize().width * 0.57)
     assert.equal(await page.getByRole('meter').count(), Number(manual))
-    // All four profiles have a live central view outside reverse.
-    assert.equal(await page.locator('.mback small').innerText(), 'X')
-    await page.waitForFunction(() => {
-      const c = document.querySelector('canvas.back')
-      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
-      return data.some((v, i) => i % 4 !== 3 && v > 0)
-    })
+    assert.equal(await page.locator('.rearCheck kbd').innerText(), 'X')
     if (!car && !manual) {
-      const mirror = page.locator('.mback')
-      const normal = await mirror.boundingBox()
       await page.keyboard.down('x')
-      await page.locator('.cab.back').waitFor()
       await page.getByText('Checking rear-view mirror').waitFor()
       await page.waitForFunction(
-        (width) => document.querySelector('.mback').getBoundingClientRect().width > width * 1.5,
-        normal.width,
+        () => Number(document.querySelector('canvas.front').dataset.yaw) < -0.045,
       )
-      assert.equal(await page.locator('.cockpit').evaluate((c) => getComputedStyle(c).transform), 'none')
       await page.keyboard.up('x')
-      await page.waitForFunction(
-        (width) => document.querySelector('.mback').getBoundingClientRect().width === width,
-        normal.width,
-      )
+      await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
     }
     if (car && !manual) {
       await page.keyboard.press('m')
       await profile.waitFor()
       assert.match(await profile.getAttribute('aria-valuetext'), /Hawthorn Road/)
       await click('Resume')
+      await page.keyboard.press('g')
+      await page.locator('.cab.overhead').waitFor()
+      await page.keyboard.press('Shift+e', { delay: 60 })
+      await page.waitForFunction(() =>
+        document.querySelector('.guide')?.textContent.includes('✓ Blind spot'),
+      )
+      assert.ok(await page.locator('.cab.overhead').isVisible())
+      await page.keyboard.press('g')
+      await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
     }
     await page.keyboard.press('c')
     await page.keyboard.down('e')
     await page.waitForTimeout(550)
-    await page.waitForFunction(
-      () => document.querySelector('.wheel').getBoundingClientRect().right < innerWidth / 2,
-    )
+    await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) > 0.37)
     await page.keyboard.up('e')
-    await page.waitForFunction(
-      () => getComputedStyle(document.querySelector('.cockpit')).transform === 'none',
-    )
+    await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
     await page.keyboard.down('Shift')
     await page.waitForTimeout(450)
     await page.keyboard.press('r')
@@ -222,7 +223,10 @@ try {
     await page.keyboard.press('Escape')
     await click('End drive & view report')
     await click('Retry')
-    await page.getByRole('dialog', { name: 'Before you drive' }).waitFor()
+    const retry = page.getByRole('dialog', { name: 'Before you drive' })
+    await retry.waitFor()
+    assert.ok(await retry.getByRole('checkbox').isEnabled())
+    assert.ok(await retry.locator('button.cta').isDisabled())
     await page.keyboard.press('Escape')
     await click('Replay')
     await page.locator('.playbar').waitFor()
@@ -247,11 +251,34 @@ try {
   assert.ok((await page.locator('.driveNav').innerText()).includes('Practice yard'))
   await page.keyboard.press('Escape')
   await click('Practise left L-parking')
-  await page.getByText('2 · Reverse into the left L-bay').waitFor()
+  await page.getByText('Drive past the bay on your left').waitFor()
   assert.ok((await page.locator('.yardMap svg').boundingBox()).width > 100)
+  assert.match(await page.locator('.yardMap').innerText(), /Stop in .* m/)
+  const approach = await page.locator('.yardMap').innerText()
+  await page.keyboard.press('Shift+r')
+  await page.getByText('Select 1st gear', { exact: true }).waitFor()
+  await page.locator('.reverse .parkingCamera').waitFor()
+  const desktop = page.viewportSize()
+  for (const size of [desktop, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(size)
+    await page.waitForTimeout(250) // camera expansion transition
+    const camera = await page.locator('.parkingCamera').boundingBox()
+    const yard = await page.locator('.yardMap').boundingBox()
+    assert.ok(camera.x + camera.width < yard.x, 'parking camera should leave the yard visible')
+    assert.equal(await page.locator('.yardMap').innerText(), approach)
+    assert.equal(await page.locator('.yardMap polyline').getAttribute('stroke-dasharray'), null)
+    if (size.width <= 844) {
+      const gears = page.locator('.gearbox button')
+      assert.equal(await gears.count(), 4)
+      assert.ok((await gears.first().boundingBox()).width >= 44)
+      const guide = await page.locator('.guide').boundingBox()
+      assert.ok(guide.x + guide.width < (await page.locator('.gearbox').boundingBox()).x)
+    }
+  }
+  await page.setViewportSize(desktop)
   await page.keyboard.press('Escape')
   await click('Restart three-point turn')
-  await page.getByText('1 · Three-point turn beyond the dashed line').waitFor()
+  await page.getByText('Drive straight past the dashed line').waitFor()
   await page.keyboard.press('Escape')
   await page.getByText('Skip to road', { exact: false }).click()
   await page.getByText('Turn left onto Caroline Hill Road').waitFor()
