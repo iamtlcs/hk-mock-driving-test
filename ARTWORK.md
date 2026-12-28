@@ -10,7 +10,18 @@ The transparent sheet was sliced into three WebP assets. Vehicle selection displ
 
 # Driving scene
 
-Use simple silhouettes, chamfered edges and solid colours. The cabin and vehicles share charcoal trim, blue-grey glass and pale instrument markings. Reserve strong saturated colours for lamps, signs, paint and transport liveries. The windows and entrances of nearby buildings have depth. More distant blocks use procedural bays. Trees use clustered crowns and solid trunks. The bilingual atlas supplies lettering and traffic symbols.
+Use simple silhouettes, chamfered edges and solid colours. The cabin and vehicles share charcoal trim, blue-grey glass and pale instrument markings. Reserve strong saturated colours for lamps, signs, paint and transport liveries. The windows and entrances of nearby buildings have depth. More distant blocks use procedural bays. Trees have tapered branches, uneven crowns and small openings between sprays of leaves. The bilingual atlas supplies lettering and traffic symbols.
+
+## Roadside trees
+
+[Planting.cs](unity-project/Assets/Planting.cs) builds the trees inside each Unity street mesh. Each tree’s location determines its shape, lean and colour so it stays the same when the cell reloads. Roadside trees have secondary forks and small outer clusters. Distant woodland uses fewer branches. The [street shader](unity-project/Assets/Shaders/Resources/Street.shader) applies a repeating [leaf mask](scripts/foliage.mjs) to the crown and its shadow. Running `npm run build:unity` regenerates the mask and builds the player.
+
+The street compiler reserves half the width of each planting envelope for the crown when checking signal visibility. It [samples the finished terrain](src/hills.ts) around each trunk to bury the base on slopes.
+
+| Route and preview distance | Previous trees | Updated trees |
+| --- | --- | --- |
+| Private car · Blue Pool Road at 903 m | [Before](docs/preview/trees-car-before.jpg) | [After](docs/preview/trees-car.jpg) |
+| Light goods · Wong Nai Chung Road at 1,100 m | [Before](docs/preview/trees-van-before.jpg) | [After](docs/preview/trees-van.jpg) |
 
 ## Blender cabin
 

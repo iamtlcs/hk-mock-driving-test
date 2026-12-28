@@ -6,6 +6,7 @@ Properties {
     _grass ("Bank",2D)="white"{}
     _stone ("Rock",2D)="white"{}
     _concrete ("Concrete",2D)="white"{}
+    _foliage ("Leaf sprays",2D)="white"{}
 }
 SubShader {
     Tags { "RenderType"="TransparentCutout" }
@@ -13,7 +14,7 @@ SubShader {
     CGPROGRAM
     #pragma surface surf Street vertex:vert addshadow noforwardadd alphatest:_Cutoff
     #pragma target 3.0
-    sampler2D _grass,_stone,_Atlas,_asphalt,_concrete;
+    sampler2D _grass,_stone,_Atlas,_asphalt,_concrete,_foliage;
     #include "Lighting.cginc"
     half4 LightingStreet(SurfaceOutput s,half3 direction,half attenuation) {
         return half4(s.Albedo*_LightColor0.rgb*abs(dot(s.Normal,direction))*attenuation,1);
@@ -169,6 +170,19 @@ SubShader {
             float detail=1-smoothstep(.012,.035,fwidth(v.y));
             c=lerp(c,float3(.44,.45,.46),.44)*(.8+.24*v.y);
             c*=1-detail*.38*step(.38,seam.y)-.21*step(.487,seam.x);
+        }
+        if(id==74) {
+            // Project onto each facet at a fixed physical scale, including
+            // in the shadow pass. Mips close fine gaps in distant woodland.
+            float3 axis=abs(n);
+            float2 plane=axis.y>max(axis.x,axis.z)?p.xz:(axis.x>axis.z?p.zy:p.xy);
+            float4 leaves=tex2D(_foliage,plane*.39+v.x);
+            clip(leaves.a-v.y);
+            c*=.61+leaves.r*.62;
+        }
+        if(id==75) {
+            float grain=tex2D(_concrete,float2(p.x+p.z,p.y*.16)*1.7).g;
+            c*=.71+.63*grain;
         }
         if(id==66) {
             float radius=length((v-.5)*float2(1.25,1));

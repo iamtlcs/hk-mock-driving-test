@@ -1,3 +1,4 @@
+import { foliage } from './foliage.mjs'
 import sharp from 'sharp'
 import { mkdir } from 'node:fs/promises'
 const dir = 'unity-project/Assets/Resources'
@@ -7,3 +8,7 @@ for (const name of ['asphalt', 'concrete', 'grass', 'stone']) {
     .png()
     .toFile(dir + '/' + name + '.png')
 }
+await sharp(foliage())
+  .resize(256)
+  .png()
+  .toFile(dir + '/foliage.png')

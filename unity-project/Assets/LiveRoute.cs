@@ -38,7 +38,7 @@ public class LiveRoute : MonoBehaviour
         WebGLInput.captureAllKeyboardInput=false;
         VehiclePhysics.Install(Visible);
         street=new Material(Shader.Find("Hodgson/Street"));
-        foreach(string tex in new[]{"asphalt","concrete","stone","grass"})
+        foreach(string tex in new[]{"asphalt","concrete","stone","grass","foliage"})
             street.SetTexture("_"+tex,Resources.Load<Texture2D>(tex));
         RenderSettings.fog=true;
         RenderSettings.fogMode=FogMode.Exponential;

@@ -15,7 +15,7 @@ import { stadiumEnd } from './stadium'
 import { caroline } from './caroline'
 import { lineStrokes, stencilRange, type stencils } from './paint'
 import woodland from './woodland.json'
-import { stableTreeBase, forestFloor } from './hills'
+import { stableTreeBase, terrainCell, groundTrees } from './hills'
 import { detailedCell, pavementTriangles, roadTriangle } from './elevation'
 import { Geometry, type Mesh } from './geometry'
 import buildingData from './buildings.json'
@@ -359,12 +359,20 @@ export function bake(c: Pick<Config, 'van'>) {
     return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]
   })
   const start = path.at(0)
-  function drawTree(b: Batch, p: Pose, y: number, size: number) {
+  function drawTree(b: Batch, p: Pose, y: number, size: number, forest = false) {
     // One planting envelope per canopy. Preserve the seeded placement sequence.
     rand()
     const l = move(p, 0, -size * 0.51),
       r = move(p, 0, size * 0.51)
-    b.quad([l.x, y, l.z], [r.x, y, r.z], [r.x, y + size, r.z], [l.x, y + size, l.z], 'ffffff', 30)
+    // The red channel tells Planting.Expand which trees need roadside detail.
+    b.quad(
+      [l.x, y, l.z],
+      [r.x, y, r.z],
+      [r.x, y + size, r.z],
+      [l.x, y + size, l.z],
+      forest ? '000000' : 'ffffff',
+      30,
+    )
   }
   const obscuresSignal = signalSight(path)
   const plant = (p: Pose, size: number, mapped = false, forest = false) => {
@@ -410,10 +418,10 @@ export function bake(c: Pick<Config, 'van'>) {
       return
     planted.push(p)
     const b = batch(p),
-      y = (forest ? forestFloor(p, c.van, path.height, fine) : path.height(p)) - 0.92
+      y = path.height(p) - 0.92
     // Consume the same tint sample so filtering never reshuffles other trees.
     if (obscuresSignal(p, size)) rand()
-    else drawTree(b, p, y, size)
+    else drawTree(b, p, y, size, forest)
   }
   tramway(path, batch)
   if (c.van) stadiumEnd(path, batch)
@@ -1160,32 +1168,16 @@ export function bake(c: Pick<Config, 'van'>) {
     for (let z = c.van ? 300 : -235; z < (c.van ? 1730 : 1000); z += 10) {
       const b = batch({ x, z }),
         n = density(x, z)
-      const vertex = (i: number, j: number): XYZ => {
-        const u = x - 5 + (10 * i) / n,
-          v = z - 5 + (10 * j) / n
-        let h = path.height({ x: u, z: v })
-        if (n > 1) {
-          // Match every edge vertex to the neighbouring coarser chord.
-          const align = (t: number, steps: number, at: (s: number) => number) => {
-            if (steps >= n) return h
-            const v = (t * steps) / n,
-              k = Math.floor(v)
-            if (k === v) return h
-            return at(k / steps) * (k + 1 - v) + at((k + 1) / steps) * (v - k)
-          }
-          if (i === 0 || i === n)
-            h = align(j, density(2 * u - x, z), (t) => path.height({ x: u, z: z - 5 + 10 * t }))
-          else if (j === 0 || j === n)
-            h = align(i, density(x, 2 * v - z), (t) => path.height({ x: x - 5 + 10 * t, z: v }))
-        }
-        return [u, h - 0.8, v]
-      }
+      const vertex = terrainCell(x, z, n, path.height, density)
       for (let i = 0; i < n; i++)
         for (let j = 0; j < n; j++)
           b.quad(vertex(i, j), vertex(i + 1, j), vertex(i + 1, j + 1), vertex(i, j + 1), 'ffffff', 44)
     }
   base.mesh(scene)
-  for (const b of batches.values()) b.mesh(scene)
+  for (const b of batches.values()) {
+    groundTrees(b, c.van, path.height, density)
+    b.mesh(scene)
+  }
   for (const b of blocks.values()) b.mesh(scene).kind = 'city'
   for (const b of skyline.values()) b.mesh(scene).kind = 'skyline'
   for (const b of paint.values()) b.mesh(scene).kind = 'paint'
