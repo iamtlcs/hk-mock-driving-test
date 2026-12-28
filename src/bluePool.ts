@@ -1,4 +1,4 @@
-import type { Batch, XYZ } from './scene'
+import type { Batch, XYZ } from './surveyBake'
 import { move, dist, type P, type Path, type Pose } from './world'
 
 // Happy Valley atlas cells 6 and 7. Keep the directional arrows facing

@@ -2,10 +2,37 @@ import streetMeshes from '../src/streetMeshes.json'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { defaults, dist, insideBox, lane, move, phase, routes } from '../src/world'
-import { actor, Session, clearance } from '../src/sim'
+import { actor, clearance } from '../src/sim'
+import { Session } from './referencePhysics'
 import { crossingWalker, Pedestrians, previewPeople, pavementWalkers } from '../src/pedestrians'
+import { walkerStyles } from '../src/actorModels'
+import { surfaceAt } from '../src/district'
 
 const [car, van] = routes
+
+test('both routes have busy streets with varied, separated walkers on mapped pavement', () => {
+  for (const path of routes) {
+    const mesh = streetMeshes[path.van ? 'van' : 'car']
+    const paved = surfaceAt(mesh.pavement)
+    const road = surfaceAt(mesh.road)
+    const styles = new Set<number>()
+    let total = 0
+    let samples = 0
+    for (let s = 0; s < path.length; s += 25) {
+      const people = pavementWalkers(path, path.at(s, lane), s / 3)
+      samples++
+      total += people.length
+      for (const [i, a] of people.entries()) {
+        assert.ok(paved(a) && !road(a), 'Walker off the pavement at ' + [a.x, a.z])
+        for (let j = 0; j < i; j++) assert.ok(dist(a, people[j]) > 0.8)
+        styles.add(a.style!)
+      }
+    }
+    assert.equal(styles.size, walkerStyles)
+    assert.ok(total / samples >= (path.van ? 18 : 32))
+  }
+})
+
 test('Road widths and pedestrian crossings follow the two different street networks', () => {
   for (const path of routes) {
     const mesh = streetMeshes[path.van ? 'van' : 'car']

@@ -6,13 +6,13 @@ Vercel serves the static site. The browser runs Unity, renders the street and si
 
 | Change | Local build | Files to commit |
 | --- | --- | --- |
-| React, TypeScript, route data or public landmarks | `npm run build` | Changed source and associated data |
+| React, TypeScript, route data or survey compiler | `npm run build` | Changed source and associated data |
 | Unity scripts, shaders, scene, settings or source textures | `npm run build:unity` | Source and any changed files in `public/unity/` |
 | Hosting or asset paths | `npm run build` | Configuration, workflow and application changes |
 
 ## 1. Build locally
 
-Use Node.js 24 and run `npm ci` from the repository root. Run `npm run dev` for local development.
+Use Node.js 24 and run `npm ci` from the repository root. Run `npm run dev` for local development. Both the dev and production commands bake the two street surveys before Vite runs. Keep `src/generated/` out of Git. After changing the [Blender cabin](ARTWORK.md#blender-cabin), regenerate its meshes and rebuild Unity.
 
 For Unity changes, activate Unity 6000.7.0f1 with Web Build Support and close the project in the editor. Run `npm run build:unity`. On Windows or WSL the script looks in the default Windows Unity Hub installation. Set `UNITY_EDITOR` to the executable path if installed elsewhere.
 
@@ -41,7 +41,7 @@ Web Analytics and Speed Insights require their dashboard settings. Managed bot p
 
 ## 4. Verify and recover
 
-Open the deployed site, start a drive and check the road, mirrors and buildings. In the browser Network panel, verify that the four Unity files load and that `Web.wasm` returns `application/wasm`.
+Open the deployed site, start a drive and check the road, mirrors and buildings. In the browser Network panel, verify that the four Unity files and one route-specific `.bytes` file load and that `Web.wasm` returns `application/wasm`.
 
 | Symptom | Check |
 | --- | --- |

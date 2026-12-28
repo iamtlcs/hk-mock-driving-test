@@ -4,7 +4,8 @@ import { defaults, dist, insideBox, move, routes } from '../src/world'
 import { bankTrees, centreCone, centreVehicles } from '../src/hawthorn'
 import { pavementWalkers } from '../src/pedestrians'
 import { hawthornParking } from '../src/traffic'
-import { Session, clearance } from '../src/sim'
+import { clearance } from '../src/sim'
+import { Session } from './referencePhysics'
 import geometry from '../src/streetMeshes.json'
 
 const path = routes[0]

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Session } from '../src/sim'
+import { Session } from './referencePhysics'
 import { defaults, dist, routes } from '../src/world'
 import { trackAt, tramRange, tramStops } from '../src/tram'
 import { signalSight } from '../src/signalSight'

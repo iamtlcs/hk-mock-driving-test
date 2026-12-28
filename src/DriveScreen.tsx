@@ -1,3 +1,5 @@
+import { DrivingMap } from './DrivingMap'
+import { TouchInput, type TouchAxis } from './touchInput'
 import { portraitPhone } from './phoneDisplay'
 import { HeadTurn } from './headTurn'
 import { recordVideo } from './replayVideo'
@@ -24,10 +26,11 @@ import {
   ChevronsRight,
   X,
 } from 'lucide-react'
+import { physicsInterval, replayFrame, replayIndex } from './trafficMotion'
 import { Session, type View, type Frame, type Report } from './sim'
 import { type Config, clamp, vehicle, area, yardLayout } from './world'
-import { createScene, driverFov } from './scene'
-import { RenderSettings, Controls, Modal, ElevationMap, RouteMap, readMap, clock } from './main'
+import { createScene } from './scene'
+import { RenderSettings, Controls, Modal, ElevationMap, readMap, clock } from './main'
 
 import './drive.css'
 
@@ -36,6 +39,13 @@ function YardMap({ s }: { s: Session }) {
   const v = s.drive.v,
     p = s.pose
   const active = '#297867'
+  const { stage, stop } = s.exercise
+  const path = s.plan.paths[stage]
+  const target = stop && stage !== 6 && stage !== 4 ? path[0] : path.at(-1)!
+  const straight = stage === 0 || stage === 4
+  const distance = Math.abs(p.z - target.z)
+  const stageLabel = stage < 4 ? stage + 1 + '/4' : stage - 3 + '/3'
+  const track = path.map((k) => k.z + ',' + k.x).join(' ')
   return (
     <div className="mini yardMap">
       <svg
@@ -78,6 +88,14 @@ function YardMap({ s }: { s: Session }) {
         {s.c.van && (
           <rect x={z - opening / 2} y={half + depth - 1} width={opening} height="1" fill="#ffc448" />
         )}
+        <polyline
+          points={track}
+          fill="none"
+          stroke="#ffce45"
+          strokeWidth=".42"
+          strokeDasharray={stage === 2 || stage >= 5 ? '1 .45' : undefined}
+        />
+        <circle cx={target.z} cy={target.x} r=".86" fill="#ffce45" stroke="#261b09" strokeWidth=".24" />
         {s.actors.map((a, i) => (
           <circle key={i} cx={a.z} cy={a.x} r=".32" fill="#ff9256" />
         ))}
@@ -95,6 +113,18 @@ function YardMap({ s }: { s: Session }) {
           <path d="M0 -.64L1.45 0 0 .64Z" fill="white" />
         </g>
       </svg>
+      <small>
+        {stageLabel} ·{' '}
+        {straight
+          ? s.tr(stage === 0 ? 'Turn in ' : 'Stop in ', stage === 0 ? '轉彎前 ' : '停車前 ') +
+            distance.toFixed(1) +
+            ' m'
+          : stop
+            ? s.tr('Stop', '停車')
+            : stage === 2 || stage >= 5
+              ? s.tr('Reverse', '倒後')
+              : s.tr('Forward', '向前')}
+      </small>
     </div>
   )
 }
@@ -145,20 +175,16 @@ function AudioFX() {
       }
       if (
         s.c.mode !== 'free' &&
-        (s.yard || s.wrong || (s.next?.s ?? s.path.length) - s.progress < 70) &&
+        (s.yard || s.wrong || s.manoeuvre.distance < 70) &&
         said !== s.tip &&
         window.speechSynthesis
       ) {
         said = s.tip
-        const voices = speechSynthesis.getVoices(),
-          voice = voices.find((v) => /zh[-_]HK|yue/i.test(v.lang))
-        const zh = s.c.zh || !!voice
-        const msg = new SpeechSynthesisUtterance(
-          !s.wrong && !s.yard && s.next && zh
-            ? (s.next.dir === 1 ? '前面右轉' : s.next.dir === -1 ? '前面左轉' : '向前直駛') + s.next.zh
-            : s.tip,
-        )
-        msg.lang = zh ? 'zh-HK' : 'en-GB'
+        const voice = speechSynthesis
+          .getVoices()
+          .find((v) => (s.c.zh ? /zh[-_]HK|yue/i.test(v.lang) : /en[-_]GB/i.test(v.lang)))
+        const msg = new SpeechSynthesisUtterance(s.tip)
+        msg.lang = s.c.zh ? 'zh-HK' : 'en-GB'
         if (voice) msg.voice = voice
         speechSynthesis.cancel()
         speechSynthesis.speak(msg)
@@ -189,10 +215,12 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     [, tick] = useState(0),
     refresh = () => tick((v) => v + 1)
   const [overlay, setOverlay] = useState(''),
+    [attempt, retry] = useState(0),
     [problem, issue] = useState(''),
     [ready, setReady] = useState(false)
   const ref = useRef<HTMLDivElement>(null),
     keys = useRef(new Set<string>()).current
+  const [touchInput] = useState(() => new TouchInput())
   const video = useRef<ReturnType<typeof recordVideo> | null>(null)
   const [videoError, setVideoError] = useState(false)
   function stopVideo() {
@@ -211,7 +239,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   }, [])
   const flags = useRef({
     portrait,
-    glance: null as null | { view: 'leftBlind' | 'rightBlind'; until: number; pointer: number | null },
+    glance: null as null | { view: Exclude<View, 'front'>; until: number; pointer: number | null },
     settings: c,
     overlay: '',
     sound: c.sound,
@@ -225,15 +253,23 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   flags.overlay = overlay
   flags.sound = c.sound
   const audio = useRef<ReturnType<typeof AudioFX> | null>(null)
-  const current = () =>
-    replay?.frames.findLast((f) => f.time <= flags.at) ?? replay?.frames[0] ?? s.frame()
   // Capture taps at input time, even if released before the next frame.
   const observeKey = (k: string) => {
     if (overlay || replay || s.blocked) return
     const shift = keys.has('ShiftLeft') || keys.has('ShiftRight')
-    if (k === 'KeyQ') s.observe(shift ? 'leftBlind' : 'left')
-    if (k === 'KeyE') s.observe(shift ? 'rightBlind' : 'right')
-    if (k === 'KeyX') s.observe('back')
+    if (k !== 'KeyQ' && k !== 'KeyE' && k !== 'KeyX') return
+    const view =
+      k === 'KeyX'
+        ? 'back'
+        : k === 'KeyQ'
+          ? shift
+            ? 'leftBlind'
+            : 'left'
+          : shift
+            ? 'rightBlind'
+            : 'right'
+    // Keep even a short key chord active long enough to see the shoulder.
+    flags.glance = { view, until: s.time + (view.endsWith('Blind') ? 0.55 : 0.36), pointer: null }
   }
   const act = (k: string) => {
     if (k === 'Escape') {
@@ -271,9 +307,14 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     if (k === 'KeyG' && c.mode !== 'mock') flags.overhead = !flags.overhead
   }
   useEffect(() => {
-    keys.clear()
-    flags.glance = null
-    flags.drag = null
+    const reset = () => {
+      keys.clear()
+      flags.glance = null
+      flags.drag = null
+      touchInput.clear()
+    }
+    reset()
+    if (!ready) return
     const down = (e: KeyboardEvent) => {
       if (portrait && !overlay) return
       if (overlay) {
@@ -292,22 +333,26 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     }
     const up = (e: KeyboardEvent) => keys.delete(e.code)
     const blur = () => {
-      keys.clear()
-      flags.drag = null
+      reset()
       if (!overlay && !replay && !s.blocked) setOverlay('pause')
     }
+    const visibility = () => {
+      if (document.hidden) blur()
+    }
+    document.addEventListener('visibilitychange', visibility)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
     return () => {
+      document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)
     }
-  }, [overlay, portrait])
+  }, [overlay, portrait, ready])
   useEffect(() => {
     const get = (name: string) => ref.current!.querySelector('canvas.' + name) as HTMLCanvasElement
-    const screens = { front: get('front'), left: get('left'), right: get('right'), back: get('back') }
+    const screens = { front: get('front'), parking: get('parking') }
     let graphics: ReturnType<typeof createScene>
     try {
       graphics = createScene(c, screens)
@@ -333,6 +378,14 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     const has = (k: string) => keys.has(k)
     const turn = new HeadTurn()
     const pitch = new HeadTurn()
+    const focus = new HeadTurn()
+    // Drivers move their eyes as well as their heads. Keep the road ahead
+    // in the windscreen and leave the glass towards its own edge of the view.
+    const mirrors = {
+      left: { yaw: c.van ? -0.665 : -0.625, pitch: -0.078, zoom: 1.16 },
+      right: { yaw: c.van ? 0.455 : 0.403, pitch: -0.124, zoom: 1.13 },
+      back: { yaw: -0.055, pitch: 0.077, zoom: 1.1 },
+    }
     function input(elapsed: number) {
       const pad = navigator.getGamepads?.().find((x) => x?.connected)
       const buttons = pad?.buttons ?? [],
@@ -354,15 +407,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       const keyboardGas = has('KeyW') || has('ArrowUp')
       const digitalClutch = !pedal
       const clutchKey = shift && !has('KeyQ') && !has('KeyE')
+      const steering = touchInput.value('steer')
       s.input = {
-        steer: left || right ? Number(right) - Number(left) : Math.abs(st) > 0.06 ? st : 0,
-        throttle: keyboardGas ? 1 : sample('throttle', btn(7)),
-        brake: has('KeyS') || has('ArrowDown') ? 1 : sample('brake', btn(6)),
+        steer:
+          left || right ? Number(right) - Number(left) : (steering ?? (Math.abs(st) > 0.06 ? st : 0)),
+        throttle: keyboardGas ? 1 : (touchInput.value('throttle') ?? sample('throttle', btn(7))),
+        brake:
+          has('KeyS') || has('ArrowDown') ? 1 : (touchInput.value('brake') ?? sample('brake', btn(6))),
         clutch: clutchKey ? 1 : clutch,
         digitalClutch,
         keyboardGas,
         biteHold: has('KeyB'),
-        analog: !!pad && !left && !right && !shift,
+        analog: !left && !right && (steering !== undefined || (!!pad && !shift)),
       }
       if (pad) {
         const send = (index: number, fn: () => void) => {
@@ -382,7 +438,12 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       s.flash = has('KeyF')
       const glance = pad?.axes[2] ?? 0
       const tap = flags.glance
-      if (tap && tap.pointer === null && s.time >= tap.until) flags.glance = null
+      if (
+        tap &&
+        tap.pointer === null &&
+        (s.time >= tap.until || (!tap.view.endsWith('Blind') && shift && (has('KeyQ') || has('KeyE'))))
+      )
+        flags.glance = null
       const initialView: View =
         flags.glance?.view ??
         (has('KeyQ') || glance < -0.38
@@ -397,14 +458,19 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               ? 'back'
               : 'front')
       let view: View = initialView
-      const yaw = {
-        left: -0.67,
-        right: 0.67,
-        leftBlind: -1.94,
-        rightBlind: 1.94,
-        back: 0, // Enlarge the centre mirror while facing the windscreen.
-        front: flags.drag?.yaw ?? 0,
-      }[view]
+      const mirror = view === 'left' || view === 'right' || view === 'back' ? mirrors[view] : undefined
+      // Turn a little farther on narrow screens to keep both wings in frame.
+      const inset =
+        mirror && view !== 'back'
+          ? Math.max(0, 1.6 - screens.front.width / screens.front.height) * 0.15
+          : 0
+      const yaw = mirror
+        ? mirror.yaw + Math.sign(mirror.yaw) * inset
+        : view === 'leftBlind'
+          ? -1.94
+          : view === 'rightBlind'
+            ? 1.94
+            : (flags.drag?.yaw ?? 0)
       // Ignore vertical pedal inputs on wheels and remapped controllers.
       const stick =
         pad?.mapping === 'standard' && !Object.values(map).some((m) => m.axis === 3)
@@ -412,29 +478,59 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           : 0
       const tilt = (Math.sign(stick) * Math.max(0, Math.abs(stick) - 0.16)) / 0.84
       const up = has('PageUp') ? 0.69 : has('PageDown') ? -0.35 : (flags.drag?.up ?? tilt)
-      const target = flags.overhead || view === 'back' ? 0 : clamp(up, -0.5, 1.05)
+      // On short phones the thumb controls occupy nearly half the height.
+      // Look slightly down so the glass clears the row of mirror buttons.
+      const lower =
+        mirror && view !== 'back'
+          ? clamp((480 - window.innerHeight) / 900, 0, 0.18) * (view === 'left' ? 0.65 : 1)
+          : 0
+      const target = flags.overhead ? 0 : mirror ? mirror.pitch - lower : clamp(up, -0.5, 1.05)
+      s.zoom = focus.step(s.zoom, flags.overhead ? 1 : (mirror?.zoom ?? 1), elapsed)
       const dragging = !!flags.drag && initialView === 'front'
       s.lookUp = pitch.step(s.lookUp, target, elapsed, dragging)
       if (view === 'front' && Math.abs(yaw) > 0.53)
         view = yaw > 0 ? (yaw > 1.5 ? 'rightBlind' : 'right') : yaw < -1.5 ? 'leftBlind' : 'left'
-      s.observe(view)
       s.view = view
       s.look = turn.step(s.look, yaw, elapsed, dragging)
+      // The simulated driver must finish looking in the requested direction,
+      // including when the player watches from the overhead practice camera.
+      if (Math.abs(s.look - yaw) < 0.09 && (!view.endsWith('Blind') || Math.abs(s.look) >= 1.8))
+        s.observe(view)
     }
+    const current = () => (replay ? replayFrame(replay.frames, flags.at) : s.displayFrame(lag))
     function render(now: number) {
       const elapsed = Math.min(0.15, (now - prev) / 1000)
       prev = now
       const paused =
         flags.portrait || !!flags.overlay || !!s.blocked || s.done || (s.yardStep === 2 && s.yard)
-      if (!launched) {
-        if (graphics.failed() || now - preparingSince > 120000) {
-          issue(
-            T('Unity could not load the route. Reload to retry.', 'Unity 未能載入路線，請重新載入。'),
-          )
-          return
+      if (graphics.failed() || (!launched && now - preparingSince > 120000)) {
+        stopVideo()
+        audio.current?.update(s, false)
+        if (launched) {
+          if (!replay) setOverlay('pause')
+          else flags.play = false
         }
-        const buildingsReady = graphics.prepare(current())
-        if (!graphics.ready() || (!buildingsReady && now - preparingSince < 2500)) {
+        setReady(false)
+        issue(
+          launched
+            ? T(
+                'Graphics interrupted. Reload the view to continue from here.',
+                '畫面中斷，請重新載入畫面以從原位繼續。',
+              )
+            : replay && !navigator.onLine
+              ? T(
+                  'Your replay is saved. Reconnect to load the route.',
+                  '重播已儲存，請連接網絡以載入路線。',
+                )
+              : T(
+                  'Could not load the route. Check your connection and try again.',
+                  '未能載入路線，請檢查網絡連線後再試。',
+                ),
+        )
+        return
+      }
+      if (!launched) {
+        if (!graphics.ready()) {
           id = requestAnimationFrame(render)
           return
         }
@@ -458,9 +554,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       } else if (!paused) {
         input(elapsed)
         lag += elapsed
-        while (lag >= 1 / 120) {
+        while (lag >= physicsInterval) {
           s.step()
-          lag -= 1 / 120
+          lag -= physicsInterval
         }
         if (s.done) {
           finish(s.report())
@@ -482,22 +578,10 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       graphics.dispose()
       audio.current?.stop()
     }
-  }, [])
-  const f = current(),
+  }, [attempt])
+  const f = replay ? replay.frames[replayIndex(replay.frames, flags.at)] : s.frame(),
     d = s.drive,
     panel = s.blocked ? 'blocked' : s.yard && s.yardStep === 2 ? 'parked' : overlay
-  // Project the cockpit around the driver's eye using the same lens as the road.
-  // Only head motion changes this projection. Steering still rotates the wheel locally.
-  const up = f.lookUp ?? 0
-  const height = Math.max(1, window.innerHeight)
-  const focal = height / (2 * Math.tan(driverFov(Math.max(0.8, window.innerWidth / height)) / 2))
-  const cockpit =
-    f.look || up
-      ? {
-          transform: `perspective(${focal}px) translateZ(${focal}px) rotateX(${up}rad) rotateY(${f.look}rad) translateZ(-${focal}px)`,
-          opacity: clamp((1.3 - Math.abs(f.look)) / 0.55, 0, 1),
-        }
-      : undefined
   const blink = Math.floor(f.time * 2.5) % 2 === 0
   const hold = (k: string) => ({
     onPointerDown: (e: React.PointerEvent) => {
@@ -508,12 +592,35 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     },
     onLostPointerCapture: () => keys.delete(k),
   })
-  const blindSpot = (view: 'leftBlind' | 'rightBlind') => ({
+  const pressure = (axis: TouchAxis) => {
+    const release = (e: React.PointerEvent) => touchInput.end(axis, e.pointerId)
+    return {
+      onPointerDown: (e: React.PointerEvent) => {
+        if (e.button !== 0 || overlay || portrait || s.blocked) return
+        if (
+          !touchInput.start(
+            axis,
+            e.pointerId,
+            e.currentTarget.getBoundingClientRect(),
+            e.clientX,
+            e.clientY,
+          )
+        )
+          return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        void audio.current?.resume()
+      },
+      onPointerMove: (e: React.PointerEvent) => touchInput.move(axis, e.pointerId, e.clientX, e.clientY),
+      onPointerUp: release,
+      onPointerCancel: release,
+      onLostPointerCapture: release,
+    }
+  }
+  const checkView = (view: Exclude<View, 'front'>) => ({
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button !== 0) return
       e.currentTarget.setPointerCapture(e.pointerId)
-      s.observe(view)
-      flags.glance = { view, until: s.time + 0.45, pointer: e.pointerId }
+      flags.glance = { view, until: s.time + 0.65, pointer: e.pointerId }
     },
     onLostPointerCapture: (e: React.PointerEvent) => {
       if (flags.glance?.pointer === e.pointerId) flags.glance.pointer = null
@@ -523,8 +630,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     },
     onClick: (e: React.MouseEvent) => {
       if (e.detail !== 0) return
-      s.observe(view)
-      flags.glance = { view, until: s.time + 0.45, pointer: null }
+      flags.glance = { view, until: s.time + 0.65, pointer: null }
     },
   })
   const toggle = () => {
@@ -548,6 +654,16 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   )
   const touch = window.matchMedia('(pointer: coarse), (max-width: 900px)').matches
   const hint = s.guide(touch)
+  const practice = s.yard && c.mode !== 'mock'
+  const cue = s.manoeuvre
+  const direction = practice ? s.exercise.dir : cue.dir
+  const detail = !s.yard && !s.wrong && cue.distance < 90 && cue.detail
+  const exercise =
+    s.yardStep === 0
+      ? T('Three-point turn', '三手軚')
+      : c.van
+        ? T('L-parking', 'L 位')
+        : T('S-parking', 'S 位')
   return (
     <div
       ref={ref}
@@ -563,10 +679,12 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     >
       <canvas
         className="front"
+        data-yaw={f.look.toFixed(3)}
         aria-label={T('Drag to look around · release to centre', '拖曳環顧四周，放手回正')}
         onPointerDown={(e) => {
-          if (replay || flags.overhead || flags.drag || e.button !== 0) return
+          if (!ready || replay || flags.overhead || flags.drag || e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
+          flags.glance = null
           flags.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: 0, up: 0 }
           void audio.current?.resume()
         }}
@@ -581,49 +699,51 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           if (flags.drag?.id === e.pointerId) flags.drag = null
         }}
       />
-      <div className="cockpit" style={cockpit}>
-        <div className="post l" />
-        <div className="post r" />
-        <div className="dash" />
-        <div className="wheel" style={{ transform: 'rotate(' + (f.steer ?? d.steer) * 255 + 'deg)' }}>
-          <i />
-          <b>Hodgson</b>
-        </div>
+      <div className="parkingCamera">
+        <canvas className="parking" />
+        <small>R · CAM</small>
       </div>
-      {(['left', 'back', 'right'] as const).map((v) => (
-        <div
-          key={v}
-          {...hold(v === 'left' ? 'KeyQ' : v === 'right' ? 'KeyE' : 'KeyX')}
-          className={'mirror m' + v}
-        >
-          <canvas className={v} />
-          {(!touch || (v === 'back' && f.gear === 'R')) && (
-            <small>{v === 'back' ? (f.gear === 'R' ? 'R · CAM' : 'X') : v === 'left' ? 'Q' : 'E'}</small>
-          )}
-        </div>
-      ))}
       {s.flash && <div className="beam" />}
       {!ready && (
         <div className="loading">
           {problem || T('Loading Unity Web and route…', '載入 Unity Web 及路線中…')}
           {problem && (
-            <button className="cta" onClick={exit}>
-              OK
-            </button>
+            <div className="loadActions">
+              <button
+                className="cta"
+                onClick={() => {
+                  issue('')
+                  retry((previous) => previous + 1)
+                }}
+              >
+                {T('Retry', '重試')}
+              </button>
+              <button onClick={exit}>{T('Back', '返回')}</button>
+            </div>
           )}
         </div>
       )}
       {ready && !replay && (
         <>
-          <div className="driveNav">
+          <div className={s.wrong ? 'driveNav offRoute' : 'driveNav'}>
             <div className="direction">
               {s.wrong ? (
                 <MapIcon />
-              ) : s.yard || s.canFinish ? (
+              ) : (s.yard && !practice) || s.canFinish ? (
                 <Flag />
-              ) : s.next?.dir === 1 ? (
+              ) : practice && s.exercise.stop ? (
+                <span>
+                  {Math.abs(s.drive.speed) >= 0.05 || s.exercise.stage === 6
+                    ? T('Stop', '停')
+                    : s.exercise.stage === 3 || s.exercise.stage === 4
+                      ? c.manual
+                        ? '1'
+                        : 'D'
+                      : 'R'}
+                </span>
+              ) : direction === 1 ? (
                 <CornerUpRight />
-              ) : s.next?.dir === -1 ? (
+              ) : direction === -1 ? (
                 <CornerUpLeft />
               ) : (
                 <ArrowUp />
@@ -631,16 +751,27 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
             </div>
             <div>
               <small>
-                {s.road}{' '}
+                {practice
+                  ? T('Practice yard', '練習場') + ' · ' + exercise
+                  : s.wrong
+                    ? T('Off route', '偏離路線')
+                    : s.road}
                 {!s.yard &&
                   !s.wrong &&
                   !s.canFinish &&
-                  ' · ' + Math.max(0, Math.ceil((s.next?.s ?? s.path.length) - s.progress)) + ' m'}
+                  ' · ' + (cue.distance ? cue.distance + ' m' : T('Now', '現在'))}
               </small>
               <b>{s.tip}</b>
+              {detail && <span className="turnDetail">{detail}</span>}
             </div>
           </div>
           <div className="tools">
+            {!flags.overhead && (
+              <button className="rearCheck" {...checkView('back')}>
+                {!touch && <kbd>X</kbd>}
+                {T('Rear mirror', '中鏡')}
+              </button>
+            )}
             <button
               className="icon"
               title={T('Sound', '聲音')}
@@ -676,7 +807,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           {s.yard && c.mode !== 'mock' && <YardMap s={s} />}
           {!s.yard && (
             <button className="mini" aria-label="Map" onClick={() => setOverlay('map')}>
-              <RouteMap c={c} p={s.pose} zoom />
+              <DrivingMap s={s} />
               <small>
                 {Math.round((100 * s.progress) / s.path.length)}% · {clock(s.time)}
               </small>
@@ -688,7 +819,10 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               {T(
                 s.view === 'back'
                   ? 'Checking rear-view mirror'
-                  : 'Checking ' + s.view.replace('Blind', ' blind spot'),
+                  : 'Checking ' +
+                      (s.view.endsWith('Blind')
+                        ? s.view.replace('Blind', ' blind spot')
+                        : s.view + ' mirror'),
                 {
                   left: '左鏡',
                   right: '右鏡',
@@ -729,7 +863,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               <>
                 {gear(-1, 'R')}
                 {gear(0, 'N')}
-                {d.v.ratios.slice(1).map((_, i) => gear(i + 1, String(i + 1)))}
+                {d.v.ratios
+                  .slice(1, touch && s.yard ? Math.max(3, d.gear + 1) : undefined)
+                  .map((_, i) => gear(i + 1, String(i + 1)))}
               </>
             ) : (
               <>
@@ -744,77 +880,90 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
             const left = side === 'left'
             return (
               <div key={side} className={'checkButtons ' + side}>
-                {flags.overhead && (
-                  <button onClick={() => s.observe(side)}>
-                    {left ? T('L mirror', '左鏡') : T('R mirror', '右鏡')}
-                  </button>
-                )}
-                <button {...blindSpot(left ? 'leftBlind' : 'rightBlind')}>
+                <button className="wingCheck" {...checkView(side)}>
+                  {!touch && <kbd>{left ? 'Q' : 'E'}</kbd>}
+                  {left ? T('L mirror', '左鏡') : T('R mirror', '右鏡')}
+                </button>
+                <button className="blindCheck" {...checkView(left ? 'leftBlind' : 'rightBlind')}>
                   {left ? T('L blind spot', '左盲點') : T('R blind spot', '右盲點')}
                 </button>
               </div>
             )
           })}
           <div className="touch">
-            <button {...hold('KeyA')}>
+            <button
+              className="steering"
+              aria-label={T('Slide to steer', '左右滑動轉向')}
+              {...pressure('steer')}
+            >
               <ChevronsLeft />
-            </button>
-            <button {...hold('KeyD')}>
+              <span className="steeringTrack">
+                <i style={{ left: (1 + s.input.steer) * 50 + '%' }} />
+              </span>
               <ChevronsRight />
             </button>
-            <div />
             {c.manual && (
               <>
                 <button {...hold('KeyB')}>{T('Bite', '半聯動')}</button>
                 <button {...hold('ShiftLeft')}>{T('Clutch', '極力子')}</button>
               </>
             )}
-            <button {...hold('KeyS')}>{T('Brake', '腳掣')}</button>
-            <button {...hold('KeyW')}>{T('Gas', '油門')}</button>
-          </div>
-          <div className="speed">
-            <button
-              aria-label={T('Handbrake', '手掣')}
-              className={d.hand ? 'red' : ''}
-              onClick={() => act('Space')}
-            >
-              <span className="hand">P</span>
-            </button>
-            <strong>{s.km}</strong>
-            <small>km/h</small>
-            <b>{d.display}</b>
-            <p>
-              {!d.running ? (
-                <button className="red" onClick={() => d.restart()}>
-                  {T('Restart engine', '重啟引擎')}
-                </button>
-              ) : (
-                Math.round(d.rpm) + ' RPM'
-              )}{' '}
-              {c.manual && ' · ' + T('Clutch ', '極力子 ') + Math.round(d.clutch * 100) + '%'}
-            </p>
-            {c.manual && (
-              <div className="clutchMeter">
-                <span
-                  role="meter"
-                  aria-label={T('Clutch pedal', '極力子踏板')}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(d.clutch * 100)}
-                >
-                  <i style={{ width: d.clutch * 100 + '%' }} />
-                  <b style={{ left: d.bitePedal * 100 + '%' }} />
-                </span>
-                {s.input.digitalClutch &&
-                  (s.input.biteHold && !s.input.clutch
-                    ? T('Bite hold', '半聯動')
-                    : d.assistAvailable
-                      ? T('Assist', '輔助')
-                      : touch
-                        ? T('Bite', '半聯動')
-                        : T('B · Bite', 'B 半聯動'))}
-              </div>
-            )}
+            {(['brake', 'throttle'] as const).map((axis) => (
+              <button key={axis} className={'pedal ' + axis} {...pressure(axis)}>
+                <i style={{ height: s.input[axis] * 100 + '%' }} />
+                <span>{axis === 'brake' ? T('Brake', '腳掣') : T('Gas', '油門')}</span>
+              </button>
+            ))}
+            <div className="speed">
+              <button
+                aria-label={T('Handbrake', '手掣')}
+                className={d.hand ? 'red' : ''}
+                onClick={() => act('Space')}
+              >
+                <span className="hand">P</span>
+              </button>
+              <strong>{s.km}</strong>
+              <small>km/h</small>
+              <b>{d.display}</b>
+              <p>
+                {!d.running ? (
+                  <button className="red restartEngine" onClick={() => d.restart()}>
+                    {T('Restart engine', '重啟引擎')}
+                  </button>
+                ) : (
+                  Math.round(d.rpm) + ' RPM'
+                )}{' '}
+                {c.manual && d.running && (
+                  <>
+                    {' '}
+                    · <span className="clutchLabel">{T('Clutch ', '極力子 ')}</span>
+                    {Math.round(d.clutch * 100)}%
+                  </>
+                )}
+              </p>
+              {c.manual && (
+                <div className="clutchMeter">
+                  <span
+                    role="meter"
+                    aria-label={T('Clutch pedal', '極力子踏板')}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(d.clutch * 100)}
+                  >
+                    <i style={{ width: d.clutch * 100 + '%' }} />
+                    <b style={{ left: d.bitePedal * 100 + '%' }} />
+                  </span>
+                  {s.input.digitalClutch &&
+                    (s.input.biteHold && !s.input.clutch
+                      ? T('Bite hold', '半聯動')
+                      : d.assistAvailable
+                        ? T('Assist', '輔助')
+                        : touch
+                          ? T('Bite', '半聯動')
+                          : T('B · Bite', 'B 半聯動'))}
+                </div>
+              )}
+            </div>
           </div>
           {portrait && !panel && (
             <div className="rotatePhone">
@@ -875,7 +1024,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                           setOverlay('')
                         }}
                       >
-                        {T('Start road test', '開始路試')}
+                        {s.roadCheckpoint !== undefined
+                          ? T('Return to road checkpoint', '返回路試檢查點')
+                          : T('Start road test', '開始路試')}
                         <ArrowRight />
                       </button>
                     ) : (
@@ -898,16 +1049,16 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                         ? s.yardStep
                           ? T('Retry parking · assisted', '重試泊位 · 輔助練習')
                           : T('Retry three-point turn · assisted', '重試三手軚 · 輔助練習')
-                        : s.practiceStart !== undefined
-                          ? T('Retry this turn', '重試此彎位')
-                          : T('Retry checkpoint · assisted', '重試 · 輔助練習')}
+                        : s.hazardPractice
+                          ? T('Retry pedestrian practice', '重試行人練習')
+                          : s.practiceStart !== undefined
+                            ? T('Retry this turn', '重試此彎位')
+                            : T('Retry checkpoint · assisted', '重試 · 輔助練習')}
                     </button>
                     {c.mode !== 'mock' && (
                       <button
                         onClick={() => {
-                          s.yardStep = s.yard && s.yardStep ? 0 : 1
-                          s.yard = true
-                          s.reset()
+                          s.practiseYard(s.yard && s.yardStep ? 0 : 1)
                           setOverlay('')
                           refresh()
                         }}
@@ -923,9 +1074,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                     {!s.yard && c.mode !== 'mock' && (
                       <button
                         onClick={() => {
-                          s.yard = true
-                          s.yardStep = 0
-                          s.reset()
+                          s.practiseYard(0)
                           setOverlay('')
                         }}
                       >
@@ -942,7 +1091,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                         }}
                       >
                         <MapIcon />
-                        {T('Skip to road · assisted', '跳至路試 · 輔助練習')}
+                        {s.roadCheckpoint !== undefined
+                          ? T('Return to road checkpoint · assisted', '返回路試檢查點 · 輔助練習')
+                          : T('Skip to road · assisted', '跳至路試 · 輔助練習')}
                       </button>
                     )}
                     <button onClick={() => finish(s.report())}>

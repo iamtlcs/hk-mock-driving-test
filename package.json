@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bake": "tsx scripts/bake-streets.ts",
+    "predev": "npm run bake",
+    "prebuild": "npm run bake",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/check-player.mjs",
     "build:unity": "node scripts/build-unity.mjs && npm run build",

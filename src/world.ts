@@ -28,19 +28,24 @@ export const defaults: Config = {
 }
 export type P = { x: number; z: number }
 export type Pose = P & { a: number }
-// Local eye positions for the two January 2024 pins and an estimated
+// Local eye positions for the January 2024 pins and an estimated
 // July 2023 view of the end of Stadium Path.
 // These preview cameras do not change the vehicle's seat or steering.
-export const junctionViews = new Map<number, Pose>([
+type PreviewEye = Pose & { pitch?: number }
+export const junctionViews = new Map<number, PreviewEye>([
   [488, { x: 129.45, z: 1338.79, a: (24.41 * Math.PI) / 180 }],
+  [512, { x: 126, z: 1361, a: 0.28, pitch: 0.21 }],
   [1567, { x: 144.52, z: 1254.56, a: (22.68 * Math.PI) / 180 }],
-  [2064, { x: 351.25, z: 1025.95, a: -2.4983 }],
+  [2023, { x: 351.25, z: 1025.95, a: -2.4983 }],
 ])
 // The side-on yard preview is across the road from the fence. This
 // camera is only used for inspection, never as a driving spawn.
-export function previewEye(van: boolean, landmark?: number): Pose | undefined {
+export function previewEye(van: boolean, landmark?: number): PreviewEye | undefined {
   if (landmark === undefined) return
   if (van) return junctionViews.get(landmark)
+  if (landmark === 298) return { x: 504, z: 138, a: 0.83, pitch: 0.16 }
+  if (landmark === 1385) return { x: 310, z: 310, a: 1.98, pitch: 0.3 }
+  if (landmark === 1683) return { x: 475, z: 119, a: -1.97, pitch: 0.24 }
   if (landmark === 1866) return { x: 342.86, z: 43.92, a: 1.08 }
 }
 // s increases away from the dead end. Positive x faces the wooded bank
@@ -80,6 +85,10 @@ export const move = (p: Pose, along: number, right = 0): Pose => ({
 })
 export const forward = (p: Pose, q: P) => (q.x - p.x) * Math.sin(p.a) + (q.z - p.z) * Math.cos(p.a)
 export const lateral = (p: Pose, q: P) => (q.x - p.x) * Math.cos(p.a) - (q.z - p.z) * Math.sin(p.a)
+// The skew at Broadwood / Link is shared by street paint and exit checks.
+export function linkBoxPoint(x: number, z: number) {
+  return { x: 100.8 + x + z * 0.346, z: 1084.5 + z }
+}
 export function insideBox(p: P, ring: number[][]) {
   let inside = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -107,7 +116,7 @@ type Control = Pose & {
   kind: 'stop' | 'give' | 'light' | 'zebra' | 'box'
   signalKey?: number
   line?: { id: number; ends: number[][] }
-  box?: { outline: number[][]; exit: number; id: number }
+  box?: { outline: number[][]; exit: number; id: number; turnExit?: Pose }
 }
 export type Path = ReturnType<typeof build>
 export const half = 4.45,
@@ -147,6 +156,7 @@ function build(van: boolean) {
       last = p
     }
   })
+  const linkReturn = van ? legs[6].s : Infinity
   data.links.forEach((l, i) => {
     let previous: P | undefined
     for (const [j, [x, z]] of l.points.entries()) {
@@ -220,15 +230,15 @@ function build(van: boolean) {
           : curve(crest, at(724), (s - 678) / 46, 16.4, 15.1)
       return move(centre, 0, r)
     }
-    // Take the right-hand lane on the Link Road approach to the return.
-    if (van && s > 1550 && s < 1628 && r <= 0) {
-      const right = move({ x: 144.65, z: 1266.7, a: 0.046 }, 0, r + 1.92)
-      const split = move({ x: 143.45, z: 1289, a: 0.01 }, 0, r + 1.92)
-      const apex = move({ x: 150.42, z: 1296.05, a: Math.PI / 2 }, 0, r + 1.92)
-      if (s <= 1579) return curve(at(1550, r), right, (s - 1550) / 29, 10, 8)
-      if (s <= 1602) return curve(right, split, (s - 1579) / 23, 8, 9)
-      if (s <= 1613) return curve(split, apex, (s - 1602) / 11, 3.87)
-      return curve(apex, laneAt(1628, r), (s - 1613) / 15, 5.45, 6.3)
+    // Follow the right arrow through the short arm of the yellow box.
+    // The refuge begins at z=1278.2. Allow room for the van's front corner.
+    if (van && s > 1550 && s < 1608 && r <= 0) {
+      const turn = linkReturn
+      const entry = move({ x: 144.55, z: 1269.45, a: 0.025 }, 0, r + 1.92)
+      const apex = move({ x: 151.25, z: 1275.45, a: Math.PI / 2 }, 0, r + 1.92)
+      if (s <= turn) return curve(at(1550, r), entry, (s - 1550) / (turn - 1550), 11, 9)
+      if (s <= turn + 10) return curve(entry, apex, (s - turn) / 10, 3.46, 3.7)
+      return curve(apex, laneAt(1608, r), (s - turn - 10) / (1608 - turn - 10), 6.3, 6)
     }
     // The Sing Woo to Blue Pool hairpin spans several short segments.
     // Leave room on the approach for the front overhang to sweep around.
@@ -380,6 +390,10 @@ function build(van: boolean) {
       }
     }
   const onRoad = (p: P) => {
+    // The private ramp behind the Broadwood gates is mapped as a road
+    // above the retaining wall. It is inaccessible from the junction.
+    if (van && p.z > 1081 && p.z < 1118 && p.x > 119 + Math.max(0, p.z - 1095) * 0.28 && p.x < 145)
+      return false
     let inside = false
     for (const [x, z, u, v] of bands.get(Math.floor(p.z / 5)) ?? [])
       if (z > p.z !== v > p.z && p.x < x + ((u - x) * (p.z - z)) / (v - z)) inside = !inside
@@ -434,7 +448,13 @@ function build(van: boolean) {
       parts.push({ x, z, a: Math.atan2(u - x, v - z), start: length, len })
       length += len
     }
-    return { length, parts }
+    // Denser crowds on retail streets, quieter along the residential slopes.
+    // Resolve this once from the surveyed path, independent of the player's position.
+    const middle = parts[Math.floor(parts.length / 2)]
+    const name = middle ? legs[nearest(middle).seg.leg].name : ''
+    const shops = ['Leighton Road', 'Sing Woo Road', 'Wong Nai Chung junction'].includes(name)
+    const spacing = shops ? 10 : name === 'Wong Nai Chung Road' ? 13 : 17
+    return { length, parts, count: Math.ceil(length / spacing) }
   })
   const markings = street.marks.flatMap(([code, points]) => {
     if (code !== 1001 && code !== 1040) return []
@@ -455,8 +475,33 @@ function build(van: boolean) {
 
   for (const { outline, passes, id } of boxes)
     for (const [s, exit] of passes) {
-      controls.push({ ...at(s), s, kind: 'box', box: { outline, exit, id } })
+      // The mapped passes follow the left lane. In the right lane the
+      // van crosses the short arm of the same L-shaped box as it turns.
+      let turnExit: Pose | undefined
+      if (exit < linkReturn && linkReturn - exit < 8) {
+        for (let u = linkReturn; u < linkReturn + 18; u += 0.05) {
+          const p = laneAt(u)
+          if (insideBox(p, outline)) turnExit = p
+          else if (turnExit) break
+        }
+      }
+      controls.push({ ...at(s), s, kind: 'box', box: { outline, exit, id, turnExit } })
     }
+  if (van) {
+    const outline = [
+      [0, 0],
+      [12, 0],
+      [12, 12],
+      [0, 12],
+    ].map(([u, v]) => {
+      const { x, z } = linkBoxPoint(u, v)
+      return [x, z]
+    })
+    // Entry and exit along the northbound practice lane. Negative IDs
+    // distinguish hand-placed controls from survey records.
+    const s = 1390.93
+    controls.push({ ...at(s), s, kind: 'box', box: { outline, exit: 1404.18, id: -1 } })
+  }
   controls.sort((a, b) => a.s - b.s)
   // Shared roads have two navigation distances but only one set of lamps.
   for (const c of controls)
@@ -502,6 +547,7 @@ function build(van: boolean) {
   const name = (i: number, zh: boolean) => legs[i]?.[zh ? 'zh' : 'name'] ?? ''
   return {
     legs,
+    linkReturn,
     roads,
     detours,
     segs,

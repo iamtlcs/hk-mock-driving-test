@@ -81,5 +81,62 @@ export function streetParking(
     }
     if (parked.length === target) break
   }
+  // Keep the original random stream for the other streets. Replace the
+  // free-position Stadium Path obstacle with a car inside an actual bay.
+  const index = parked.findIndex((a) => path.van && a.parkedAt! < 60)
+  if (path.van) {
+    const bays = path.street.bays.filter((b) => ['915B', '918A', '918B'].includes(b.id))
+    const choices = bays
+      .map((b) => ({ car: bayCar(b, rand() < 0.5 ? 1 : 0), order: rand() }))
+      .sort((a, b) => a.order - b.order)
+    const pick = choices.find(({ car }) => !entry || dist(entry, car) >= 12)?.car
+    if (pick && (index >= 0 || traffic !== 'low')) {
+      pick.parkedAt = path.nearest(pick).s
+      if (Math.cos(pick.a - path.at(pick.parkedAt).a) < 0) pick.a += Math.PI
+      if (index >= 0) parked[index] = pick
+      else parked.push(pick)
+    } else if (index >= 0) parked.splice(index, 1)
+  } else if (traffic !== 'low') {
+    // Hawthorn meters 2801B, 2801A and 2800B. Snap to the simulated
+    // left kerb rather than the device coordinates in the carriageway.
+    const s = [108, 113, 119][Math.floor(rand() * 3)]
+    const a = actor('car', path.laneAt(s, 1.05 - path.widthAt(s, -1)))
+    if (!entry || dist(entry, a) >= 12) parked.push({ ...a, style: rand() < 0.5 ? 1 : 0, parkedAt: s })
+  }
   return parked
+}
+
+// Use the same four corners as the painted bay in the Unity survey. The
+// first edge runs along the vehicle, including the angled Stadium Path row.
+function bayCar({ corners, id }: Path['street']['bays'][number], style: number): Actor {
+  const [[x, z], [u, v], [j, k]] = corners
+  return {
+    ...actor('car', { x: (x + j) / 2, z: (z + k) / 2, a: Math.atan2(u - x, v - z) }),
+    style,
+    w: 1.6,
+    bay: id,
+  }
+}
+
+// These bays leave the through lane clear. Keep them in collision checks
+// and replays, but don't steer traffic around a car on the far kerb.
+export function meteredParking(
+  path: Path,
+  seed: number,
+  traffic: TrafficLevel = 'medium',
+  practiceStart?: number,
+) {
+  const allowed = path.van
+    ? ['901B', '904A', '905B', '907B', '913B']
+    : ['2996B', '2997A', '2997B', '2998A']
+  const entry = path.laneAt(practiceStart ?? 6)
+  let state = (seed ^ 0x94acfc17) >>> 0
+  const rand = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
+  return path.street.bays
+    .filter((b) => allowed.includes(b.id))
+    .map((b) => ({ car: bayCar(b, rand() < 0.5 ? 1 : 0), order: rand() }))
+    .filter(({ car }) => dist(entry, car) >= 12)
+    .sort((a, b) => a.order - b.order)
+    .slice(0, traffic === 'low' ? 1 : traffic === 'medium' ? 2 : 4)
+    .map(({ car }) => car)
 }

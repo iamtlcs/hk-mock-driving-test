@@ -1184,9 +1184,25 @@ article:has(.approach) .yard + p {
     order: 2;
   }
 }
-@media (min-width: 901px) and (max-height: 850px) {
-  .home:has(.manualHelp) .hero {
-    min-height: 42svh;
+@media (min-width: 901px) and (max-height: 900px) {
+  .home .hero {
+    min-height: 0;
+  }
+  .home .heroText {
+    flex-basis: auto;
+    padding-block: 12px;
+    margin-block: 6px 18px;
+  }
+  .home h1 {
+    font-size: min(6.2vw, 8svh);
+    margin: 8px 0 12px;
+  }
+  .home .setup {
+    padding-block: 14px;
+  }
+  .home footer {
+    margin-top: 14px;
+    padding-top: 12px;
   }
 }
 .renderSettings select {
@@ -1325,4 +1341,25 @@ article:has(.approach) .yard + p {
 }
 .saveNotice[data-risk='unsaved'] strong {
   color: #ffb2b2;
+}
+
+.screenUnavailable {
+  background: #101622;
+  color: white;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 24px;
+  border-radius: 10px;
+}
+#root > .screenUnavailable {
+  min-height: 100svh;
+}
+.screenUnavailable button:not(.cta) {
+  padding: 12px 24px;
+  color: white;
+  background: #334155;
+  border-radius: 8px;
 }

@@ -17,7 +17,7 @@ export function signalPoles(path: Path, k: Path['controls'][number]) {
   return [near]
 }
 
-// Both crossed tree cards must clear the whole lamp, even when the driver
+// The whole planting envelope must clear the lamp, even when the driver
 // takes the inside of a bend. Include the second Sing Woo traversal.
 export function signalSight(path: Path) {
   const rays = Array.from(new Set([...path.controls, ...path.physicalControls]))

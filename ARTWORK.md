@@ -8,42 +8,56 @@ A game asset sheet with transparent background, 3 equally spaced horizontal rows
 
 The transparent sheet was sliced into three WebP assets. Vehicle selection displays the associated row.
 
-# Street scene materials
+# Driving scene
 
-The following seven textures were generated with the built-in image generation tool and converted to WebP using Sharp. They are original illustrative materials. Any display text, liveries, licence plates and shop names in them are fictional scene decoration. Neither the lighting nor the placement of the scenery is inferred from instructor footage.
+Use simple silhouettes, chamfered edges and solid colours. The cabin and vehicles share charcoal trim, blue-grey glass and pale instrument markings. Reserve strong saturated colours for lamps, signs, paint and transport liveries. The windows and entrances of nearby buildings have depth. More distant blocks use procedural bays. Trees have tapered branches, uneven crowns and small openings between sprays of leaves. The bilingual atlas supplies lettering and traffic symbols.
 
-The renderer maps these façades and ground floors to fallback building envelopes. Nearby buildings use adapted Lands Department textures and geometry from [Open3Dhk](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models) where available. The textured models in `public/landmarks` and screenshots incorporating them contain data © Government of the Hong Kong Special Administrative Region, Lands Department, DATA.GOV.HK. See the [source and rights notice](public/landmarks/NOTICE.txt). Unity projects asphalt in metres, casts shadows from buildings and trees, and maps the traffic sheets to moving vehicle meshes. The dashboard is a transparent layer behind the steering wheel and live instruments.
+## Roadside trees
 
-## Generation prompts
+[Planting.cs](unity-project/Assets/Planting.cs) builds the trees inside each Unity street mesh. Each tree’s location determines its shape, lean and colour so it stays the same when the cell reloads. Roadside trees have secondary forks and small outer clusters. Distant woodland uses fewer branches. The [street shader](unity-project/Assets/Shaders/Resources/Street.shader) applies a repeating [leaf mask](scripts/foliage.mjs) to the crown and its shadow. Running `npm run build:unity` regenerates the mask and builds the player.
 
-### unity-project/Textures/blocks.webp
+The street compiler reserves half the width of each planting envelope for the crown when checking signal visibility. It [samples the finished terrain](src/hills.ts) around each trunk to bury the base on slopes.
 
-> Produce a square photorealistic architectural texture atlas of real Hong Kong apartment building facades for a 3D simulation. EXACTLY 4 equal square phototextures in a seamless 2 by 2 grid, each quadrant fills its full square all the way out, abutting, NO GUTTERS, no borders. Orthorectified straight-on photos, all verticals and horizontals parallel, weathered and detailed local details like pipes, tiny aluminium windows, air conditioners, different curtains, clothes drying on small racks, window cages. Diffuse daylight. EVERY facade cut from middle section of building (no sky, roof, street or other buildings) and every texture tiles vertically. 6 floors per square, 5-7 flats wide. Upper left is older pale concrete white and beige Hong Kong residential block with some turquoise blue windows, exhaust pipes and air conditioners. Upper right is modern pale taupe and peach tiled high rise apartment with blue reflective bay windows. Lower left is 1980s blue grey Hong Kong residential block with grungy tile bands, air conditioners and laundry. Lower right is a luxury Hong Kong apartment tower with cream columns, glass balconies and smoky reflective blue-glass windows. All visible from directly in front, not looking up. Photo-realism, detailed natural colors, high contrast sharp fine texture, no text, no logos or labels.
+| Route and preview distance | Previous trees | Updated trees |
+| --- | --- | --- |
+| Private car · Blue Pool Road at 903 m | [Before](docs/preview/trees-car-before.jpg) | [After](docs/preview/trees-car.jpg) |
+| Light goods · Wong Nai Chung Road at 1,100 m | [Before](docs/preview/trees-van-before.jpg) | [After](docs/preview/trees-van.jpg) |
 
-### unity-project/Textures/shops.webp
+## Blender cabin
 
-> A game texture atlas, SQUARE, divided into exactly FOUR equally sized edge-to-edge HORIZONTAL strips. Each strip is a different ultra-photorealistic orthographic, front-on, street-level facade photograph, cropped tight like a texture for applying onto a 3D mesh. Each strip is four times wider than tall. Absolutely no gutters, frames or margins; one full width panorama per row. Dense street level retail shops in Causeway Bay, Hong Kong. Straight-on orthorectified, level lens, diffuse natural daylight, crisp documentary photography with authentic textures, shadows, no painterly effects. Each strip contains a row of THREE separate Hong Kong storefronts, from the bottom sill touching floor, to the top of the signs at the lintel, straight-on, completely filling the width. No sky, no pavement, no street, no people and no vehicles. Distinct surfaces, messy signs, pipes, narrow columns, awnings, dark recessed entrances, fluorescent lights inside, product displays, clutter, overhead traditional Chinese signs, just ground floor. Top strip: Hong Kong fruit and vegetable stall, pharmacy with red sign 龍城藥房, tea restaurant with cream and turquoise sign 茶餐廳. Second strip: a closed distressed steel roll up shutter, local noodle shop with red Chinese gold-lettered fascia, convenience store. Third strip: modern green marble residential building entrance glass lobby and metal grilles with stone columns and planters, no commercial signs. Bottom strip: weathered tiled concrete retaining wall with streaks of water, drainage holes, ventilation grating and a narrow steel utility door. No captions, no watermarks. Four stacked long rectangular horizontal photos.
+From the repository root, regenerate the cabin with Blender 4.5 and then rebuild Unity.
 
-### unity-project/Textures/tree.webp
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/cabin.py
+npm run build:unity
+```
 
-> Photorealistic cutout asset for landscape architecture. One large mature lush subtropical Hong Kong roadside Chinese banyan tree isolated on TRANSPARENT background. A single beautiful broad dense irregular canopy with several separate leafy branch clumps, hanging aerial roots and tiny gaps between leaves. A short light grey brown wood trunk divides into twisting branches halfway up. The canopy fills upper 75 percent of the frame and almost the entire width. Full crown visible, every edge of the tree inside frame, straight ahead viewed about halfway up the tree from the side, detailed sharp leaf outlines. Sunlit yellow green upper parts with some rich shaded deep dark green clumps, realistic dappling, natural afternoon colors. No sky, no people, no buildings, no ground, no shadow on floor, no decoration. Professional VFX compositing asset. Square composition.
+The script writes vertex colours, normals and indexed triangles into [Cabin/Resources](unity-project/Assets/Cabin/Resources). Dimensions are metres relative to the driver's eye. Keep the wheel and instrument needle pivots aligned with [DriverRig](unity-project/Assets/Cabin/DriverRig.cs). The car and van use the same interior design with different driver heights, seat offsets and cabin proportions.
+
+## Blender landmarks
+
+Open [Hodgson-landmarks.blend](survey/Hodgson-landmarks.blend) in Blender 4.5. Select a building in the `car` or `van` collection and use **Frame Selected** to jump to it. The scene starts at St Margaret’s Church. Objects record their source footprint IDs and, where available, survey sheets and parts.
+
+[The generator](scripts/landmark_models.py) pairs the UV triangles in `survey/landmarks` with 50 archived Lands Department WebP sheets. It samples colours on the corresponding faces, groups similar tones and adds site-specific geometry for the entrances, windows, roofs and other details. Coordinates are metres east and north of HK1980 (837000, 814000), with heights in HKPD. Keep the [source and rights notice](public/landmarks/NOTICE.txt) with copies.
+
+The generator loads [Blue Pool and Holly Road](scripts/landmark_bluepool.py), [Sing Woo Road](scripts/landmark_singwoo.py), [Leighton Road](scripts/landmark_leighton.py), [Lee Gardens](scripts/landmark_gardens.py) and [Wong Nai Chung Road and So Kon Po](scripts/landmark_valley.py) into one scene. Each replacement owns its survey footprint IDs. Five Lee Gardens sites lie outside the archived WebP coverage. Their catalog entries have a null `page` and an explicit local origin. The generator uses mapped CSDI outlines and roof levels for these buildings. The exporter checks pairs of separate models on each route for triangle intersections after rounding positions to centimetres. Set the podium roof and tower base together when fitting stacked buildings. The [footway compiler](scripts/neighbourhood.py) clips entrance paving against the existing roads and paths.
+
+To change a model in the game, edit its function in the generator or district script. The Blender file is an editable snapshot. Regeneration overwrites it, so save any manual edits separately. Run these commands from a checkout with Git commit `9726dc8` available. Set `LANDMARK_GIT` to the Git executable if Blender cannot find it on PATH.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/landmark_models.py -- survey/Hodgson-landmarks.blend
+npm run build
+```
+
+Omit `-- survey/Hodgson-landmarks.blend` to regenerate just the geometry and catalog in [survey/architecture](survey/architecture). Regular builds use those checked-in files. The [street compiler](src/landmarkModels.ts) replaces the corresponding footprint IDs and packs the geometry into the existing Unity cells. The browser needs neither Blender nor the source WebPs. Run `npm test` to check placement, road clearance and signal sightlines.
+
+## Street materials
+
+[CityBlock](unity-project/Assets/CityBlock.cs) builds walls, roofs and window bays. The offline wall survey and historical screenshots use adapted Lands Department data © Government of the Hong Kong Special Administrative Region, DATA.GOV.HK. See the [source and rights notice](public/landmarks/NOTICE.txt). The scene uses repeating ground materials. The asphalt was generated with the built-in image tool and converted to WebP using Sharp.
 
 ### unity-project/Textures/asphalt.webp
 
 > A seamless repeating square texture for a realistic driving simulator. Straight down orthographic full frame photograph of a 4 meter square of dry, worn, medium charcoal gray urban road asphalt. Fine aggregate grains with tiny glints and subtly patchy diffuse tone variation from natural traffic wear, very fine subtle faint short cracks in a few spots. Uniform grey color, lightly worn, no dramatic marks, no lines, no markings, no objects, no edges. Flat overcast diffuse illumination across the entire frame, no vignetting, true neutral color, perfectly tileable PBR albedo texture.
-
-### unity-project/Textures/traffic.webp
-
-> Photo realistic texture atlas game asset for a driving simulator, square, flat on seamless medium grey studio background. EXACT 2x2 contact sheet grid, each quadrant shows one separate single type of vehicle, fits inside that quadrant, all the vehicles aligned at their centers. ZERO gaps or grid lines. Lighting consistently soft daylight, dark windshield glass with reflections of sky and tree tops. Vehicles as BIG as possible in their quadrant. The camera views are all perfectly straight-on, strictly orthographic elevation, absolutely NO three-quarter view, no perspective, no view of sides or roof. TOP LEFT QUADRANT: front view of a Hong Kong style red modern double decker bus, very tall two decks of dark reflective glass, black top route display with yellow electronic text 8X and Chinese, white number plate, red lower. TOP RIGHT quadrant: back view of white Toyota Hiace panel van, yellow HK number plate, wide tinted rear window across top half, slim vertical tail lights, including little red L learner sign. BOTTOM LEFT quadrant: front view of a Hong Kong red urban taxi silver roof white taxi sign on roof, chrome grille and white license plate. BOTTOM RIGHT quadrant: front view of a dark silver Japanese sedan, modern headlights and grille and white license plate. All vehicles realistic photography and centered in their quadrants and positioned straight towards viewer at ground level, clear details. No captions or decorations.
-
-### unity-project/Textures/sides.webp
-
-> A photorealistic game asset sheet, tall portrait layout 2:3. Four orthographic SIDE ELEVATION vehicle photographs on flat medium-grey studio background. EACH ROW is one complete separate vehicle in PERFECT SIDE PROFILE exactly facing RIGHT. All are the same width on the page, fill width. Realistic vehicle photography, diffuse outdoor lighting, natural reflections of Hong Kong city trees on glass. No perspective, absolutely NO front or rear visible. Four nonoverlapping close spaced horizontal rows stacked one above the other, all facing right, no cropping. TOP ROW: red Hong Kong double decker city bus with two levels of dark tinted black windows, red panels, black passenger doors at front and middle, three axles. SECOND ROW: white 2019 Toyota Hiace commercial panel van, cargo area is white steel, rear windows covered, long wheelbase, black front tinted side window, sliding cargo door. THIRD ROW: classic Hong Kong bright red Toyota Crown Comfort taxi sedan, silver roof, white taxi light on roof and white Chinese taxi lettering on doors, tinted windows. BOTTOM ROW: modern dark metallic grey Japanese Toyota compact sedan with tinted windows. All different vehicles have exactly the same length in the image. No captions or decorative elements.
-
-### public/scene/dash.webp
-
-> Ultra photorealistic game asset cutout, very wide landscape format 3:1 aspect ratio. Only the dark dashboard of a modern right hand drive Japanese driving school car as seen from the driver's eyes looking straight ahead across the instrument cluster, from inside the car. No steering wheel. Entirely empty transparent background above the curving dashboard. The dash stretches across full image width and fills from halfway down the frame to the very bottom. A very realistic subtly textured graphite black and charcoal molded dashboard. A perfectly centered raised curved hood for the speedometer in the exact horizontal center, with very dark recessed instrument dials, blue-white glowing fine speedometer and tachometer markings, black rectangular air vents on the sides. Right side is closer, left side passenger dash recedes out across to the left, with rectangular stereo. Soft daylight from the upper left, very subtle rim highlights and light reflected on the leather grain. NO steering wheel, no inside pillars, no roof, no shadows on transparent background, no hands, no road, no exterior, no windshield, no typography or text. Real OEM black car interior. Completely fills width left to right and extends below bottom frame edge, only see the dashboard and nothing else. Upper half alpha transparent.
-
 
 ## Hillside materials
 
@@ -51,6 +65,10 @@ The renderer maps these façades and ground floors to fallback building envelope
 
 ## Happy Valley traffic
 
-`unity-project/Textures/fleet.webp` is an original generated texture sheet with side, front and rear views of a school private light bus, green minibus and coach. The Unity player wraps the images around three different vehicle profiles. The route strip is drawn separately in the Happy Valley atlas. The vehicles represent fictional operators.
+Unity builds original low-poly street models in `unity-project/Assets/StreetActors.cs`. Each vehicle uses a continuous shell with shaped glazing, separate lamps, trim, mirrors and wheel geometry. Warm neutrals, blue-grey glass and saturated transport liveries distinguish vehicle classes. Route lettering and taxi signs use the bilingual sign atlas. The bus and taxi operators are fictional.
+
+Both delivery scooters have teal bodywork. The Keeta rider uses yellow and green, and the foodpanda rider wears pink. Each insulated box has a reflective stripe and plain text on its back and sides. The lettering comes from two strips in cell zero of the shared sign atlas. Plain street faces use solid material 65. Both rider designs share the same simulated driving behaviour.
+
+Pedestrians share a library of 24 clothing and body variations. Their 20-pose gait uses planted feet, bent knees and opposing arm swings. Unity caches one mesh per requested style and pose for reuse across the street and mirrors.
 
 References for proportions, paint and lettering include [school private light buses](https://www.flickr.com/photos/legoblock/albums/72157675182797514/), [public light buses](https://en.wikipedia.org/wiki/Public_light_bus) and [a Hong Kong coach fleet](https://www.psg.com.hk/fleet). The green minibus displays the Causeway Bay (Lan Fong Road) destination of [route 30](https://h2-app-rr.hkemobility.gov.hk/ris_page/get_gmb_detail.php?lang=EN&route_id=2003472). It follows the Sing Woo Road section and turns into Village Road. Arrival times are simulated.
