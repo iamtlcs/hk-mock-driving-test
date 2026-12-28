@@ -742,6 +742,26 @@ def model(
         villas(surfaces)
     else:
         design()
+    route = "car" if page_id < 51 else "van"
+    assert set(ids) <= set(page["replace"][route])
+    export_model(name, route, ids, page_id, parts, design, roof, sill)
+
+
+def footprint_model(name, route, ids, design):
+    """Build on CSDI footprints beyond the archived street texture sheets."""
+    global origin
+    blocks = json.loads(Path("src/buildings.json").read_text())[route]
+    rings = [np.array(blocks[i][1][:-1]) for i in ids]
+    xy = np.vstack(rings)
+    origin = np.rint([*xy.mean(axis=0), 0])
+    vertices.clear()
+    polygons.clear()
+    colors.clear()
+    design(*rings)
+    export_model(name, route, ids, None, [], design)
+
+
+def export_model(name, route, ids, page_id, parts, design, roof=None, sill=None):
     # Blender welds the survey seams and detail panels into a single editable
     # local-space mesh. Export the evaluated mesh, preserving hard edges.
     mesh = bpy.data.meshes.new(name)
@@ -798,12 +818,14 @@ def model(
     mesh.update()
     ob = bpy.data.objects.new(name, mesh)
     ob.location = origin.tolist()
-    route = "car" if page_id < 51 else "van"
     if route not in bpy.data.collections:
         bpy.context.scene.collection.children.link(bpy.data.collections.new(route))
     bpy.data.collections[route].objects.link(ob)
-    ob["survey"] = page["id"]
-    ob["parts"] = parts
+    if page_id is None:
+        ob["footprints"] = ids
+    else:
+        ob["survey"] = pages[page_id]["id"]
+        ob["parts"] = parts
     points = np.rint(np.array([v.co[:] for v in mesh.vertices]) * 100)
     assert abs(points).max() < 32768 and len(points) < 65536
     packed = bytearray(struct.pack("<I", len(points)))
@@ -832,10 +854,16 @@ def model(
             raise ValueError(f"{name} overlaps {other} in {route}")
     meshes[route][name] = tree
     (out / (name + ".bin")).write_bytes(packed)
-    assert set(ids) <= set(page["replace"][route])
-    catalog.append(
-        {"name": name, "page": page_id, "parts": parts, "route": route, "replace": ids}
-    )
+    entry = {
+        "name": name,
+        "page": page_id,
+        "parts": parts,
+        "route": route,
+        "replace": ids,
+    }
+    if page_id is None:
+        entry["origin"] = origin[[0, 2, 1]].tolist()
+    catalog.append(entry)
     print(name, len(points), len(mesh.polygons))
 
 
@@ -928,7 +956,7 @@ model(
 model("st-margarets", 82, [0], [2], 20, ("cbbea8", "685a4a", "a29483"), church)
 # District scripts use the same mesh builder and material library. Isolate
 # their local functions so a shop, window or canopy name cannot shadow another.
-for district in ("leighton", "singwoo", "bluepool", "valley"):
+for district in ("leighton", "singwoo", "bluepool", "valley", "gardens"):
     runpy.run_path(
         str(Path(__file__).with_name(f"landmark_{district}.py")), init_globals=globals()
     )

@@ -438,6 +438,31 @@
     ]
   },
   {
+    "name": "le-cachet",
+    "page": 41,
+    "parts": [
+      1,
+      2,
+      3
+    ],
+    "route": "car",
+    "replace": [
+      435,
+      504
+    ]
+  },
+  {
+    "name": "sing-woo-turn",
+    "page": 25,
+    "parts": [
+      0
+    ],
+    "route": "car",
+    "replace": [
+      241
+    ]
+  },
+  {
     "name": "teikyo-kindergarten",
     "page": 4,
     "parts": [
@@ -508,6 +533,108 @@
     "replace": [
       474,
       510
+    ]
+  },
+  {
+    "name": "waiga-entrance",
+    "page": 50,
+    "parts": [
+      0
+    ],
+    "route": "car",
+    "replace": [
+      287,
+      507
+    ]
+  },
+  {
+    "name": "waiga-mansion",
+    "page": 2,
+    "parts": [
+      1,
+      3
+    ],
+    "route": "car",
+    "replace": [
+      475
+    ]
+  },
+  {
+    "name": "riverain-valley",
+    "page": 3,
+    "parts": [
+      2,
+      4,
+      5
+    ],
+    "route": "car",
+    "replace": [
+      48,
+      195
+    ]
+  },
+  {
+    "name": "hodenbond",
+    "page": 4,
+    "parts": [
+      1,
+      2
+    ],
+    "route": "car",
+    "replace": [
+      72,
+      85
+    ]
+  },
+  {
+    "name": "yuenita-villa",
+    "page": 9,
+    "parts": [
+      8
+    ],
+    "route": "car",
+    "replace": [
+      40
+    ]
+  },
+  {
+    "name": "moulin-court",
+    "page": 6,
+    "parts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "route": "car",
+    "replace": [
+      307,
+      373
+    ]
+  },
+  {
+    "name": "friendship-court",
+    "page": 22,
+    "parts": [
+      1,
+      5
+    ],
+    "route": "car",
+    "replace": [
+      18
+    ]
+  },
+  {
+    "name": "holly-court",
+    "page": 48,
+    "parts": [
+      5
+    ],
+    "route": "car",
+    "replace": [
+      89
     ]
   },
   {
@@ -595,6 +722,118 @@
     "route": "van",
     "replace": [
       635
+    ]
+  },
+  {
+    "name": "lee-garden-one",
+    "page": null,
+    "parts": [],
+    "route": "van",
+    "replace": [
+      134,
+      610
+    ],
+    "origin": [
+      83.0,
+      0.0,
+      1510.0
+    ]
+  },
+  {
+    "name": "lee-garden-three",
+    "page": null,
+    "parts": [],
+    "route": "van",
+    "replace": [
+      557,
+      382
+    ],
+    "origin": [
+      130.0,
+      0.0,
+      1451.0
+    ]
+  },
+  {
+    "name": "lee-garden-five",
+    "page": null,
+    "parts": [],
+    "route": "van",
+    "replace": [
+      491,
+      590
+    ],
+    "origin": [
+      162.0,
+      0.0,
+      1486.0
+    ]
+  },
+  {
+    "name": "lee-garden-six",
+    "page": null,
+    "parts": [],
+    "route": "van",
+    "replace": [
+      4
+    ],
+    "origin": [
+      186.0,
+      0.0,
+      1430.0
+    ]
+  },
+  {
+    "name": "lee-garden-two",
+    "page": null,
+    "parts": [],
+    "route": "van",
+    "replace": [
+      460,
+      583
+    ],
+    "origin": [
+      178.0,
+      0.0,
+      1530.0
+    ]
+  },
+  {
+    "name": "lippo-leighton",
+    "page": 57,
+    "parts": [
+      3,
+      4
+    ],
+    "route": "van",
+    "replace": [
+      282,
+      687
+    ]
+  },
+  {
+    "name": "zoroastrian-building",
+    "page": 57,
+    "parts": [
+      1,
+      5
+    ],
+    "route": "van",
+    "replace": [
+      510,
+      600
+    ]
+  },
+  {
+    "name": "bright-star-mansion",
+    "page": 58,
+    "parts": [
+      0,
+      1
+    ],
+    "route": "van",
+    "replace": [
+      94
     ]
   }
 ]

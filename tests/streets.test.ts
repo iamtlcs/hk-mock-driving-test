@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { defaults, insideBox, lane, move, routes } from '../src/world'
+import { defaults, insideBox, lane, move, previewEye, routes } from '../src/world'
 import { actor } from '../src/sim'
 import { Session } from './referencePhysics'
 import { streetView } from '../src/streetView'
@@ -27,6 +27,23 @@ test('Street View follows the selected road position and bearing, without sendin
     assert.equal(embed.get('heading'), query.get('heading'))
     assert.equal(embed.get('source'), 'outdoor')
     assert.equal(embed.get('radius'), '20')
+  }
+})
+
+test('Street View matches the raised Lee Gardens and Moulin Court preview angles on their own routes', () => {
+  for (const [van, pin, heading, pitch] of [
+    [true, 512, '16', '12'],
+    [false, 298, '48', '9'],
+  ] as const) {
+    assert.equal(previewEye(!van, pin), undefined)
+    const eye = previewEye(van, pin)
+    assert.ok(eye)
+    const link = streetView(eye, 'browser-key')
+    for (const url of [link.external, link.embed!]) {
+      const query = new URL(url).searchParams
+      assert.equal(query.get('heading'), heading)
+      assert.equal(query.get('pitch'), pitch)
+    }
   }
 })
 

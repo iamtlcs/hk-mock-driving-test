@@ -220,6 +220,115 @@ def sing_woo_court():
         stair.panel(x, 23.1, 0.08, 24.8, 0.22, "979594", 0.24)
 
 
+def le_cachet():
+    # Three awnings sit below the large copper grille facing the fuel station.
+    # The central arched opening and its pediment project from four piers.
+    lobby = Wall(315.67, 311.39, 322.31, 300.09, -1)
+    lobby.band(20.64, 4.59, 0.12, "595757")
+    lobby.band(25.23, 8.71, 0.09, "936f64")
+    lobby.band(34.02, 0.53, 0.41, "bcab96")
+    for x in [0.03, 3.57, 8.92, 12.43]:
+        lobby.panel(x, 25.2, 0.68, 8.83, 0.33, "cab9a3", 0.37)
+        lobby.panel(x - 0.08, 33.74, 0.84, 0.28, 0.49, cream, 0.6)
+    for x, w in [(0.71, 2.86), (4.25, 4.67), (9.6, 2.83)]:
+        lobby.lights(x, 21.53, w, 2.48, 3, 0.23, "302d2a", "bca78f", doors=x > 9)
+        lobby.panel(x - 0.03, 24.52, w + 0.06, 0.25, 1.01, "443e43", 1.1)
+        lobby.lights(x, 31.47, w, 1.91, 3, 0.16, "584c4a", "483e3c")
+        lobby.panel(x, 25.32, w, 4.96, 0.17, "b78572")
+        for dx in (0.05, w - 0.48):
+            lobby.panel(x + dx, 25.32, 0.41, 4.96, 0.23, "664f41")
+            for k in range(13):
+                lobby.panel(x + dx + 0.08, 25.36 + k * 0.38, 0.25, 0.21, 0.26, "c8a68c")
+        for i in range(3):
+            for j in range(5):
+                u = x + 0.48 + (i + 0.5) * (w - 0.96) / 3
+                z = 25.83 + 0.98 * j
+                for a, b in itertools.pairwise(
+                    [(0, 0.46), (0.29, 0), (0, -0.46), (-0.29, 0), (0, 0.46)]
+                ):
+                    face(
+                        [
+                            lobby.at(u + p, z + q, 0.28)
+                            for p, q in [a, b, (b[0] + 0.08, b[1]), (a[0] + 0.08, a[1])]
+                        ],
+                        "6d4a37",
+                    )
+    for i in range(12):
+        a = math.pi * i / 12
+        b = math.pi * (i + 1) / 12
+        face(
+            [
+                lobby.at(6.58 + r * math.cos(t), 29.53 + 0.73 * r * math.sin(t), 0.44)
+                for r, t in [(2.41, a), (2.41, b), (2.73, b), (2.73, a)]
+            ],
+            "ecd7bd",
+        )
+    for i in range(24):
+        lobby.panel(0.15 + i * 0.54, 33.57, 0.21, 0.39, 0.48, "f4e7d3", 0.18)
+    for edge in [
+        (316, 310.89, 317.24, 308.78),
+        (318.42, 308.86, 319.73, 306.65),
+        (320.1, 306.01, 321.32, 303.96),
+    ]:
+        window = Wall(*edge, -1)
+        for i in range(23):
+            window.lights(
+                0.12,
+                38.2 + i * 3.21,
+                window.w - 0.24,
+                2.43,
+                2,
+                0.13,
+                "3d5059",
+                "beab96",
+            )
+
+
+def sing_woo_turn():
+    # The sharp corner at the end of the tram turn has a recessed shop
+    # below pale horizontal bands and two rows of projecting windows.
+    for p in vertices:
+        if p[0] < 56.2 and p[1] < 557:
+            p[0] += 0.32
+    main = Wall(58.91, 561.43, 73.05, 551.51)
+    sing_shop(main, 0.32, 8.33, 5.41, "BISTRO", "4d3732", "debf87")
+    sing_shop(main, 5.84, 8.33, 5.61, "TEA", "bf8229", "ede1c3")
+    sing_shop(main, 11.58, 8.33, 5.39, "NEWS", "354c63", "ead8b0")
+    turn = Wall(53.65, 559.44, 58.91, 561.43)
+    turn.lights(0.17, 8.37, 5.28, 2.89, 4, 0.13, "465457", alloy, doors=True)
+    for wall in [
+        Wall(53.02, 561.12, 58.98, 563.37),
+        Wall(58.98, 563.37, 73.98, 552.84),
+    ]:
+        wall.band(11.42, 0.56, 0.26, "e1d3bb")
+        wall.band(11.98, 0.39, 0.21, "80624f")
+        for i in range(8):
+            z = 12.42 + i * 3
+            wall.lights(
+                0.19,
+                z + 0.42,
+                wall.w - 0.38,
+                1.61,
+                round(wall.w / 0.82),
+                0.11,
+                "596366",
+                "e2e2dc",
+            )
+            wall.band(z + 2.11, 0.82, 0.19, "dbcbb7")
+            wall.band(z + 2.11, 0.11, 0.23, "776359")
+            for j in range(round(wall.w / 6)):
+                if (j + i) % 3:
+                    x = 1.07 + 5.84 * j
+                    wall.panel(x, z + 0.18, 0.83, 0.52, 0.51, "c8c4bb", 0.54)
+                    for k in range(4):
+                        wall.panel(
+                            x + 0.07, z + 0.23 + k * 0.12, 0.57, 0.048, 0.54, "534f4b"
+                        )
+    main = Wall(58.98, 563.37, 73.98, 552.84)
+    main.panel(0.24, 11.61, 10.72, 1.02, 0.29, "e9dec8", 0.38)
+    main.lettering("VALLEY DINING", 1.1, 11.82, 8.91, 0.58, 0.34, "926137")
+
+
 model("sing-woo-one", 26, [0], [57], 8.35, ("d1af94", "547478", "918686"), sing_woo_one)
 model(
     "sing-woo-arcade",
@@ -256,4 +365,18 @@ model(
     18.48,
     ("b3b6b9", "475161", "929492"),
     sing_woo_court,
+)
+
+
+model(
+    "le-cachet",
+    41,
+    [1, 2, 3],
+    [435, 504],
+    21,
+    ("bda491", "644c41", "877e72"),
+    le_cachet,
+)
+model(
+    "sing-woo-turn", 25, [0], [241], 8.4, ("e0d0bf", "566361", "b1a69a"), sing_woo_turn
 )

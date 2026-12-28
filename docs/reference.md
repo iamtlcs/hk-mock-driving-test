@@ -75,7 +75,7 @@ The [3D Pedestrian Network](https://data.gov.hk/en-data/dataset/hk-landsd-openma
 
 [Watch the Leighton Road crossing](leighton-walk.mp4) or open the [route preview](route-preview.jpg). The recording shows 11 seconds of simulated time from a stationary van at 623 m with the cockpit overlays hidden.
 
-Walking is simulated locally. Pedestrians follow sections of the footway network, pause, turn and walk back. Selected crossing paths use gap checks, the simulated signal clock and approaching traffic. Oncoming vehicles slow for occupied crossings. Entering an occupied zebra crossing and stopping on a marked crossing are assessed separately. Someone walking along the adjacent pavement alone does not trigger a failure to yield. Crowd density, walking speeds, signal timings and decisions are practice scenarios.
+Walking is simulated locally. The private-car loop has 225 pavement walkers and the light-goods loop has 174. The simulator draws nearby walkers in 24 styles and spaces them closer together near shops. Pedestrians follow sections of the footway network, pause, turn and walk back. Selected crossing paths use gap checks, the simulated signal clock and approaching traffic. Oncoming vehicles slow for occupied crossings. Entering an occupied zebra crossing and stopping on a marked crossing are assessed separately. Someone walking along the adjacent pavement alone does not trigger a failure to yield. Crowd density, walking speeds, signal timings and decisions are practice scenarios.
 
 ## Give Way signs and landmarks
 
@@ -138,12 +138,16 @@ To repeat the measurements, run `npx tsx scripts/survey-facades.ts` from a check
 
 ### Individually modelled landmarks
 
-The 47 [Blender models](../ARTWORK.md#blender-landmarks) replace 72 survey footprints. The original survey provides locations, heights and massing. The archived WebPs guide the colours and details. Signs and architectural finishes are interpretations of the historical survey.
+The 65 [Blender models](../ARTWORK.md#blender-landmarks) replace 101 survey footprints. The original survey provides locations, heights and massing. The archived WebPs guide the colours and details. Signs and architectural finishes are interpretations of the historical survey.
 
 | Route | Sites | Unity views |
 | --- | --- | --- |
 | Private car | Precious Blood Kindergarten, Precious Blood Primary School, Blue Garden, The Ellipsis, Wong Nai Chung Municipal Services Building and Happy Valley Police Station | The Ellipsis [before](preview/ellipsis-before.jpg) · [after](preview/ellipsis.jpg) and the [municipal entrance](preview/municipal.jpg) |
 | Light goods | Olympic House, Hong Kong Stadium, Road Safety Association, Academy of Innovation, Crowne Plaza and St Margaret’s Church | St Margaret’s [before](preview/church-before.jpg) · [after](preview/church.jpg), [uphill view](preview/church-uphill.jpg) and [Olympic House](preview/olympic-house.jpg) |
+
+Choose **Light goods → Route & parking → Street landmarks → Lee Gardens · Hoi Ping Road** to see [Lee Garden Three behind the Leighton Road frontage](preview/lee-gardens.jpg). The model includes Lee Garden One, Two, Three, Five and Six. The [Lee Gardens directory](https://www.leegardens.com.hk/eng/about/) and January 2024 Street View panoramas on [Leighton Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2770824%2C114.1851025&heading=12&pitch=14&fov=100), [Hoi Ping Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2772811%2C114.1852190&heading=6&pitch=33&fov=100) and [Sunning Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2776784%2C114.1855392&heading=269&pitch=14&fov=100) guided the entrances, signs and façade details.
+
+For **Private car**, follow the [Street View survey](private-streets.md) around the loop. The landmark menu includes [Moulin Court](preview/moulin-court.jpg) at the Blue Pool Road fork, [Friendship Court shops](preview/friendship-court.jpg), [Le Cachet](preview/le-cachet.jpg) on Sing Woo Road and [Holly Court](preview/holly-court.jpg) on the return.
 
 In **Route & parking → Street landmarks**, choose **Leighton Centre · tram junction** to see the [retail corner](preview/leighton-centre.jpg). The vertical fins, large advertising panels and flanking shop bays follow the [Leighton Road Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2777598%2C114.1835986&heading=280&pitch=10&fov=94). Across the tram tracks, Lee Theatre Plaza has a curved entrance below its tower. The [opposite corner](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2777598%2C114.1835986&heading=45&pitch=10&fov=94) has horizontal louvres beneath the recessed office windows.
 
@@ -169,11 +173,12 @@ Choose **Light goods → Route & parking → Street landmarks → Broadwood Road
 
 At the hairpin, the [Broadwood Road retaining wall](preview/broadwood-wall.jpg) follows the lower footway at its base and the upper road at its crest. The [previous view](preview/broadwood-wall-before.jpg) shows the gap beneath the higher road.
 
-The street generator fills small enclosed gaps in the footway mesh that do not touch a road. During the Unity bake, neighbouring triangles share edge subdivisions so the surface stays joined on slopes and kerb ramps.
+The street generator joins the pavement to nearby walls, gates and entrances, fills small enclosed gaps and clips the result to the road edges. Vertical faces close the exposed backs of paths above sloping ground. During the Unity bake, neighbouring triangles share edge subdivisions so the surface stays joined on slopes and kerb ramps.
 
 | Footway | Before | After |
 | --- | --- | --- |
 | Private car · shopfronts | [Gap](preview/footway-car-before.jpg) | [Paved](preview/footway-car.jpg) |
+| Light goods · gate | [Exposed ground](preview/gate-before.jpg) | [Paved](preview/gate.jpg) |
 | Light goods · pedestrian refuge | [Gap](preview/footway-van-before.jpg) | [Paved](preview/footway-van.jpg) |
 
 Unity blends grass and rock according to the angle of the terrain. Retaining walls use separate materials. The woodland importer uses heights from the [CEDD slope register](https://data.gov.hk/en-data/dataset/hk-cedd-csu-cedd-man-made-slopes) to keep trees off wall faces. The [AFCD habitat map](https://data.gov.hk/en-data/dataset/hk-afcd-afcdlist-habitatmap) supplies woodland and woody shrubland areas. The importer scatters trees inside them and excludes roads and nearby buildings. These visual layers leave tyre contact, hill starts and driving assessment unchanged.

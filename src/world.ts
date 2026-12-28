@@ -28,19 +28,24 @@ export const defaults: Config = {
 }
 export type P = { x: number; z: number }
 export type Pose = P & { a: number }
-// Local eye positions for the two January 2024 pins and an estimated
+// Local eye positions for the January 2024 pins and an estimated
 // July 2023 view of the end of Stadium Path.
 // These preview cameras do not change the vehicle's seat or steering.
-export const junctionViews = new Map<number, Pose>([
+type PreviewEye = Pose & { pitch?: number }
+export const junctionViews = new Map<number, PreviewEye>([
   [488, { x: 129.45, z: 1338.79, a: (24.41 * Math.PI) / 180 }],
+  [512, { x: 126, z: 1361, a: 0.28, pitch: 0.21 }],
   [1567, { x: 144.52, z: 1254.56, a: (22.68 * Math.PI) / 180 }],
   [2023, { x: 351.25, z: 1025.95, a: -2.4983 }],
 ])
 // The side-on yard preview is across the road from the fence. This
 // camera is only used for inspection, never as a driving spawn.
-export function previewEye(van: boolean, landmark?: number): Pose | undefined {
+export function previewEye(van: boolean, landmark?: number): PreviewEye | undefined {
   if (landmark === undefined) return
   if (van) return junctionViews.get(landmark)
+  if (landmark === 298) return { x: 504, z: 138, a: 0.83, pitch: 0.16 }
+  if (landmark === 1385) return { x: 310, z: 310, a: 1.98, pitch: 0.3 }
+  if (landmark === 1683) return { x: 475, z: 119, a: -1.97, pitch: 0.24 }
   if (landmark === 1866) return { x: 342.86, z: 43.92, a: 1.08 }
 }
 // s increases away from the dead end. Positive x faces the wooded bank
@@ -443,7 +448,13 @@ function build(van: boolean) {
       parts.push({ x, z, a: Math.atan2(u - x, v - z), start: length, len })
       length += len
     }
-    return { length, parts }
+    // Denser crowds on retail streets, quieter along the residential slopes.
+    // Resolve this once from the surveyed path, independent of the player's position.
+    const middle = parts[Math.floor(parts.length / 2)]
+    const name = middle ? legs[nearest(middle).seg.leg].name : ''
+    const shops = ['Leighton Road', 'Sing Woo Road', 'Wong Nai Chung junction'].includes(name)
+    const spacing = shops ? 10 : name === 'Wong Nai Chung Road' ? 13 : 17
+    return { length, parts, count: Math.ceil(length / spacing) }
   })
   const markings = street.marks.flatMap(([code, points]) => {
     if (code !== 1001 && code !== 1040) return []

@@ -11,7 +11,10 @@ static class StreetActors
     const int Ink=0x222833, Pane=0x203342, Alloy=0xa8b2b7, Ivory=0xf4ead5;
     static readonly Dictionary<int,Mesh> cache=new();
 
-    static readonly float[] heights={1,.93f,.99f,.94f,1.01f,.91f,.964f,.956f,1.035f,.96f,.99f,.943f};
+    // One resting pose plus a sampled walk cycle, shared by all instances.
+    const int GaitSamples=20, Poses=GaitSamples+1;
+    static readonly float[] heights={1,.93f,.99f,.94f,1.01f,.91f,.964f,.956f,1.035f,.96f,.99f,.943f,
+        .98f,.95f,1.02f,.86f,.96f,.935f,.89f,.99f,1.015f,.90f,.976f,.924f};
 
     public static Mesh Pose(int model,int dimensions,float time,float speed,out float scale)
     {
@@ -20,8 +23,8 @@ static class StreetActors
             int style=(model-Walker)%heights.Length;
             scale=heights[style];
             float stride=time*speed/(1.12f*scale)+style*.19f;
-            int step=speed<=0 ? 0 : 1+Mathf.FloorToInt(stride*24)%24;
-            model=Walker+25*style+step;
+            int step=speed<=0 ? 0 : 1+Mathf.FloorToInt(stride*GaitSamples)%GaitSamples;
+            model=Walker+Poses*style+step;
         }
         return Build(model,dimensions);
     }
@@ -31,7 +34,7 @@ static class StreetActors
         if(cache.TryGetValue(model,out var mesh)) return mesh;
         var b=new Form();
         float w=(dimensions/10000)*.01f, l=(dimensions%10000)*.01f;
-        if(model>=Walker) Person(b,(model-Walker)/25,(model-Walker)%25-1,false);
+        if(model>=Walker) Person(b,(model-Walker)/Poses,(model-Walker)%Poses-1,false);
         else if(model==Cone) {
             b.Box(Ink,0,0,0,.34f,.05f,.34f);
             b.Loft(0xef591c,new(0,.05f,0,.145f,.145f),new(0,.34f,0,.082f,.082f));
@@ -165,13 +168,19 @@ static class StreetActors
     }
 
     static readonly int[] shirts={0x32647c,0xd49c87,0xd1cec6,0x547492,0xa9844e,0x64455b,
-        0x29323e,0x91ada9,0xbbc5cb,0xcfb385,0x6d775a,0xe0d8d0};
+        0x29323e,0x91ada9,0xbbc5cb,0xcfb385,0x6d775a,0xe0d8d0,
+        0x16817c,0xa66c48,0xa54438,0xeae6dd,0x363f52,0x785794,
+        0xaccddd,0xcb9580,0xe38a31,0x778b69,0x374a77,0x764058};
     static readonly int[] skins={0xcf9871,0xd6a585,0xba845d,0xdfb693,0xca9270};
     static void Person(Form b,int style,int step,bool pushing)
     {
-        int shirt=shirts[style],skin=skins[style%5],trousers=style%3==2?0x475b70:Ink;
-        int hair=style==2?0x716965:style%3==1?0x3a2824:0x211e20;
-        float phase=step/24f, z=pushing?-.55f:0;
+        int shirt=shirts[style],skin=skins[style%skins.Length],trousers=style%3==2?0x475b70:Ink;
+        bool school=style==15||style==18, sport=style==14||style==17;
+        bool jacket=style==6||style==13||style==16||style==23;
+        bool senior=style==2||style==16||style==23;
+        bool delivery=style==12||style==22;
+        int hair=senior?0x827d79:style%3==1?0x3a2824:0x211e20;
+        float phase=step/(float)GaitSamples, z=pushing?-.55f:0;
         float hip=.89f+.017f*(1-Mathf.Cos(phase*4*Mathf.PI));
         foreach(int side in sides){
             float x=side*.09f,t=Mathf.Repeat(phase+(side<0 ? .5f:0),1);
@@ -182,16 +191,28 @@ static class StreetActors
             float ankle=.076f+lift, rise=hip-ankle;
             float chord=Mathf.Sqrt(rise*rise+stride*stride);
             float bend=Mathf.Sqrt(Mathf.Max(0,.431f*.431f-chord*chord/4))/chord;
-            b.Loft(trousers,new(x,ankle,z+stride,.055f,.058f),
-                new(x,ankle+rise/2+stride*bend,z+stride/2+rise*bend,.071f,.074f),
-                new(x,hip,z,.091f,.112f));
-            b.Box(0x29272b,x,lift,z+stride+.053f,.126f,.093f,.242f);
+            var knee=new Ring(x,ankle+rise/2+stride*bend,z+stride/2+rise*bend,.071f,.074f);
+            var foot=new Ring(x,ankle,z+stride,.055f,.058f);
+            var thigh=new Ring(x,hip,z,.091f,.112f);
+            if(sport||school){
+                b.Loft(school?Ivory:skin,foot,knee);
+                b.Loft(trousers,knee,thigh);
+            } else b.Loft(trousers,foot,knee,thigh);
+            b.Box(sport||school?Ivory:0x29272b,x,lift,z+stride+.053f,.126f,.093f,.242f);
             float arm=side*.218f, reach=pushing ? .30f:-stride*.8f;
-            b.Loft(skin,new(arm,.805f,z+reach,.037f,.046f),
+            b.Loft(jacket?shirt:skin,new(arm,.805f,z+reach,.037f,.046f),
                 new(arm,.99f,z+reach*.67f,.046f,.048f),
                 new(arm,1.18f,z+reach*.44f,.047f,.054f));
             b.Loft(shirt,new(arm,1.12f,z+reach*.48f,.060f,.074f),
                 new(arm,hip+.41f,z,.069f,.084f),new(arm*.8f,hip+.52f,z,.044f,.056f));
+            if(jacket) b.Box(skin,arm,.75f,z+reach,.068f,.08f,.079f);
+            if(side==1 && (style==5||style==19||style==23)){
+                // The bag follows the hand and clears the thigh on each step.
+                int bag=style==19?0x8e5339:0x48596a;
+                b.Box(bag,.258f,.46f,z+reach,.127f,.25f,.27f);
+                foreach(int sign in sides) b.Box(bag,.237f,.71f,z+reach+sign*.065f,.018f,.10f,.016f);
+                b.Box(bag,.237f,.805f,z+reach,.018f,.014f,.145f);
+            }
         }
         b.Loft(shirt,new(0,hip-.055f,z,.186f,.132f),new(0,hip+.24f,z,.169f,.125f),
             new(0,hip+.48f,z,.208f,.129f),new(0,hip+.556f,z,.071f,.072f));
@@ -205,12 +226,33 @@ static class StreetActors
             b.Box(hair,side*.035f,hip+.747f,z+.116f,.031f,.006f,.01f);
         }
         b.Box(0x934f46,0,hip+.666f,z+.111f,.036f,.006f,.01f);
-        if(style%2==1) b.Loft(hair,new(0,hip+.465f,z-.11f,.082f,.053f),
+        if(style==17||style==19||style==23) b.Loft(hair,new(0,hip+.743f,z-.106f,.046f,.04f),
+            new(0,hip+.81f,z-.113f,.069f,.066f),new(0,hip+.866f,z-.116f,.034f,.035f));
+        else if(style%2==1) b.Loft(hair,new(0,hip+.465f,z-.11f,.082f,.053f),
             new(0,hip+.72f,z-.066f,.099f,.081f),new(0,hip+.84f,z-.034f,.082f,.08f));
-        if(style%3==0) {
-            b.Box(0x383c50,0,hip+.061f,z-.159f,.279f,.384f,.17f);
-            b.Box(0x525569,0,hip+.082f,z-.236f,.23f,.166f,.06f);
+        if(style%3==0||delivery) {
+            int pack=delivery?shirt:school?0x713044:0x383c50;
+            b.Box(pack,0,hip+.061f,z-.159f,.279f,.384f,.17f);
+            b.Box(delivery?Ivory:0x525569,0,hip+.082f,z-.236f,.23f,delivery ? .064f : .166f,.06f);
             foreach(int side in sides) b.Box(Ink,side*.119f,hip+.19f,z+.098f,.034f,.31f,.037f);
+        }
+        if(delivery||sport||style==20){
+            int cap=style==20?0xf6c248:delivery?shirt:Ivory;
+            b.Loft(cap,new(0,hip+.77f,z,.113f,.137f),new(0,hip+.88f,z,.098f,.115f),
+                new(0,hip+.92f,z,.042f,.057f));
+            b.Box(cap,0,hip+.77f,z+.126f,.18f,.016f,.114f);
+        }
+        if(style==20||sport) {
+            foreach(int side in sides)
+                b.Box(Ivory,0,hip+.142f,z+side*.122f,.208f,.042f,.018f);
+        }
+        if(style==13||style==15||style==21)
+            b.Loft(style==15?0x344661:shirt,new(0,hip-.26f,z,.216f,.199f),
+                new(0,hip+.035f,z,.19f,.139f));
+        if(jacket||school){
+            b.Quad(Ivory,new(-.105f,hip+.50f,z+.132f),new(0,hip+.185f,z+.132f),
+                new(.105f,hip+.50f,z+.132f),new(0,hip+.56f,z+.08f));
+            b.Box(school?0x7d263b:Ink,0,hip+.25f,z+.137f,.045f,.245f,.012f);
         }
     }
 

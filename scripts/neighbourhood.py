@@ -102,25 +102,7 @@ def district(full, road, margins, streets, car):
     return merged, beyond
 
 
-def complete_footways(mesh):
-    """Close small islands of exposed ground after clipping and cm rounding."""
-    paving = sh.union_all(sh.polygons(mesh["pavement"]))
-    roads = sh.union_all(sh.polygons(mesh["road"] + mesh["outerRoad"]))
-    sh.prepare(roads)
-    # A narrow pavement around a refuge or a fork in the pedestrian network
-    # can form a ring. Leave courtyards, large planted areas and roads open.
-    patches = []
-    for part in sh.get_parts(paving):
-        for ring in part.interiors:
-            gap = sh.Polygon(ring)
-            if 0.001 < gap.area <= 25 and not roads.intersects(gap):
-                patches.append(gap)
-    for patch in patches:
-        for tri in sh.get_parts(sh.constrained_delaunay_triangles(patch)):
-            mesh["pavement"].append(sh.get_coordinates(tri)[:3].tolist())
-
-
-def entrance_paving(key, mesh):
+def entrance_paving(key):
     """Carry footways up to recessed doors, including under arcade roofs."""
     if key == "car":
         aprons = [
@@ -166,14 +148,47 @@ def entrance_paving(key, mesh):
                 (-79, 1463),
             ],
         ]
+    return sh.union_all([sh.Polygon(ring) for ring in aprons])
+
+
+def complete_footways(key, mesh, buildings):
+    """Stitch the back of the path to nearby walls and seal narrow recesses."""
+    paving = sh.union_all(sh.polygons(mesh["pavement"])).union(entrance_paving(key))
+    road = sh.union_all(sh.polygons(mesh["road"]))
+    # A short break at a door or along a wall is open to the verge, so
+    # searching only for holes entirely enclosed by paving misses it.
+    reach = 1.9
+    edge = paving.buffer(reach)
+    sh.prepare(edge)
+    walls = [sh.LineString(p).buffer(0.08) for p in mesh["walls"] + mesh["gates"]]
+    blocks = [sh.Polygon(ring).buffer(0) for _, ring in buildings]
+    front = sh.union_all([p for p in blocks + walls if edge.intersects(p)])
+    whole = sh.union_all([paving, road, front])
+    closed = whole.buffer(reach / 2, quad_segs=3).buffer(-reach / 2, quad_segs=3)
+    # A repair has to touch the footway. Leave detached courtyards, wide
+    # planted verges and open ground between unrelated buildings alone.
+    gaps = closed.difference(whole).intersection(edge)
+    sh.prepare(paving)
+    repairs = [
+        p for p in sh.get_parts(gaps) if p.area > 0.04 and paving.intersects(p)
+    ]
+    fill = sh.union_all(repairs).buffer(0.05, quad_segs=2).simplify(0.035)
+    # Retriangulate together. Appending isolated patches leaves T-junctions
+    # on sloping paths. Clip last against the actual exported carriageways,
+    # whose tile edges have already been rounded to the survey grid.
+    surface = sh.union_all([paving, fill, road]).simplify(0.018).buffer(0)
+    # A refuge, fork or entrance can form a ring in the joined mesh.
+    # Keep the larger courtyards and clip all roads out after filling.
+    surface = sh.union_all([
+        sh.Polygon(p.exterior, [r for r in p.interiors if sh.Polygon(r).area > 25])
+        for p in sh.get_parts(surface)
+    ])
     occupied = sh.union_all(
-        sh.polygons(
-            mesh["road"] + mesh["outerRoad"] + mesh["pavement"] + mesh["outerPaving"]
-        )
+        sh.polygons(mesh["road"] + mesh["outerRoad"] + mesh["outerPaving"])
     )
-    gaps = sh.union_all([sh.Polygon(ring) for ring in aprons]).difference(occupied)
-    for gap in sh.get_parts(gaps):
-        if gap.area < 0.01:
-            continue
-        for tri in sh.get_parts(sh.constrained_delaunay_triangles(gap)):
-            mesh["pavement"].append(sh.get_coordinates(tri)[:3].round(6).tolist())
+    path = surface.difference(occupied, grid_size=0.0001)
+    mesh["pavement"] = [
+        sh.get_coordinates(t)[:3].round(4).tolist()
+        for t in sh.get_parts(sh.constrained_delaunay_triangles(path))
+        if t.area > 1e-8
+    ]

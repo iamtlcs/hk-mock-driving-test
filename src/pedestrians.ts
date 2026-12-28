@@ -1,28 +1,29 @@
 import { clamp, dist, forward, lateral, move, type Pose, type Path } from './world'
 import { hawthornParking, type Actor } from './traffic'
+import { walkerStyles } from './actorModels'
 
 type Crossing = Path['crossings'][number]
 type Journey = { fromRight: boolean; metres: number; wait: number }
 
 function walker(p: Pose, v: number, style: number, lift: number): Actor {
-  return { ...p, kind: 'walker', w: 0.56, l: 0.55, v, style: style % 12, lift }
+  return { ...p, kind: 'walker', w: 0.56, l: 0.55, v, style: style % walkerStyles, lift }
 }
 
 export function pavementWalkers(path: Path, near: Pose, time: number) {
   const people: Actor[] = []
-  path.walks.forEach(({ parts, length }, i) => {
+  path.walks.forEach(({ parts, length, count }, i) => {
     if (!parts.length || dist(near, parts[0]) > length + 95) return
-    const count = Math.min(3, Math.ceil(length / 40))
     for (let j = 0; j < count; j++) {
-      const id = i * 5 + j,
+      const id = i * 29 + j,
         speed = 0.96 + ((id * 7) % 10) * 0.054
-      // Each walker covers a stretch, pauses and walks back without wrapping.
-      const end = length / count - 0.5,
+      // Keep neighbouring walkers apart even when two paths share an endpoint.
+      const margin = 0.85
+      const end = length / count - 2 * margin,
         period = end + speed * 2
       const t = (time * speed + id * 17.13) % (period * 2)
       const back = t >= period
       const u = Math.min(end, t % period)
-      const s = (j * length) / count + 0.25 + (back ? end - u : u)
+      const s = (j * length) / count + margin + (back ? end - u : u)
       const at = (d: number) => {
         const k = parts.find((k) => d <= k.start + k.len) ?? parts.at(-1)!
         return move(k, d - k.start)
@@ -35,7 +36,7 @@ export function pavementWalkers(path: Path, near: Pose, time: number) {
       // Turn on the spot during the pause instead of flipping by 180°.
       const tTurn = clamp(((t % period) - end) / (speed * 2), 0, 1)
       pos.a += Math.PI * (Number(back) + tTurn * tTurn * (3 - 2 * tTurn))
-      people.push(walker(pos, u < end ? speed : 0, id, 0.126))
+      people.push(walker(pos, u < end ? speed : 0, id * 7, 0.126))
     }
   })
   return people

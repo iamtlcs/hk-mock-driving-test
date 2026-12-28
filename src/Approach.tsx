@@ -55,6 +55,7 @@ export default function Approach({
             signal: 0,
             yard: false,
             look,
+            lookUp: eye?.pitch,
             rpm: 0,
             steer: 0,
           },

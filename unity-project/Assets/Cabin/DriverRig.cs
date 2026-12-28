@@ -10,7 +10,6 @@ sealed class DriverRig
     Transform rear;
     readonly Material material = new Material(Shader.Find("Hodgson/Interior"));
     readonly Camera[] views;
-    readonly Transform[] hands = new Transform[2], sleeves = new Transform[2];
     float previousTime = -1, previousSpeed, previousHeading;
     float roadGrade, roadCross, dive, lean, heave;
     float gradeRate, crossRate, diveRate, leanRate, heaveRate;
@@ -25,13 +24,6 @@ sealed class DriverRig
         cabin = Part(Load("cabin"),null,Vector3.zero);
         MountedMirrors.Install(cabin,views);
         wheel = Part(Load("wheel"),cabin,new Vector3(0,-.315f,.49f));
-        var grip=Load("grip");
-        var sleeve=Load("sleeve");
-        for(int i=0;i<2;i++) {
-            hands[i]=Part(grip,cabin,Vector3.zero);
-            hands[i].localScale=new Vector3(i==0?-1:1,1,1);
-            sleeves[i]=Part(sleeve,cabin,Vector3.zero);
-        }
         var needle = Load("needle");
         tach = Part(needle,cabin,new Vector3(-.076f,-.23f,.615f));
         speedometer = Part(needle,cabin,new Vector3(.076f,-.23f,.615f));
@@ -75,18 +67,6 @@ sealed class DriverRig
     {
         var tilt=Quaternion.Euler(16,0,0);
         wheel.localRotation=tilt*Quaternion.AngleAxis(-steer*405,Vector3.forward);
-        // Hands follow small corrections and feed the rim through the palms at lock.
-        float turn=-52*(float)System.Math.Tanh(steer*7.8f);
-        for(int i=0;i<2;i++) {
-            int side=i==0?-1:1;
-            var grip=tilt*Quaternion.AngleAxis(turn+side*7,Vector3.forward);
-            var hand=hands[i];
-            hand.localRotation=grip;
-            hand.localPosition=wheel.localPosition+grip*new Vector3(side*.173f,0,0);
-            Vector3 wrist=hand.localPosition+grip*new Vector3(side*.03f,-.055f,-.036f);
-            sleeves[i].localPosition=wrist;
-            sleeves[i].localRotation=Quaternion.FromToRotation(Vector3.up,new Vector3(side*.25f,-.57f,.10f)-wrist);
-        }
     }
 
     // Input order matches the drive header in scene.ts. Angles from the survey are radians.

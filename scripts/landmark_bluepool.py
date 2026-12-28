@@ -240,6 +240,283 @@ def holly_balconies():
         core.panel(x, 48.77, 0.095, 38.7, 0.2, "d6b28f", 0.23)
 
 
+def waiga_entrance():
+    # 6–8 Hawthorn Road. The low podium has its own survey sheet. Its
+    # entrance sits between two staggered screens of open concrete blocks.
+    wall = Wall(373.96, 129.53, 356.47, 91.8)
+    wall.band(42.5, 5.25, 0.095, "ddd3c1")
+    wall.band(47.75, 0.53, 0.38, "233c36")
+    wall.band(47.65, 0.1, 0.39, cream)
+    wall.lights(10.55, 44.04, 2.49, 2.77, 2, 0.14, "1f2b2a", brass, doors=True)
+    wall.panel(10.86, 44.9, 0.27, 0.44, 0.21, "e2ceb2")
+    wall.lettering("WAIGA MANSION", 10.5, 46.93, 2.6, 0.19, 0.14, ink)
+    for x in [10.11, 13.38]:
+        wall.panel(x, 45.54, 0.15, 0.53, 0.22, ink, 0.14)
+        wall.panel(x, 46.04, 0.15, 0.04, 0.24, "fff1ad")
+    for x, z, n in [(1.18, 44.32, 11), (14.16, 44.83, 10), (23.5, 45.4, 10)]:
+        wall.panel(x, z, n * 0.68, 1.84, 0.14, "36332f")
+        for j in range(8):
+            wall.panel(x, z + j * 0.23, n * 0.68, 0.057, 0.21, cream)
+            for k in range(n):
+                wall.panel(
+                    x + 0.08 + 0.68 * k + 0.34 * (j % 2),
+                    z + j * 0.23,
+                    0.14,
+                    0.23,
+                    0.23,
+                    cream,
+                )
+
+
+def waiga_tower():
+    # Two projecting window strips, a slim stair light and inset end bays.
+    for j, edge in enumerate(
+        [
+            (370.54, 133.16, 367.93, 127.49),
+            (368.5, 127.23, 366.7, 123.3),
+            (367.07, 123.12, 365.85, 120.48),
+            (365.48, 120.65, 363.70, 116.80),
+            (363.13, 117.06, 360.57, 111.50),
+        ]
+    ):
+        bay = Wall(*edge)
+        for i in range(11):
+            z = 49.45 + 3.1 * i
+            if j == 2:
+                bay.lights(0.48, z + 1.46, 1.87, 0.45, 3, 0.11, "484744", cream)
+                continue
+            bay.lights(0.33, z + 0.72, bay.w - 0.66, 1.65, 5, 0.12, "586467", "d8dbd9")
+            if j in (1, 3):
+                bay.band(z, 0.72, 0.17, "3e5253")
+                bay.band(z - 0.12, 0.12, 0.29, cream)
+            elif i % 3:
+                bay.panel(0.35, z + 0.18, 0.78, 0.5, 0.43, "b2b1a9", 0.5)
+                bay.panel(0.43, z + 0.24, 0.45, 0.35, 0.46, ink)
+
+
+def riverain():
+    # At the give-way line opposite Hawthorn, green-glazed stacks step
+    # back from the granite plinth and paired gate lights.
+    base = Wall(418.98, 189.71, 401.82, 197.82)
+    base.band(33.2, 5.25, 0.08, "94958f")
+    base.band(38.43, 0.18, 0.22, "555851")
+    base.panel(13.34, 34.01, 3.84, 3.22, 0.11, "426e66")
+    for x in [13.34, 15.26, 17.18]:
+        base.panel(x, 34, 0.076, 3.3, 0.18, alloy)
+    for i in range(4):
+        x = 0.56 + i * 3.07
+        base.panel(x, 36.47, 2.18, 0.94, 0.13, "76766f")
+        base.panel(x + 0.12, 36.47, 1.94, 0.74, 0.15, "b6b7ad")
+        base.panel(x + 2.5, 35.72, 0.21, 2.92, 0.22, ink, 0.27)
+        base.panel(x + 2.41, 38.63, 0.39, 0.37, 0.32, "fff0c3", 0.36)
+        base.panel(x + 2.35, 39, 0.51, 0.08, 0.39, ink, 0.48)
+    for j, edge in enumerate(
+        [
+            (421.13, 194.23, 415.88, 196.76),
+            (415.67, 196.33, 412.37, 197.89),
+            (412.93, 199.7, 409.62, 201.28),
+            (410.95, 204.07, 406.17, 206.33),
+        ]
+    ):
+        wall = Wall(*edge)
+        for i in range(6):
+            z = 40.61 + 2.86 * i
+            if j in (1, 2):
+                wall.band(z, 0.83, 1.25, "679785")
+                wall.lights(
+                    0.23, z + 0.83, wall.w - 0.46, 1.94, 3, 1.22, "425956", green
+                )
+            else:
+                wall.lights(0.61, z + 0.69, wall.w - 1.22, 1.61, 4, 0.09, glass, cream)
+                wall.band(z + 0.46, 0.19, 0.19, cream)
+        wall.panel(0, 40.57, 0.27, 17.17, 0.31, "356255", 0.36)
+
+
+def hodenbond():
+    # Continuous curved balcony line around the bend above the school.
+    arc = [
+        (463.32, 179.96),
+        (458.28, 178.76),
+        (454.8, 178.47),
+        (452.48, 178.45),
+        (449.68, 178.57),
+        (446.48, 179.01),
+        (443.25, 179.73),
+        (440.12, 180.75),
+        (437.18, 182.02),
+    ]
+    for j, (a, b) in enumerate(itertools.pairwise(arc)):
+        wall = Wall(*a, *b)
+        wall.band(38.1, 4.83, 0.24, "a9a69f")
+        wall.band(42.93, 0.22, 0.35, "ece7d4")
+        if j in (2, 5, 6):
+            wall.panel(0.08, 39.12, wall.w - 0.16, 3.41, 0.31, "4f524e")
+            for i in range(8):
+                wall.panel(0.1, 39.2 + i * 0.4, wall.w - 0.2, 0.21, 0.35, "777974")
+        if j in (6, 7):
+            wall.panel(0.05, 40.82, wall.w - 0.1, 1.41, 0.41, "f6edda", 0.19)
+            wall.lettering(
+                "CAR" if j == 7 else "CITY",
+                0.18,
+                41.19,
+                wall.w - 0.36,
+                0.7,
+                0.45,
+                "3c5d41",
+            )
+        for i in range(7):
+            z = 46.12 + i * 3
+            wall.band(z, 0.8, 0.19, "dbcfac")
+            wall.lights(0.12, z + 0.81, wall.w - 0.24, 1.71, 3, 0.15, "566568", cream)
+            wall.band(z + 2.68, 0.16, 0.27, "fff5d8")
+            if (i + j) % 4 == 0:
+                wall.panel(0.3, z + 0.23, 0.81, 0.45, 0.53, "b4b3a8", 0.48)
+                for k in range(3):
+                    wall.panel(0.35, z + 0.31 + k * 0.1, 0.51, 0.05, 0.56, ink)
+
+
+def yuenita():
+    # The rear survey corner projects into the adjacent utility hut.
+    for p in vertices:
+        if p[1] > 338 and 426.9 < p[0] < 430.3:
+            p[0] -= 0.93
+    front = Wall(424.35, 313.51, 411.77, 332.55)
+    front.band(53.54, 1.28, 0.51, "524e51")
+    for j in range(5):
+        x = j * 4.51
+        front.panel(x, 47.1, 0.42, 6.47, 0.44, "595457", 0.71)
+        for k in range(6):
+            z = 55.1 + k * 3.22
+            front.lights(x + 0.32, z + 0.51, 3.91, 1.74, 5, 0.33, "677578", "e5e5e2")
+            front.panel(x + 0.16, z + 0.33, 4.21, 0.16, 0.49, cream, 0.62)
+    # Stepped balustrade over the sloping stone toe.
+    for j in range(8):
+        x, z = j * 2.8, 50.67 - j * 0.35
+        front.panel(x, 45.6, 2.8, z - 45.6, 2.34, "827666", 0.43)
+        front.panel(x, z, 2.8, 0.14, 2.45, cream, 0.64)
+        front.panel(x, z + 0.93, 2.8, 0.15, 2.44, cream, 0.36)
+        for k in range(9):
+            front.panel(x + k * 0.31, z + 0.14, 0.12, 0.79, 2.35, "e9ded1", 0.16)
+
+
+def moulin():
+    # Curve of the terracotta garage opposite the triangular traffic island.
+    # Tuck the two back corners behind the neighbouring survey outlines.
+    for p in vertices:
+        if p[1] < 142:
+            p[1] = max(p[1], 141.44 + 0.012 * (p[0] - 515))
+        if p[0] > 550:
+            p[1] = min(p[1], 165.32)
+    arc = [
+        (514.39, 141.46),
+        (514.94, 144.03),
+        (515.38, 146.43),
+        (515.8, 149.18),
+        (516.13, 151.94),
+        (516.35, 154.71),
+        (516.49, 157.49),
+        (516.52, 160.27),
+        (516.46, 163.17),
+    ]
+    for j, (a, b) in enumerate(itertools.pairwise(arc)):
+        wall = Wall(*a, *b)
+        wall.panel(0, 49.6, 0.28, 8.06, 0.18, "93614d", 0.26)
+        wall.panel(0.28, 53.19, wall.w - 0.28, 4.44, 0.07, "c69b7f")
+        wall.panel(0.28, 54.05, wall.w - 0.28, 1.52, 0.12, "302f31")
+        for i in range(6):
+            wall.panel(0.31, 54.11 + i * 0.22, wall.w - 0.31, 0.05, 0.17, "745f54")
+        if j not in (2, 3, 4, 5):
+            wall.panel(0.28, 49.28, wall.w - 0.28, 3.91, 0.07, "b48765", 0.19)
+        wall.band(56.61, 1.05, 0.21, "996b5a")
+    for garage in [
+        Wall(518.48, 147.17, 518.92, 150.42),
+        Wall(519.31, 153.84, 519.48, 156.92),
+    ]:
+        garage.band(49.45, 3.55, 0.08, "29282b")
+        for i in range(14):
+            garage.panel(0.06, 50 + i * 0.2, garage.w - 0.12, 0.055, 0.13, "45454a")
+    lobby = Wall(515.8, 149.18, 516.13, 151.94)
+    lobby.panel(0, 49.84, lobby.w, 3.24, 0.84, "50474b", 1.36)
+    lobby.lights(0.43, 49.97, 1.94, 2.93, 2, 0.89, "252828", "a69269", doors=True)
+    lobby.panel(-0.31, 53.08, lobby.w + 0.62, 1.31, 1.05, "4c464c", 1.16)
+    lobby.lettering("MOULIN", 0.55, 53.81, 1.65, 0.28, 1.1, "dbc596")
+    lobby.lettering("COURT", 0.72, 53.41, 1.31, 0.25, 1.1, "dbc596")
+    for bay in [
+        Wall(524.08, 143.83, 523.55, 151.56),
+        Wall(523.51, 153.87, 523, 161.38),
+    ]:
+        for j in range(11):
+            z = 58.1 + j * 3.18
+            bay.lights(0.31, z + 0.83, bay.w - 0.62, 1.91, 7, 0.16, "626869", cream)
+            bay.band(z, 0.76, 0.34, "ddd3cb")
+        bay.panel(0, 57.9, 0.28, 35.71, 0.55, "906762", 0.58)
+
+
+def friendship():
+    # The shops span a gradient of three metres. Awning heights follow
+    # each doorway, with a single line of clerestory windows above.
+    base = Wall(145.33, 567.05, 180.22, 542.14)
+    for i, title in enumerate(
+        ["STUDIO", "SPORT", "VALLEY", "CLUB", "ESTATE", "FLORIST", "LIVING"]
+    ):
+        x, z = 0.22 + i * 6.07, 11.42 + 0.42 * i
+        base.lights(x, z, 5.49, 2.91, 5, 0.12, "3e4c4e", "bdb8a4", doors=True)
+        base.panel(
+            x,
+            z + 2.87,
+            5.53,
+            0.5,
+            0.88,
+            ["45474b", "254763", "323237", "292a2e", "683532", "4a6455", "867352"][i],
+            0.99,
+        )
+        base.lettering(title, x + 1.3, z + 2.99, 2.93, 0.24, 0.91, cream)
+        base.panel(x - 0.19, z - 0.5, 0.19, 19.43 - z, 0.31, "dfd9d1", 0.39)
+        height = 18.98 - max(16.85, z + 3.53)
+        base.lights(x, 18.98 - height, 5.5, height, 4, 0.15, "555957", alloy)
+        base.panel(x, 19, 5.5, 0.15, 0.45, cream, 0.48)
+    for edge in [
+        (142.47, 560.9, 148.99, 556.25),
+        (150.99, 554.82, 157.56, 550.13),
+        (161.24, 547.39, 167.79, 542.71),
+        (169.31, 541.63, 176.29, 536.64),
+    ]:
+        wall = Wall(*edge)
+        for i in range(16):
+            z = 21.02 + 3.08 * i
+            wall.lights(
+                0.33, z + 0.69, wall.w - 0.66, 1.78, 6, 0.11, "767574", "e5dfcf"
+            )
+            wall.panel(2.24, z, 3.45, 0.88, 0.92, "ba9569", 0.98)
+            wall.panel(2.2, z + 0.88, 3.53, 0.085, 0.98, cream, 0.21)
+
+
+def holly_court():
+    # Horizontal slots below the cream central staircase, 2 Holly Road.
+    wall = Wall(445.2, 113.19, 476.5, 113.76)
+    wall.band(48.96, 2.75, 0.13, "d8cfbc")
+    for i in range(10):
+        x = 3.12 * i
+        wall.panel(x, 49.02, 0.22, 3.67, 0.27, "ede8d8", 0.43)
+        for k in range(3):
+            wall.panel(x + 0.22, 51.71 + 0.37 * k, 2.9, 0.16, 0.16, "e8e5d6", 0.27)
+    stair = Wall(460.48, 108.79, 465.93, 108.9)
+    for x in [0.31, 2.41, 4.51]:
+        stair.panel(x, 51.72, 0.61, 10.79, 0.47, "f7efde", 0.52)
+    for x in [0.92, 3.02]:
+        for i in range(3):
+            stair.lights(x, 53.22 + i * 3.33, 1.49, 2.14, 3, 0.11, "526879", alloy)
+    stair.panel(-0.4, 62.41, stair.w + 0.8, 0.29, 0.78, "f4ead4", 0.85)
+    for wing in [
+        Wall(454.17, 105.67, 460.54, 105.79),
+        Wall(465.99, 105.81, 473.85, 105.96),
+    ]:
+        for i in range(3):
+            z = 52.22 + i * 2.98
+            wing.lights(0.42, z, wing.w - 0.84, 1.65, 6, 0.14, "5d6261", cream)
+            wing.band(z - 0.18, 0.18, 0.38, cream)
+
+
 model(
     "teikyo-kindergarten", 4, [0, 3], [52], 39, ("eee8da", "594841", "d0c9bd"), teikyo
 )
@@ -268,3 +545,48 @@ model(
     ("bd8a6c", "554a48", "a39789"),
     holly_balconies,
 )
+
+model(
+    "waiga-entrance",
+    50,
+    [0],
+    [287, 507],
+    44,
+    ("e1d9ca", "41544e", "c5c0b5"),
+    waiga_entrance,
+    roof=(48.35, 48.68),
+)
+model(
+    "waiga-mansion",
+    2,
+    [1, 3],
+    [475],
+    0,
+    ("c4c1b8", "495956", "b5afa5"),
+    waiga_tower,
+    sill=(48.69, 52.8),
+)
+model(
+    "riverain-valley",
+    3,
+    [2, 4, 5],
+    [48, 195],
+    35,
+    ("d1d3c6", "466358", "a4aaa4"),
+    riverain,
+)
+model("hodenbond", 4, [1, 2], [72, 85], 43, ("cec4ae", "626257", "b3aaa2"), hodenbond)
+model("yuenita-villa", 9, [8], [40], 50, ("e1dfdb", "445563", "acb0ad"), yuenita)
+model(
+    "moulin-court",
+    6,
+    [0, 1, 2, 3, 4, 5],
+    [307, 373],
+    50,
+    ("c49982", "644f4b", "ac8c79"),
+    moulin,
+)
+model(
+    "friendship-court", 22, [1, 5], [18], 12, ("e0dbce", "73695f", "bdb4a6"), friendship
+)
+model("holly-court", 48, [5], [89], 52, ("e3d3b9", "616660", "c4bcae"), holly_court)

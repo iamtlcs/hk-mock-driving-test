@@ -615,7 +615,15 @@ export function bake(c: Pick<Config, 'van'>) {
         paved ? 'b4ac9d' : 'ffffff',
         paved ? 31 : 43,
       )
-    if (paved) pavementTriangles(triangles, emit)
+    // The terrain is lowered 80 cm to keep slopes out of the road. Seal the
+    // exposed backs of paths down into that ground. Kerbs cover the road side.
+    const returnFace = (a: P, b: P) => {
+      const middle = segment(a, b)
+      const p = move(middle, dist(a, b) / 2)
+      if (path.onRoad(move(p, 0, 0.06)) || path.onRoad(move(p, 0, -0.06))) return
+      batch(a).quad(xyz(a, -1.1), xyz(b, -1.1), vertex(b), vertex(a), '958e80')
+    }
+    if (paved) pavementTriangles(triangles, emit, returnFace)
     else for (const t of triangles) roadTriangle(point(t[0]), point(t[1]), point(t[2]), emit)
   }
   const seams = geo.seams.flatMap((line) =>

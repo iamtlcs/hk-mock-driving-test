@@ -1,12 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nativeActor } from '../src/actorModels'
+import { nativeActor, walkerStyles } from '../src/actorModels'
 import { actor } from '../src/traffic'
 
 const origin = { x: 0, z: 0, a: 0 }
 
-test('the same 12 walker models can be reused at rest or in motion', () => {
-  for (let style = 0; style < 12; style++) {
+test('all 24 walker models can be reused at rest or in motion', () => {
+  assert.equal(walkerStyles, 24)
+  for (let style = 0; style < walkerStyles; style++) {
     const pedestrian = { ...actor('walker', origin), style }
     assert.equal(nativeActor(pedestrian).model, 100 + style)
     assert.deepEqual(nativeActor(pedestrian), nativeActor({ ...pedestrian, v: 1.2 }))

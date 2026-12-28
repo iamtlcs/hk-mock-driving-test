@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import catalog from '../survey/architecture/catalog.json'
 import pages from '../src/landmarks.json'
+import buildings from '../src/buildings.json'
 import { landmarkModels } from '../src/landmarkModels'
 import { signalPoles } from '../src/signalSight'
 import { Batch, type XYZ } from '../src/surveyBake'
@@ -45,7 +46,13 @@ for (const path of routes) {
     for (const [i, asset] of assets.entries()) {
       const b = models[i],
         p = b.positions
-      const [left, bottom, right, top] = pages[asset.page].bounds
+      const outline = asset.replace.flatMap((id) => buildings[key][id][1] as number[][])
+      const xs = outline.map(([x]) => x)
+      const zs = outline.map(([, z]) => z)
+      const [left, bottom, right, top] =
+        asset.page === null
+          ? [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]
+          : pages[asset.page].bounds
       assert.ok(p.length > 0 && p.length % 12 === 0 && p.every(Number.isFinite))
       assert.ok(b.colors.every(Number.isFinite) && b.uv.every(Number.isFinite))
       const rays: [XYZ, XYZ][] = []

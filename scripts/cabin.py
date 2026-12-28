@@ -242,31 +242,6 @@ box((0,.173,-.001),(.012,.037,.037),orange,.005)
 group='needle'
 box((0,.021,0),(.003,.054,.002),orange,0)
 
-# Right hand wrapped around the rim at three o'clock. Mirror in Unity for the left.
-# Fingers curve behind the rim, leaving the knuckles and thumb visible from the seat.
-group='grip'
-def oval(p,size,color,angle=0):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=7,radius=1,location=xyz(*p))
-    ob=finish(color)
-    ob.scale=xyz(*size)
-    ob.rotation_euler.y=angle
-skin='cb906b'
-oval((.018,-.008,-.012),(.034,.054,.028),skin,-.12)
-for i in range(4):
-    y=.032-i*.018
-    reach=[.034,.037,.033,.024][i]
-    oval((.014,y,.009),(.024,.011,.022),skin)
-    oval((-.003,y,.022),(reach,.010,.012),'b87a56')
-    oval((-.018,y,.008),(.009,.010,.017),'ad7250')
-oval((-.008,.003,-.022),(.015,.042,.014),'de9f75',-.62)
-oval((-.024,.028,-.021),(.014,.022,.014),'dea279',-.27)
-oval((.029,-.046,-.028),(.032,.045,.026),skin,-.41)
-group='sleeve'
-# Local +Y runs from the cuff towards the driver's elbow.
-bar((0,0,0),(0,.35,0),.099,.096,'253950',.026)
-bar((0,-.009,0),(0,.031,0),.087,.086,'394d61',.014)
-bar((0,.015,0),(0,.021,0),.089,.088,'91a9b9',.002)
-
 # Indexed flat normals, colours and triangles, one mesh per pivot.
 out = Path(__file__).resolve().parents[1]/'unity-project/Assets/Cabin/Resources'
 graph=bpy.context.evaluated_depsgraph_get()

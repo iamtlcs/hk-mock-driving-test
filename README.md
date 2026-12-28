@@ -9,13 +9,13 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 
 ## Gameplay
 
-![Right-hand driving position with the Unity dashboard, moving hands and live mirrors](docs/preview/cockpit.jpg)
+![Right-hand driving position with the Unity dashboard and live mirrors](docs/preview/cockpit.jpg)
 
 The driver sits on the right. Press **Q** for the [left mirror](docs/preview/left-mirror.jpg), **E** for the [right mirror](docs/preview/right-mirror.jpg) or **X** for the [centre mirror](docs/preview/rear-mirror.jpg). The door mirrors stay to either side as you glance towards them. A quick glance up shows the centre mirror with the road still in view. Hold the key to keep looking.
 
-During a [blind-spot check](docs/preview/shoulder-van.png), the camera turns independently of the dashboard. The wheel, hands and gauge needles respond to the vehicle. Enable reduced motion on your device to disable road vibration, cornering lean and brake dive.
+During a [blind-spot check](docs/preview/shoulder-van.png), the camera turns independently of the dashboard. The wheel and gauge needles respond to the vehicle. Enable reduced motion on your device to disable road vibration, cornering lean and brake dive.
 
-The [driving guide](docs/driving.md#finding-the-return-turn) explains the two return turns. Preview the [Broadwood Road junction](docs/preview/broadwood-link.jpg) and the [practice yard](docs/preview/parking.jpg).
+The [driving guide](docs/driving.md#finding-the-return-turn) explains the two return turns. Preview the [Broadwood Road junction](docs/preview/broadwood-link.jpg) and the [practice yard](docs/preview/parking.jpg). In **Route & parking → Street landmarks**, explore [Lee Gardens](docs/preview/lee-gardens.jpg) on the light-goods route or [Moulin Court](docs/preview/moulin-court.jpg) on the [private-car loop](docs/private-streets.md).
 
 On a phone, turn to landscape. See the [automatic](docs/preview/mobile-auto.png) and [manual](docs/preview/mobile-manual.png) controls. Steer with your left thumb and slide up on the accelerator or brake with your right thumb. Tap a mirror or blind-spot button for a quick check or hold to keep looking.
 
