@@ -180,8 +180,8 @@ export function ElevationMap({
         [1318, 'Broadwood Road hillside', '樂活道斜坡', 0.18],
         [1195, 'Uphill left · Broadwood Road', '上斜左轉 · 樂活道', 0, 1166],
         [1380, 'Broadwood Road → Link Road', '樂活道 → 連道', 0, 1350],
-        [1980, 'Hong Kong Stadium', '香港大球場'],
-        [2064, 'Stadium Path · road end', '大球場徑 · 路盡頭', 0, 2036],
+        [1939, 'Hong Kong Stadium', '香港大球場'],
+        [2023, 'Stadium Path · road end', '大球場徑 · 路盡頭', 0, 1995],
       ]
     : [
         [6, 'Hawthorn Road', '荷塘道'],

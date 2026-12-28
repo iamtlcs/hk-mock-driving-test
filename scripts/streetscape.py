@@ -277,6 +277,13 @@ def corridor(route, margins):
                 for k, sign in enumerate((-1,1)):
                     ray = sh.LineString([p, p+15*normal*sign])
                     widths[i][k] = round(ray.intersection(road).length,2)
+        # Limit the turning corridor to the nearest kerb at Link Road.
+        for i, (p, normal) in enumerate(zip(midpoints, normals)):
+            if 1576 <= (i + .5) * lines[0].length / len(widths) < 1610:
+                for k, sign in enumerate((-1, 1)):
+                    ray = sh.LineString([p, p + 4.45 * normal * sign])
+                    edge = ray.intersection(road.boundary)
+                    widths[i][k] = 4.45 if edge.is_empty else round(sh.Point(p).distance(edge), 2)
     if route["legs"][0]["name"] == "Hawthorn Road":
         road = hawthorn_end(road)
         for i, (p, normal) in enumerate(zip(midpoints, normals)):
@@ -643,6 +650,13 @@ def compile_route(
     crossings.extend(
         c for c in crossing_rows(path, network, approach_road) if c["id"] not in ids
     )
+    # The outbound lane crosses this informal link to the refuge. The
+    # surveyed centreline misses it and the return turns before the island.
+    if route["legs"][0]["name"] == "Stadium Path" and not any(
+        c["id"] == 280010641 for c in crossings
+    ):
+        crossings.append(dict(id=280010641, kind=32, s=427.49,
+                              ends=[[138.72, 1280.01], [146.15, 1280.13]]))
     crossings.sort(key=lambda c: c["s"])
     gaps = sh.union_all([sh.LineString(c["ends"]).buffer(2.3) for c in crossings])
     # Only the crossing on the itinerary has an active signal cycle and
@@ -675,9 +689,6 @@ def compile_route(
             [1106, [[145.51,1265.5],[146.62,1277.7]]],
             [1106, [[151.35,1265.6],[151.75,1277]]],
             [1104, [[146.5,1284.5],[144.9,1295],[141.55,1307]]],
-            [1107, [[145.55,1288.5],[145.82,1290.7],[147,1292.45],[148.7,1293.52],
-                    [150.8,1293.8],[153.2,1293.22],[154.8,1291.7],[155.6,1289.7],
-                    [155.7,1285.8]]],
             [1104, [[155.7,1285.8],[155.7,1278.6],[157.5,1271],[161.5,1262.4],
                     [169.35,1252.99]]],
             [1040, [[148.35,1250],[148.6,1253],[149.4,1255],[151.9,1256.9],

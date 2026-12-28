@@ -87,7 +87,7 @@ try {
   const profile = page.getByRole('slider', { name: 'Route elevation' })
   await profile.focus()
   await page.keyboard.press('End')
-  assert.match(await profile.getAttribute('aria-valuetext'), /2092 m/)
+  assert.match(await profile.getAttribute('aria-valuetext'), /2051 m/)
   await click('Next yellow box')
   assert.match(await profile.getAttribute('aria-valuetext'), /402 m/)
   const streetLink = page.locator('.referenceTools a')
@@ -123,8 +123,8 @@ try {
     const players = document.querySelectorAll('canvas[id^="hodgson-web-"]')
     return players.length === 1 && players[0].hodgson?.presented
   })
-  await places.selectOption('1980')
-  assert.match(await profile.getAttribute('aria-valuetext'), /Eastern Hospital Road · 1980 m/)
+  await places.selectOption('1939')
+  assert.match(await profile.getAttribute('aria-valuetext'), /Eastern Hospital Road · 1939 m/)
   // Buildings now use in-memory footprint edges. Changing views must never
   // request a photo atlas or substitute a streamed model for a neighbouring block.
   assert.equal(

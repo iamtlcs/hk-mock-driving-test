@@ -54,7 +54,7 @@ export function driveRoute(van, native, traffic = 'medium', seed = 0) {
       }
     const v = s.drive.speed,
       rear = move(s.pose, -w / 2)
-    const tight = [157, 278, 970, 1613, 1663, 1784, 109, 1977, 2001].some(
+    const tight = [157, 278, 970, 1592, 1622, 1743, 109, 1936, 1960].some(
       (t) => Math.abs(track - t) < 24,
     )
     const look = tight ? 3.55 : Math.max(4, Math.min(6, v * 0.9))

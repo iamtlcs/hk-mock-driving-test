@@ -19,7 +19,7 @@
 
 The small map rotates with the vehicle. Follow the yellow arrows. Grey roads include streets you have already driven. Near the end, look for the green finish flag.
 
-- **Light goods** — go straight through the box at Broadwood Road onto Link Road. On the downhill approach [take the sharp right onto Caroline Hill Road](preview/link-return.jpg) towards the stadium. The left slip leads back towards Leighton Road.
+- **Light goods** — go straight through the box at Broadwood Road onto Link Road. Downhill on Link Road, take the lane marked with a [right arrow](preview/link-arrow.jpg). Turn right **before the pedestrian island**, across the narrow part of the yellow box, onto Caroline Hill Road towards the stadium. The straight lane leads back towards Leighton Road.
 - **Private car** — take the sharp left onto Blue Pool Road on the first visit. On the return along Sing Woo Road [turn right onto Holly Road](preview/holly-return.jpg) and then left onto Hawthorn Road.
 
 To rehearse either approach, open **Route & parking → Street landmarks** and select **Link Road → Caroline Hill Road** or **Return right · Holly Road**. Choose **Practise this turn · Guided**.

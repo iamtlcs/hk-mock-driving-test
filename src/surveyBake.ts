@@ -523,7 +523,7 @@ export function bake(c: Pick<Config, 'van'>) {
   })
   const turns: { p: Pose; code: number }[] = []
   for (const l of path.legs) {
-    if (!l.dir || (c.van && (l.name === 'Leighton Road' || l.s === path.legs[6].s))) continue
+    if (!l.dir || (c.van && (l.name === 'Leighton Road' || l.s === path.linkReturn))) continue
     if (path.controls.some((k) => k.kind === 'give' && Math.abs(l.s - 22 - (k.s - 4)) < 4)) continue
     const p = path.laneAt(l.s - 22)
     if (!c.van && l.s > 950 && l.s < 990) continue

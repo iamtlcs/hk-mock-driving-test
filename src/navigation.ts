@@ -20,15 +20,19 @@ export function roadCue(path: Path, progress: number, zh: boolean) {
     )
   for (const [index, leg] of path.legs.entries()) {
     if (!index || leg.name === 'Wong Nai Chung junction') continue
-    const returning = path.van && leg.name === 'Caroline Hill Road' && leg.dir === 1
+    const returning = leg.s === path.linkReturn
     const distance = progress - leg.s
     if (distance >= (returning ? 22 : leg.dir ? 7 : 3)) continue
     if (returning)
       return cue(
         leg.s,
         1,
-        T('Sharp right onto Caroline Hill Road', '大幅右轉入加路連山道'),
-        T('Take the right lane towards the stadium', '靠右線沿安全島往大球場'),
+        T('Turn right onto Caroline Hill Road', '右轉入加路連山道'),
+        distance < -12
+          ? T('Use the right lane towards the stadium', '靠右線往大球場')
+          : distance < 5
+            ? T('Turn before the island', '在安全島前右轉')
+            : T('Follow the bend towards the stadium', '沿彎位往大球場'),
       )
     if (leg.name === 'Holly Road')
       return cue(

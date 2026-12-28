@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { lineStrokes } from '../src/paint'
 import { actor } from '../src/sim'
 import { Session } from './referencePhysics'
-import { defaults, dist, move, routes, phase, insideBox } from '../src/world'
+import { defaults, dist, move, routes, phase, insideBox, lane } from '../src/world'
 
 const path = routes[1]
 test('Leighton and Link junctions have distinct refuges and open connecting arms', () => {
@@ -167,4 +167,86 @@ test('Percival Street refuge leaves both tram rails and the full tram body clear
   const box = path.sideBoxes.find((b) => insideBox({ x: -46, z: 1436 }, b.outline))!
   assert.ok(box.paint.length)
   for (const [x, z] of box.outline) assert.ok(path.onRoad({ x, z }))
+})
+
+test('Link Road return turns at the arrow across the box, before the refuge', () => {
+  const session = new Session({ ...defaults, van: true }, 1544)
+  const turn = path.legs[6].s
+  const box = path.controls.find((c) => c.s > 1500 && c.box)!.box!
+  const v = session.drive.v
+  let crossed = false
+  for (let s = 1544; s < turn + 32; s += 0.25) {
+    const pos = path.laneAt(s)
+    session.pose = pos
+    session.drive.speed = 3
+    session.assessMotion(session.progress)
+    assert.ok(!session.wrong, 'Lost the right turn at ' + s)
+    if (s === 1583) {
+      assert.equal(session.manoeuvre.distance, 0)
+      assert.match(session.manoeuvre.detail, /before the island/)
+    }
+    if (s > turn && insideBox(pos, box.outline)) crossed = true
+    if (s >= turn && s <= turn + 22) {
+      for (const end of [-1, 1])
+        for (const side of [-1, 1]) {
+          const corner = move(pos, (end * v.length) / 2, (side * v.width) / 2)
+          assert.ok(path.onRoad(corner), 'Corner off road at ' + s)
+          assert.ok(corner.z < 1278.2, 'Turn went beyond the refuge at ' + s)
+        }
+    }
+  }
+  assert.ok(crossed)
+  assert.equal(session.lastTurn, 6)
+  assert.ok(session.progress > turn + 30)
+  assert.ok(!session.events.some((e) => e.item === 'kerb' || e.item === 'route'))
+})
+
+test('Driving on past the island cannot rejoin the return via the old outer loop', () => {
+  const s = new Session({ ...defaults, van: true }, 1578)
+  for (const [x, z, a] of [
+    [144.5, 1270, 0],
+    [144.5, 1274, 0],
+    [144, 1279, 0],
+    [143, 1287, 0],
+    [144, 1293, 0.45],
+    [150, 1296, 1.57],
+    [157, 1290, 3.1],
+    [158, 1276, 2.9],
+    [161, 1268, 2.7],
+  ]) {
+    s.pose = { x, z, a }
+    s.drive.speed = 3
+    s.assessMotion(s.progress)
+    if (z >= 1279 || x >= 150) assert.ok(s.wrong)
+  }
+  assert.match(s.tip, /Missed right turn/)
+  s.reset()
+  assert.ok(s.progress + 5 < path.controls.find((c) => c.s > 1500 && c.box)!.s)
+  assert.equal(s.wrong, false)
+  assert.equal(s.manoeuvre.dir, 1)
+  assert.ok(!s.actors.some((a) => a.id === -1))
+})
+
+test('Link Road checks the exit of the lane being used on both arms of the yellow box', () => {
+  const control = path.controls.find((c) => c.box?.turnExit)!
+  const turnExit = control.box!.turnExit!
+  assert.ok(turnExit.x > 150.7 && turnExit.x < 151 && turnExit.z < 1277)
+  const straight = path.at(control.box!.exit, lane)
+  const right = path.laneAt(control.box!.exit)
+  for (const [entry, waiting, blocked] of [
+    [1566.58, straight, false],
+    [1566.58, right, true],
+    [1585.46, straight, false],
+    [1585.46, turnExit, true],
+  ] as const) {
+    const session = new Session({ ...defaults, van: true }, entry)
+    session.actors = [actor('taxi', move(waiting, 4))]
+    session.drive.speed = 3
+    session.assessMotion(entry - 0.1, path.laneAt(entry - 0.1))
+    assert.equal(
+      session.events.some((e) => e.item === 'box'),
+      blocked,
+      'Exit check at ' + entry,
+    )
+  }
 })

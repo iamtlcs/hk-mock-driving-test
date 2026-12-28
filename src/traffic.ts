@@ -231,7 +231,27 @@ function alongRoute(path: Path, level: TrafficLevel, seed: number) {
     cruise: 6.9 + random() * 1.5,
     current: undefined as Actor | undefined,
   }))
-  return { start, length, slots, station }
+  // Link Road through traffic stays under the straight arrow. Join the
+  // earlier traversal in the left lane, clear of the right-turn pocket.
+  const throughStart = 1554
+  const throughEnd = 440
+  const point = ({ x, z }: Pose) => [x, z]
+  const through = path.van
+    ? roadPath([
+        point(path.laneAt(throughStart)),
+        [140.95, 1254],
+        [141, 1271.13],
+        [141, 1280],
+        [140.68, 1287.6],
+        point(path.laneAt(throughEnd)),
+      ])
+    : undefined
+  const throughLane = (pos: number) => {
+    if (!through || (pos < throughStart && pos >= throughEnd)) return
+    const s = pos < throughEnd ? pos + length : pos
+    return through.at(((s - throughStart) * through.length) / (throughEnd + length - throughStart))
+  }
+  return { start, length, slots, station, throughLane }
 }
 function schedules(path: Path, seed: number, level: TrafficLevel) {
   // Each drive samples once. Pausing or drawing more frames never changes a trip.
@@ -621,6 +641,9 @@ export class Fleet {
     // The box exercise starts with a waiting taxi. Once released it keeps
     // driving until it has actually left all the views.
     const box = path.controls.find((c) => c.box && c.box.exit - c.s > 5)
+    // On a return-leg retry the outbound exercise is already behind us.
+    // Recreating its stationary taxi would block the Link Road right turn.
+    if (this.first && path.van && box?.box && progress > box.box.exit) this.cleared = true
     if (box?.box && !this.cleared) {
       if (
         this.queueSince < 0 &&
@@ -667,17 +690,7 @@ export class Fleet {
       let side = path.van ? -1.92 : lane
       if (pos > 310 && pos < 395)
         side += 1.55 * clamp((15 - dist(path.laneAt(pos), this.cart ?? path.laneAt(345))) / 10, 0, 1)
-      const p = lanePose(pos, side)
-      if (path.van && pos > 1580) {
-        const blend = (pos - 1580) / 11
-        const q = lanePose(pos - flow.length, side)
-        return {
-          x: p.x + (q.x - p.x) * blend,
-          z: p.z + (q.z - p.z) * blend,
-          a: p.a + (q.a - p.a) * blend,
-        }
-      }
-      return p
+      return flow.throughLane(pos) ?? lanePose(pos, side)
     }
     // Cars do not overtake one another. Initial omissions near the
     // learner leave a gap, so find the next occupied slot on the loop.

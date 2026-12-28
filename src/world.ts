@@ -34,7 +34,7 @@ export type Pose = P & { a: number }
 export const junctionViews = new Map<number, Pose>([
   [488, { x: 129.45, z: 1338.79, a: (24.41 * Math.PI) / 180 }],
   [1567, { x: 144.52, z: 1254.56, a: (22.68 * Math.PI) / 180 }],
-  [2064, { x: 351.25, z: 1025.95, a: -2.4983 }],
+  [2023, { x: 351.25, z: 1025.95, a: -2.4983 }],
 ])
 // The side-on yard preview is across the road from the fence. This
 // camera is only used for inspection, never as a driving spawn.
@@ -111,7 +111,7 @@ type Control = Pose & {
   kind: 'stop' | 'give' | 'light' | 'zebra' | 'box'
   signalKey?: number
   line?: { id: number; ends: number[][] }
-  box?: { outline: number[][]; exit: number; id: number }
+  box?: { outline: number[][]; exit: number; id: number; turnExit?: Pose }
 }
 export type Path = ReturnType<typeof build>
 export const half = 4.45,
@@ -151,6 +151,7 @@ function build(van: boolean) {
       last = p
     }
   })
+  const linkReturn = van ? legs[6].s : Infinity
   data.links.forEach((l, i) => {
     let previous: P | undefined
     for (const [j, [x, z]] of l.points.entries()) {
@@ -224,15 +225,15 @@ function build(van: boolean) {
           : curve(crest, at(724), (s - 678) / 46, 16.4, 15.1)
       return move(centre, 0, r)
     }
-    // Take the right-hand lane on the Link Road approach to the return.
-    if (van && s > 1550 && s < 1628 && r <= 0) {
-      const right = move({ x: 144.65, z: 1266.7, a: 0.046 }, 0, r + 1.92)
-      const split = move({ x: 143.45, z: 1289, a: 0.01 }, 0, r + 1.92)
-      const apex = move({ x: 150.42, z: 1296.05, a: Math.PI / 2 }, 0, r + 1.92)
-      if (s <= 1579) return curve(at(1550, r), right, (s - 1550) / 29, 10, 8)
-      if (s <= 1602) return curve(right, split, (s - 1579) / 23, 8, 9)
-      if (s <= 1613) return curve(split, apex, (s - 1602) / 11, 3.87)
-      return curve(apex, laneAt(1628, r), (s - 1613) / 15, 5.45, 6.3)
+    // Follow the right arrow through the short arm of the yellow box.
+    // The refuge begins at z=1278.2. Allow room for the van's front corner.
+    if (van && s > 1550 && s < 1608 && r <= 0) {
+      const turn = linkReturn
+      const entry = move({ x: 144.55, z: 1269.45, a: 0.025 }, 0, r + 1.92)
+      const apex = move({ x: 151.25, z: 1275.45, a: Math.PI / 2 }, 0, r + 1.92)
+      if (s <= turn) return curve(at(1550, r), entry, (s - 1550) / (turn - 1550), 11, 9)
+      if (s <= turn + 10) return curve(entry, apex, (s - turn) / 10, 3.46, 3.7)
+      return curve(apex, laneAt(1608, r), (s - turn - 10) / (1608 - turn - 10), 6.3, 6)
     }
     // The Sing Woo to Blue Pool hairpin spans several short segments.
     // Leave room on the approach for the front overhang to sweep around.
@@ -463,7 +464,17 @@ function build(van: boolean) {
 
   for (const { outline, passes, id } of boxes)
     for (const [s, exit] of passes) {
-      controls.push({ ...at(s), s, kind: 'box', box: { outline, exit, id } })
+      // The mapped passes follow the left lane. In the right lane the
+      // van crosses the short arm of the same L-shaped box as it turns.
+      let turnExit: Pose | undefined
+      if (exit < linkReturn && linkReturn - exit < 8) {
+        for (let u = linkReturn; u < linkReturn + 18; u += 0.05) {
+          const p = laneAt(u)
+          if (insideBox(p, outline)) turnExit = p
+          else if (turnExit) break
+        }
+      }
+      controls.push({ ...at(s), s, kind: 'box', box: { outline, exit, id, turnExit } })
     }
   if (van) {
     const outline = [
@@ -525,6 +536,7 @@ function build(van: boolean) {
   const name = (i: number, zh: boolean) => legs[i]?.[zh ? 'zh' : 'name'] ?? ''
   return {
     legs,
+    linkReturn,
     roads,
     detours,
     segs,

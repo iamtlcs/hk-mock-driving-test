@@ -18,13 +18,13 @@ test('Stadium Path ends at the short apron and the four angled bays follow the k
     const projection = Math.abs(forward(end, b) - forward(end, a))
     assert.ok(projection > 2.4 && projection < 2.65)
   }
-  const s = new Session({ ...defaults, van: true }, 2064)
+  const s = new Session({ ...defaults, van: true }, 2023)
   const parked = s.actors.find((a) => a.kind === 'van' && a.style === 1 && a.parkedAt === undefined)!
   assert.ok(insideBox(parked, bays.find((b) => b.id === '913A')!.corners))
 })
 
 test('the terminal vans and cone clear both Hiace lanes, and waiting pedestrians stay on pavement', () => {
-  const session = new Session({ ...defaults, van: true }, 2036)
+  const session = new Session({ ...defaults, van: true }, 1995)
   const nearby = session.actors.filter((a) => dist(a, path.at(0)) < 25)
   assert.equal(nearby.filter((a) => a.kind === 'van').length, 3)
   assert.ok(nearby.some((a) => a.kind === 'walker' && a.v === 0))

@@ -392,3 +392,35 @@ test('downhill Broadwood traffic waits before the refuge and clears Wong Nai Chu
   assert.ok(turned, 'Link Road taxi must turn onto upper Broadwood')
   for (const id of downhill) assert.ok(s.actors.find((a) => a.id === id)!.z < 975)
 })
+
+test('Link Road through traffic passes a van waiting at the right arrow after a retry', () => {
+  const s = new Session({ ...defaults, van: true, traffic: 'high' }, 1544, 19)
+  s.time = 182
+  s.progress = 1584
+  s.reset()
+  const passed = new Set<number>()
+  for (let i = 0; i <= 600; i++) {
+    s.progress = Math.min(1584, s.progress + 0.4)
+    s.pose = s.path.laneAt(s.progress)
+    s.time += 0.1
+    s.traffic()
+    assert.ok(!s.actors.some((a) => a.id === -1), 'Outbound box exercise was recreated')
+    for (const a of s.actors) {
+      if (
+        a.id === undefined ||
+        a.id > -5 ||
+        a.id <= -1000 ||
+        a.z < 1267 ||
+        a.z > 1286 ||
+        a.x < 138 ||
+        a.x > 147
+      )
+        continue
+      assert.ok(a.x < 142.1, 'Through car used the right-turn pocket')
+      assert.ok(Math.abs(a.a) < 0.23, 'Through car swung across the arrow')
+      assert.ok(clearance(s.pose, s.drive.v.width, s.drive.v.length, a) > 0.2)
+      if (a.z > 1282) passed.add(a.id)
+    }
+  }
+  assert.ok(passed.size >= 3, 'Through lane queued behind the right-turn vehicle')
+})

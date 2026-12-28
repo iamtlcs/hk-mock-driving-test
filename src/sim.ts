@@ -490,7 +490,12 @@ export class Session {
     )
   }
   reset(s?: number) {
-    this.progress = this.yard ? 6 : (s ?? Math.max(6, this.progress - 18))
+    // Retrying the return turn must leave room to choose a lane and stop
+    // before the box, even if the van got halfway round the bend.
+    const turn = this.path.linkReturn
+    const retry =
+      this.progress >= turn - 3 && this.progress <= turn + 22 ? turn - 26 : this.progress - 18
+    this.progress = this.yard ? 6 : (s ?? Math.max(6, retry))
     if (this.yard) {
       const y = yardLayout(this.c.van)
       if (this.yardStep === 2) this.yardStep = 1
@@ -606,8 +611,17 @@ export class Session {
     // piece of asphalt can be over a kilometre earlier or later in the test.
     // The surveyed Blue Pool hairpin spans 30 m around a 4 m radius.
     const disconnected = Math.abs(k.s - s) > 40
+    // At the return arrow the through lane and entry to the bend are
+    // close enough for a straight-ahead van to project onto the turn.
+    // Require the near opening before accepting the stadium-bound exit.
+    const turnAt = p.linkReturn
+    const missedReturn =
+      s >= turnAt - 8 &&
+      s < turnAt + 6 &&
+      ((this.pose.x < 147 && this.pose.z >= 1276) || k.s > turnAt + 12)
     this.wrong =
       disconnected ||
+      missedReturn ||
       (k.s === p.length
         ? Math.abs(k.side) > routeWidth ||
           headingError >= Math.PI / 3 ||
@@ -671,6 +685,11 @@ export class Session {
             45,
           )
       }
+      if (missedReturn)
+        this.routeAdvice = T(
+          'Missed right turn before the island · pause to retry',
+          '錯過安全島前的右轉 · 暫停後重試',
+        )
       if (!this.routeAdvice) this.routeAdvice = T('Pause to retry this section', '暫停後重試此路段')
       if (this.lost > 1) this.record('route', 'note', T('Off route', '離開路線'), this.tip, 60)
       if (
@@ -868,8 +887,12 @@ export class Session {
           Math.abs(this.progress - c.s) < 22 &&
           insideBox(nose, c.box.outline) &&
           !insideBox(back, c.box.outline)
-        )
-          checkExit(p.at(c.box.exit, lane))
+        ) {
+          const { turnExit, exit } = c.box
+          if (turnExit && this.progress > exit) checkExit(turnExit)
+          else if (turnExit && lateral(c, nose) > 0) checkExit(p.laneAt(exit))
+          else checkExit(p.at(exit, lane))
+        }
         continue
       }
       const crossing = p.crossings.find((x) => x.stop === c.s && x.kind <= 31)
