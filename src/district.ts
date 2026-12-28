@@ -23,7 +23,7 @@ export const blockReach = 135
 
 // Test against the surrounding road triangles too. The driving kerbs stop
 // before most of the second block. Index by northing to keep baking cheap.
-function surfaceAt(triangles: number[][][]) {
+export function surfaceAt(triangles: number[][][]) {
   const strips = new Map<number, number[][][]>()
   for (const t of triangles) {
     const rows = t.map(([, z]) => Math.floor(z / 8))

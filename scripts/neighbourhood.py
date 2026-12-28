@@ -100,3 +100,21 @@ def district(full, road, margins, streets, car):
     # Separate far mesh avoids adding every district kerb to collision queries.
     beyond = surface.difference(near).simplify(0.18)
     return merged, beyond
+
+
+def complete_footways(mesh):
+    """Close small islands of exposed ground after clipping and cm rounding."""
+    paving = sh.union_all(sh.polygons(mesh["pavement"]))
+    roads = sh.union_all(sh.polygons(mesh["road"] + mesh["outerRoad"]))
+    sh.prepare(roads)
+    # A narrow pavement around a refuge or a fork in the pedestrian network
+    # can form a ring. Leave courtyards, large planted areas and roads open.
+    patches = []
+    for part in sh.get_parts(paving):
+        for ring in part.interiors:
+            gap = sh.Polygon(ring)
+            if 0.001 < gap.area <= 25 and not roads.intersects(gap):
+                patches.append(gap)
+    for patch in patches:
+        for tri in sh.get_parts(sh.constrained_delaunay_triangles(patch)):
+            mesh["pavement"].append(sh.get_coordinates(tri)[:3].tolist())

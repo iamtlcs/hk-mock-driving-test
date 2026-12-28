@@ -16,7 +16,7 @@ import { caroline } from './caroline'
 import { lineStrokes, stencilRange, type stencils } from './paint'
 import woodland from './woodland.json'
 import { stableTreeBase, forestFloor } from './hills'
-import { detailedCell, roadTriangle } from './elevation'
+import { detailedCell, pavementTriangles, roadTriangle } from './elevation'
 import { Geometry, type Mesh } from './geometry'
 import buildingData from './buildings.json'
 import streetInfill from './streetInfill.json'
@@ -615,7 +615,8 @@ export function bake(c: Pick<Config, 'van'>) {
         paved ? 'b4ac9d' : 'ffffff',
         paved ? 31 : 43,
       )
-    for (const t of triangles) roadTriangle(point(t[0]), point(t[1]), point(t[2]), emit)
+    if (paved) pavementTriangles(triangles, emit)
+    else for (const t of triangles) roadTriangle(point(t[0]), point(t[1]), point(t[2]), emit)
   }
   const seams = geo.seams.flatMap((line) =>
     line.slice(1).map((end, i) => {
