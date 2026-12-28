@@ -7,6 +7,7 @@ import itertools
 import json
 import math
 import os
+import runpy
 import struct
 import subprocess
 import sys
@@ -17,12 +18,14 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 pages = json.loads(Path("src/landmarks.json").read_text())
 out = Path("survey/architecture")
 out.mkdir(exist_ok=True)
 catalog = []
+meshes = {"car": {}, "van": {}}
 materials = {}
 cream, alloy, ink = "eee5cf", "a2acac", "323941"
 glass, green, brass = "31536b", "205355", "d0ac65"
@@ -70,7 +73,7 @@ def face(points, color):
     colors.append(color)
 
 
-def shell(page, parts, plaster, glazing, roof):
+def shell(page, parts, plaster, glazing, roof, skirt):
     # The original models retain curved footprints, recesses, stair cores and
     # actual rooftop equipment. Use a robust swatch per triangle, never a decal.
     tex = atlas(page)
@@ -119,7 +122,7 @@ def shell(page, parts, plaster, glazing, roof):
                 for j in range(3):
                     a, b = tri[j], tri[j - 1]
                     if max(a[2], b[2]) < low + 0.6 and abs(a[2] - b[2]) < 0.15:
-                        face([b, a, a - [0, 0, 5], b - [0, 0, 5]], plaster)
+                        face([b, a, a - [0, 0, skirt], b - [0, 0, skirt]], plaster)
 
     return parts_xyz
 
@@ -721,13 +724,20 @@ def villas(unit_faces):
             wall.panel(left, 43.7, 0.58, 4 * height + 0.25, 0.61, "ad9787", 1.02)
 
 
-def model(name, page_id, parts, ids, ground, palette, design):
-    global origin, foundation, vertices, polygons, colors
+vertices, polygons, colors = [], [], []
+
+
+def model(
+    name, page_id, parts, ids, ground, palette, design, *, roof=None, sill=None, skirt=5
+):
+    global origin, foundation
     page = pages[page_id]
     origin = np.array(page["origin"])[[0, 2, 1]]
     foundation = ground
-    vertices, polygons, colors = [], [], []
-    surfaces = shell(page, parts, *palette)
+    vertices.clear()
+    polygons.clear()
+    colors.clear()
+    surfaces = shell(page, parts, *palette, skirt)
     if design is villas:
         villas(surfaces)
     else:
@@ -736,6 +746,30 @@ def model(name, page_id, parts, ids, ground, palette, design):
     # local-space mesh. Export the evaluated mesh, preserving hard edges.
     mesh = bpy.data.meshes.new(name)
     coords = np.asarray(vertices)
+    # Separately surveyed towers can start below the podium parapet. Fit
+    # just the joint, leaving a centimetre reveal at export precision. Keep
+    # the relief of the coping rather than flattening faces onto one plane.
+    if roof is not None:
+        pivot, top = roof
+        z = coords[:, 2]
+        assert pivot < top <= z.max()
+        mask = z > pivot
+        z[mask] = pivot + (z[mask] - pivot) * (top - pivot) / (z.max() - pivot)
+    if sill is not None:
+        base, pivot = sill
+        z = coords[:, 2]
+        assert z.min() <= base < pivot
+        mask = z < pivot
+        z[mask] = pivot - (pivot - z[mask]) * (pivot - base) / (pivot - z.min())
+    if design is villas:
+        # Above the retaining wall coping. The first two sheets also share
+        # a party wall at station -37.9 along the stepped row.
+        coords[:, 2] = np.maximum(coords[:, 2], 43.71)
+        if page_id in (11, 12):
+            axis = np.array([-0.662, 0.75])
+            t = (coords[:, :2] - [351, 408]) @ axis
+            limit = np.minimum(t, -37.92) if page_id == 11 else np.maximum(t, -37.88)
+            coords[:, :2] += np.outer(limit - t, axis)
     if design is church:
         # The simulated Broadwood bend cuts inside the surveyed church corner.
         # Keep the west porch and steps fixed and pull the uphill end back
@@ -754,6 +788,11 @@ def model(name, page_id, parts, ids, ground, palette, design):
     bm.from_mesh(mesh)
     bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=0.008)
     bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=0.002)
+    # Welding short survey seams can leave n-gons. The street format
+    # stores exactly four indices, with a repeated third index for triangles.
+    ngons = [f for f in bm.faces if len(f.verts) > 4]
+    if ngons:
+        bmesh.ops.triangulate(bm, faces=ngons)
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()
@@ -777,6 +816,21 @@ def model(name, page_id, parts, ids, ground, palette, design):
         color, _, panes = mesh.materials[f.material_index].name.partition("-")
         packed.extend(bytes.fromhex(color))
         packed.append(int(panes or 0))
+    # Test the same centimetre-rounded positions and triangle split used
+    # by Unity. Overlapping footprints are normal for a podium and tower.
+    # Intersecting triangles between separate assets are not.
+    indices = np.frombuffer(packed, "<u2", offset=4 + 6 * len(points)).reshape(-1, 6)[
+        :, :4
+    ]
+    quads = indices[indices[:, 2] != indices[:, 3]]
+    triangles = np.vstack([indices[:, :3], quads[:, [0, 2, 3]]])
+    tree = BVHTree.FromPolygons(
+        (points * 0.01 + origin).tolist(), triangles.tolist(), all_triangles=True
+    )
+    for other, shape in meshes[route].items():
+        if tree.overlap(shape):
+            raise ValueError(f"{name} overlaps {other} in {route}")
+    meshes[route][name] = tree
     (out / (name + ".bin")).write_bytes(packed)
     assert set(ids) <= set(page["replace"][route])
     catalog.append(
@@ -872,6 +926,13 @@ model(
     hotel,
 )
 model("st-margarets", 82, [0], [2], 20, ("cbbea8", "685a4a", "a29483"), church)
+# District scripts use the same mesh builder and material library. Isolate
+# their local functions so a shop, window or canopy name cannot shadow another.
+for district in ("leighton", "singwoo", "bluepool", "valley"):
+    runpy.run_path(
+        str(Path(__file__).with_name(f"landmark_{district}.py")), init_globals=globals()
+    )
+
 (out / "catalog.json").write_text(json.dumps(catalog, indent=2) + "\n", newline="\n")
 if "--" in sys.argv:
     bpy.context.scene.display.shading.color_type = "MATERIAL"

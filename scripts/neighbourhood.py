@@ -118,3 +118,62 @@ def complete_footways(mesh):
     for patch in patches:
         for tri in sh.get_parts(sh.constrained_delaunay_triangles(patch)):
             mesh["pavement"].append(sh.get_coordinates(tri)[:3].tolist())
+
+
+def entrance_paving(key, mesh):
+    """Carry footways up to recessed doors, including under arcade roofs."""
+    if key == "car":
+        aprons = [
+            # The Hampton and the Holly Road carports.
+            [(444.8, 293.5), (427.4, 313.7), (419.5, 305.5), (437, 286.4)],
+            [(428.1, 126.9), (477.6, 127.6), (477.6, 122), (428.1, 121)],
+            # Sing Woo Road property office, bakery and adjoining shops.
+            [(77, 568.1), (91.6, 556.5), (89, 553.8), (75, 565.6)],
+            [(133, 526.8), (157.2, 509.8), (155, 506.7), (131, 523.9)],
+        ]
+    else:
+        aprons = [
+            # Chamfered corners on each side of the tram fork and the
+            # round shopping entrance on the far side of the side street.
+            [
+                (-72, 1428.8),
+                (-57, 1438),
+                (-56, 1441),
+                (-63, 1453),
+                (-60, 1454),
+                (-52, 1441),
+                (-54, 1436),
+                (-70, 1426),
+            ],
+            [
+                (-40.6, 1473.6),
+                (-34.2, 1456.3),
+                (-15.4, 1448.5),
+                (-2.1, 1454.4),
+                (-1, 1451.5),
+                (-15.3, 1445.1),
+                (-36.6, 1454),
+                (-44, 1473),
+            ],
+            [
+                (-79, 1466.4),
+                (-64, 1462.7),
+                (-59.4, 1467),
+                (-65, 1482),
+                (-62, 1483),
+                (-55.3, 1466),
+                (-61, 1458),
+                (-79, 1463),
+            ],
+        ]
+    occupied = sh.union_all(
+        sh.polygons(
+            mesh["road"] + mesh["outerRoad"] + mesh["pavement"] + mesh["outerPaving"]
+        )
+    )
+    gaps = sh.union_all([sh.Polygon(ring) for ring in aprons]).difference(occupied)
+    for gap in sh.get_parts(gaps):
+        if gap.area < 0.01:
+            continue
+        for tri in sh.get_parts(sh.constrained_delaunay_triangles(gap)):
+            mesh["pavement"].append(sh.get_coordinates(tri)[:3].round(6).tolist())

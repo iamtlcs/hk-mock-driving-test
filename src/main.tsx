@@ -175,6 +175,9 @@ export function ElevationMap({
         [1560, 'Link Road → Caroline Hill Road', '連道 → 加路連山道', 0, 1544],
         [488, 'Leighton Road · signal fork', '禮頓道 · 燈位分岔口', 0, 484],
         [1567, 'Link Road · works entrance', '連道 · 地盤入口', 0, 1544],
+        [175, '88 Caroline Hill Road', '加路連山道88號', 0.65],
+        [676, 'Leighton Centre · tram junction', '禮頓中心 · 電車路口', 0.26],
+        [1032, 'Wong Nai Chung Road · The Leighton Hill', '黃泥涌道 · 禮頓山', -0.38],
         [623, 'Leighton Road crossing', '禮頓道過路處'],
         [1284, 'St Margaret’s Church', '聖瑪加利大堂', -0.44],
         [1318, 'Broadwood Road hillside', '樂活道斜坡', 0.18],
@@ -191,6 +194,9 @@ export function ElevationMap({
         [1841, '15 Hawthorn Road · test centre', '荷塘道15號 · 駕駛考試中心', -0.17, 1808],
         [1866, 'Test centre · training yard', '駕駛考試中心 · 練習場', 0, 1808],
         [1860, 'Shan Kwong Road entrance', '山光道入口', 0.02, 1808],
+        [458, 'Blue Pool Road · The Hampton', '藍塘道 · The Hampton', 0.55],
+        [1082, 'Sing Woo Road shops', '成和道商舖', -0.41],
+        [1687, 'Holly Road arcade', '冬青道騎樓', 0.36],
         [933, 'Blue Pool Road crossing', '藍塘道過路處'],
       ]
   for (const control of path.controls) {

@@ -138,12 +138,16 @@ To repeat the measurements, run `npx tsx scripts/survey-facades.ts` from a check
 
 ### Individually modelled landmarks
 
-The 22 [Blender models](../ARTWORK.md#blender-landmarks) replace 37 survey footprints. The original survey provides locations, heights and massing. The archived WebPs guide the colours and details. Signs and architectural finishes are interpretations of the historical survey.
+The 47 [Blender models](../ARTWORK.md#blender-landmarks) replace 72 survey footprints. The original survey provides locations, heights and massing. The archived WebPs guide the colours and details. Signs and architectural finishes are interpretations of the historical survey.
 
 | Route | Sites | Unity views |
 | --- | --- | --- |
 | Private car | Precious Blood Kindergarten, Precious Blood Primary School, Blue Garden, The Ellipsis, Wong Nai Chung Municipal Services Building and Happy Valley Police Station | The Ellipsis [before](preview/ellipsis-before.jpg) · [after](preview/ellipsis.jpg) and the [municipal entrance](preview/municipal.jpg) |
 | Light goods | Olympic House, Hong Kong Stadium, Road Safety Association, Academy of Innovation, Crowne Plaza and St Margaret’s Church | St Margaret’s [before](preview/church-before.jpg) · [after](preview/church.jpg), [uphill view](preview/church-uphill.jpg) and [Olympic House](preview/olympic-house.jpg) |
+
+In **Route & parking → Street landmarks**, choose **Leighton Centre · tram junction** to see the [retail corner](preview/leighton-centre.jpg). The vertical fins, large advertising panels and flanking shop bays follow the [Leighton Road Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2777598%2C114.1835986&heading=280&pitch=10&fov=94). Across the tram tracks, Lee Theatre Plaza has a curved entrance below its tower. The [opposite corner](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2777598%2C114.1835986&heading=45&pitch=10&fov=94) has horizontal louvres beneath the recessed office windows.
+
+Additional visual references are the January 2024 Google Street View panoramas at [Caroline Hill Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.274944%2C114.1868466&heading=42), [Wong Nai Chung Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2753077%2C114.1829488&heading=61), [Blue Pool Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2674397%2C114.1881250&heading=41), [Sing Woo Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2695102%2C114.1852732&heading=36) and [Holly Road](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=22.2659009%2C114.1878601&heading=353). Links may open newer imagery. The simulator uses original modelled details and illustrative shop signs. Compare the [Blue Pool Road entrance](preview/hampton.jpg) and [Sing Woo Road shops](preview/sing-woo-arcade.jpg) in Unity.
 
 On the Blue Pool Road descent, the [retaining wall](preview/blue-pool-wall.jpg) carries 18 houses on a common terrace about 43.7 m above Hong Kong Principal Datum. Compare the [previous street-level façades](preview/blue-pool-wall-before.jpg) from the same position. The wall follows surveyed corners from sheet 15. Sheets 11 through 19 supply the houses.
 

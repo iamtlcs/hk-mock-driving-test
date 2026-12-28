@@ -4,9 +4,13 @@ import mesh from '../src/streetMeshes.json'
 import { surfaceAt } from '../src/district'
 import { pavementTriangles } from '../src/elevation'
 
-// One interior point per enclosed gap left by clipping the survey footways.
+// Sample the entrances of the fitted buildings and gaps left by survey clipping.
 const gaps = {
   car: [
+    [434.656, 298.46],
+    [144.482, 518.43],
+    [83.559, 562.445],
+    [452.85, 125.571],
     [112.34, 526.695],
     [170.567, 551.915],
     [94.726, 616.785],
@@ -16,6 +20,10 @@ const gaps = {
     [341.302, 238.6],
   ],
   van: [
+    [-58.372, 1447.338],
+    [-61.493, 1474.65],
+    [-39.016, 1465.065],
+    [-25.592, 1451.07],
     [-25.549, 1004.455],
     [-76.676, 1084.615],
     [-79.451, 1093.09],

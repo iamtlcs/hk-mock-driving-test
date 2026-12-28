@@ -27,9 +27,11 @@ The script writes vertex colours, normals and indexed triangles into [Cabin/Reso
 
 Open [Hodgson-landmarks.blend](survey/Hodgson-landmarks.blend) in Blender 4.5. Select a building in the `car` or `van` collection and use **Frame Selected** to jump to it. The scene starts at St Margaret’s Church. Each object records its survey sheet and the parts used.
 
-[The generator](scripts/landmark_models.py) pairs the UV triangles in `survey/landmarks` with 20 archived Lands Department WebP sheets. It samples colours on the corresponding faces, groups similar tones and adds site-specific geometry for the entrances, windows, roofs and other details. Coordinates are metres east and north of HK1980 (837000, 814000), with heights in HKPD. Keep the [source and rights notice](public/landmarks/NOTICE.txt) with copies.
+[The generator](scripts/landmark_models.py) pairs the UV triangles in `survey/landmarks` with 42 archived Lands Department WebP sheets. It samples colours on the corresponding faces, groups similar tones and adds site-specific geometry for the entrances, windows, roofs and other details. Coordinates are metres east and north of HK1980 (837000, 814000), with heights in HKPD. Keep the [source and rights notice](public/landmarks/NOTICE.txt) with copies.
 
-To change a model in the game, edit its function in the generator. The Blender file is an editable snapshot. Regeneration overwrites it, so save any manual edits separately. Run these commands from a checkout with Git commit `9726dc8` available. Set `LANDMARK_GIT` to the Git executable if Blender cannot find it on PATH.
+The generator loads [Blue Pool and Holly Road](scripts/landmark_bluepool.py), [Sing Woo Road](scripts/landmark_singwoo.py), [Leighton Road](scripts/landmark_leighton.py) and [Wong Nai Chung Road and So Kon Po](scripts/landmark_valley.py) into one scene. Each replacement owns its survey footprint IDs. The exporter checks pairs of separate models on each route for triangle intersections after rounding positions to centimetres. Set the podium roof and tower base together when fitting stacked buildings. The [footway compiler](scripts/neighbourhood.py) clips entrance paving against the existing roads and paths.
+
+To change a model in the game, edit its function in the generator or district script. The Blender file is an editable snapshot. Regeneration overwrites it, so save any manual edits separately. Run these commands from a checkout with Git commit `9726dc8` available. Set `LANDMARK_GIT` to the Git executable if Blender cannot find it on PATH.
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python scripts/landmark_models.py -- survey/Hodgson-landmarks.blend

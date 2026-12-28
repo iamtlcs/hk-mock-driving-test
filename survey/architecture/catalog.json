@@ -281,5 +281,320 @@
     "replace": [
       2
     ]
+  },
+  {
+    "name": "leighton-centre",
+    "page": 67,
+    "parts": [
+      0,
+      3
+    ],
+    "route": "van",
+    "replace": [
+      38
+    ]
+  },
+  {
+    "name": "leighton-tower",
+    "page": 66,
+    "parts": [
+      1,
+      5
+    ],
+    "route": "van",
+    "replace": [
+      593
+    ]
+  },
+  {
+    "name": "one-hysan",
+    "page": 64,
+    "parts": [
+      0,
+      6,
+      7
+    ],
+    "route": "van",
+    "replace": [
+      499,
+      592
+    ]
+  },
+  {
+    "name": "east-exchange",
+    "page": 64,
+    "parts": [
+      1,
+      5
+    ],
+    "route": "van",
+    "replace": [
+      274
+    ]
+  },
+  {
+    "name": "hs-building",
+    "page": 65,
+    "parts": [
+      0,
+      8,
+      9
+    ],
+    "route": "van",
+    "replace": [
+      522,
+      598
+    ]
+  },
+  {
+    "name": "lee-theatre-plaza",
+    "page": 65,
+    "parts": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "route": "van",
+    "replace": [
+      71
+    ]
+  },
+  {
+    "name": "lee-theatre-tower",
+    "page": 91,
+    "parts": [
+      2,
+      3,
+      4
+    ],
+    "route": "van",
+    "replace": [
+      585
+    ]
+  },
+  {
+    "name": "sing-woo-one",
+    "page": 26,
+    "parts": [
+      0
+    ],
+    "route": "car",
+    "replace": [
+      57
+    ]
+  },
+  {
+    "name": "sing-woo-arcade",
+    "page": 29,
+    "parts": [
+      1,
+      2,
+      6
+    ],
+    "route": "car",
+    "replace": [
+      19,
+      333,
+      419
+    ]
+  },
+  {
+    "name": "sing-woo-pair",
+    "page": 30,
+    "parts": [
+      0,
+      2
+    ],
+    "route": "car",
+    "replace": [
+      20,
+      21
+    ]
+  },
+  {
+    "name": "sing-woo-corner",
+    "page": 36,
+    "parts": [
+      1
+    ],
+    "route": "car",
+    "replace": [
+      39
+    ]
+  },
+  {
+    "name": "sing-woo-court",
+    "page": 39,
+    "parts": [
+      0
+    ],
+    "route": "car",
+    "replace": [
+      27
+    ]
+  },
+  {
+    "name": "teikyo-kindergarten",
+    "page": 4,
+    "parts": [
+      0,
+      3
+    ],
+    "route": "car",
+    "replace": [
+      52
+    ]
+  },
+  {
+    "name": "blue-pool-garden",
+    "page": 5,
+    "parts": [
+      0,
+      2
+    ],
+    "route": "car",
+    "replace": [
+      78
+    ]
+  },
+  {
+    "name": "the-hampton",
+    "page": 9,
+    "parts": [
+      6
+    ],
+    "route": "car",
+    "replace": [
+      7
+    ]
+  },
+  {
+    "name": "sing-woo-75",
+    "page": 46,
+    "parts": [
+      0,
+      4
+    ],
+    "route": "car",
+    "replace": [
+      180
+    ]
+  },
+  {
+    "name": "holly-arcade",
+    "page": 48,
+    "parts": [
+      0,
+      6
+    ],
+    "route": "car",
+    "replace": [
+      67
+    ]
+  },
+  {
+    "name": "holly-balconies",
+    "page": 49,
+    "parts": [
+      1,
+      2,
+      5
+    ],
+    "route": "car",
+    "replace": [
+      474,
+      510
+    ]
+  },
+  {
+    "name": "caroline-hill-drums",
+    "page": 54,
+    "parts": [
+      0,
+      4
+    ],
+    "route": "van",
+    "replace": [
+      26
+    ]
+  },
+  {
+    "name": "leighton-community-hall",
+    "page": 77,
+    "parts": [
+      0,
+      2,
+      3
+    ],
+    "route": "van",
+    "replace": [
+      126,
+      484,
+      642,
+      736
+    ]
+  },
+  {
+    "name": "leighton-curved-garage",
+    "page": 78,
+    "parts": [
+      0,
+      1,
+      2
+    ],
+    "route": "van",
+    "replace": [
+      637,
+      643
+    ]
+  },
+  {
+    "name": "rose-court-a",
+    "page": 78,
+    "parts": [
+      8
+    ],
+    "route": "van",
+    "replace": [
+      346
+    ]
+  },
+  {
+    "name": "rose-court-b",
+    "page": 79,
+    "parts": [
+      1
+    ],
+    "route": "van",
+    "replace": [
+      376
+    ]
+  },
+  {
+    "name": "silverwood-podium",
+    "page": 55,
+    "parts": [
+      2
+    ],
+    "route": "van",
+    "replace": [
+      483
+    ]
+  },
+  {
+    "name": "silverwood-tower",
+    "page": 56,
+    "parts": [
+      0,
+      1
+    ],
+    "route": "van",
+    "replace": [
+      635
+    ]
   }
 ]

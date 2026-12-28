@@ -11,7 +11,7 @@ import numpy as np
 import shapely as sh
 from shapely.ops import substring
 from pyogrio.raw import read
-from neighbourhood import complete_footways, district, REACH
+from neighbourhood import complete_footways, district, entrance_paving, REACH
 from scipy.ndimage import gaussian_filter1d, median_filter
 
 SRC = Path(__file__).resolve().parents[1] / "src"
@@ -1011,8 +1011,9 @@ def main():
         }
         for key, row in data.items()
     }
-    for mesh in geometry.values():
+    for key, mesh in geometry.items():
         complete_footways(mesh)
+        entrance_paving(key, mesh)
     (SRC / "streetMeshes.json").write_text(json.dumps(geometry, separators=(",", ":")))
     (SRC / "streetscape.json").write_text(json.dumps(data, separators=(",", ":")))
 
