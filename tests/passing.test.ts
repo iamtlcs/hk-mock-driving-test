@@ -80,7 +80,7 @@ test('short signal taps count but stale observations still expire', () => {
   assert.ok(start.events.some((e) => e.item === 'observation'))
 })
 
-test('instant taps in any order count without changing camera on departure and both passing directions', () => {
+test('completed observations count in any order on departure and both passing directions', () => {
   for (const order of ['mbs', 'msb', 'bms', 'bsm', 'smb', 'sbm']) {
     const { session: s, moveAcross } = passing()
     const tap = (right: boolean) => {
@@ -124,4 +124,39 @@ test('downhill Blue Pool drift is not a pass, but clearing a parked car is', () 
     s.assessMotion(s.progress)
   }
   assert.equal(s.events.filter((e) => e.item === 'indicator' && /駛出|駛入/.test(e.text)).length, 2)
+})
+
+test('departure guidance and scoring agree on missed, fresh and stale observations', () => {
+  for (const zh of [false, true]) {
+    const s = new Session({ ...defaults, manual: false, van: false, zh })
+    s.drive.hand = false
+    assert.match(s.guide(), /Shift\+E/)
+    assert.doesNotMatch(s.guide(true), /Shift/)
+    s.observe('right')
+    s.observe('rightBlind')
+    s.indicate(1)
+    s.time = 4
+    assert.match(s.guide(), zh ? /起步/ : /Press W/)
+    assert.match(s.guide(true), zh ? /油門/ : /Press Gas/)
+    s.time = 4.1
+    assert.equal(s.guide().match(/✓/g)?.length, 2)
+    assert.match(s.guide(true), zh ? /再望右盲點/ : /Recheck Blind spot/)
+    s.drive.speed = 1
+    s.assessMotion(s.progress)
+    assert.match(
+      s.events.find((e) => e.item === 'observation')!.text,
+      zh ? /觀察已過時/ : /Check expired/,
+    )
+  }
+})
+
+test('A long stationary wait behind parked traffic offers an assisted retry only in guided practice', () => {
+  const s = new Session({ ...defaults, van: false, zh: false, mode: 'guided' }, 393)
+  s.drive.hand = false
+  s.actors = [{ ...s.path.laneAt(404), kind: 'van', parkedAt: 404, w: 1.7, l: 4, v: 0 }]
+  assert.match(s.guide(), /give way/)
+  s.time = 61
+  assert.match(s.guide(), /Pause to retry/)
+  s.c.mode = 'mock'
+  assert.equal(s.guide(), '')
 })

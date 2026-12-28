@@ -10,7 +10,7 @@ test('Stadium Path ends at the short apron and the four angled bays follow the k
   const end = path.at(0)
   assert.ok(path.onRoad(stadiumPoint(path, -6, 0)))
   assert.ok(!path.onRoad(stadiumPoint(path, -9, 0)))
-  const bays = mesh.van.bays.filter((b) => /^91[23][AB]$/.test(b.id))
+  const bays = path.street.bays.filter((b) => /^91[23][AB]$/.test(b.id))
   assert.equal(bays.length, 4)
   for (const { corners } of bays) {
     const [a, b] = corners.map(([x, z]) => ({ x, z }))

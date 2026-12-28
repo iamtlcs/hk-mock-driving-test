@@ -13,8 +13,9 @@ try {
     r.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }),
   )
   await page.goto(new URL('/native-test', process.env.BASE_URL ?? 'http://localhost:5173').href)
-  const results = await page.evaluate(async () => {
-    const { driveRoute } = await import('/tests/drive-route.mjs')
+  const stress = process.argv.includes('--stress')
+  const results = await page.evaluate(async (stress) => {
+    const { driveRoute, stressRoutes } = await import('/tests/drive-route.mjs')
     const { unityWeb } = await import('/src/unityWeb.ts')
     const canvas = () => document.createElement('canvas')
     const atlas = canvas()
@@ -31,12 +32,18 @@ try {
           throw Error('Unity physics did not load')
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
+      if (stress) return stressRoutes(player.physics())
       return [false, true].map((van) => driveRoute(van, player.physics()))
     } finally {
       player.dispose()
     }
-  })
-  for (const result of results) console.log('Unity', result)
+  }, stress)
+  if (stress) {
+    console.table(results)
+    if (results.some((run) => !run.ok)) process.exitCode = 1
+  } else {
+    for (const result of results) console.log('Unity', result)
+  }
 } finally {
   await browser.close()
 }

@@ -53,6 +53,38 @@ for (const van of [false, true]) {
         assert.deepEqual(s.shifts, [])
       },
     )
+  for (const manual of [false, true])
+    test(`Early R keeps the parking approach target (van=${van}, manual=${manual})`, () => {
+      const s = new Session({ ...defaults, van, manual, yard: true, zh: false })
+      s.practiseYard(1)
+      s.drive.gear = -1
+      assert.equal(s.exercise.stage, 4)
+      assert.equal(s.exercise.label, manual ? 'Select 1st gear' : 'Select D')
+      assert.equal(s.blocked, '')
+      s.drive.gear = 1
+      assert.equal(s.exercise.stage, 4)
+      assert.equal(s.exercise.stop, false)
+      s.pose = s.plan.paths[4].at(-1)!
+      assert.equal(s.exercise.stage, 5)
+      assert.equal(s.exercise.stop, true)
+      s.drive.gear = -1
+      assert.equal(s.exercise.stop, false)
+    })
+
+  test('A yard detour retains the road checkpoint across retries and exercises ' + van, () => {
+    const s = new Session({ ...defaults, van, manual: false, yard: false })
+    s.progress = 28
+    s.practiseYard(1)
+    s.reset()
+    s.practiseYard(0)
+    s.roadStart()
+    assert.equal(s.yard, false)
+    assert.equal(s.roadCheckpoint, undefined)
+    assert.equal(s.progress, 28)
+    assert.equal(s.drive.speed, 0)
+    assert.ok(s.drive.hand && s.assisted)
+  })
+
   test('Reject reversing before the turn zone and a second parking attempt ' + van, () => {
     const s = new Session({ ...defaults, van, yard: true })
     s.drive.speed = 1
@@ -64,6 +96,14 @@ for (const van of [false, true]) {
     s.reset()
     s.drive.speed = -1
     s.assessYard()
+    assert.equal(s.blocked, '')
+    assert.deepEqual(s.shifts, [])
+    s.drive.speed = 1
+    s.pose = s.plan.paths[4].at(-1)!
+    s.assessYard()
+    s.drive.speed = -1
+    s.assessYard()
+    assert.equal(s.blocked, '')
     s.drive.speed = 1
     s.assessYard()
     assert.ok(s.blocked)

@@ -26,6 +26,7 @@ import {
   ChevronsRight,
   X,
 } from 'lucide-react'
+import { physicsInterval, replayFrame, replayIndex } from './trafficMotion'
 import { Session, type View, type Frame, type Report } from './sim'
 import { type Config, clamp, vehicle, area, yardLayout } from './world'
 import { createScene } from './scene'
@@ -40,7 +41,7 @@ function YardMap({ s }: { s: Session }) {
   const active = '#297867'
   const { stage, stop } = s.exercise
   const path = s.plan.paths[stage]
-  const target = stop && stage !== 6 ? path[0] : path.at(-1)!
+  const target = stop && stage !== 6 && stage !== 4 ? path[0] : path.at(-1)!
   const straight = stage === 0 || stage === 4
   const distance = Math.abs(p.z - target.z)
   const stageLabel = stage < 4 ? stage + 1 + '/4' : stage - 3 + '/3'
@@ -214,6 +215,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     [, tick] = useState(0),
     refresh = () => tick((v) => v + 1)
   const [overlay, setOverlay] = useState(''),
+    [attempt, retry] = useState(0),
     [problem, issue] = useState(''),
     [ready, setReady] = useState(false)
   const ref = useRef<HTMLDivElement>(null),
@@ -251,8 +253,6 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
   flags.overlay = overlay
   flags.sound = c.sound
   const audio = useRef<ReturnType<typeof AudioFX> | null>(null)
-  const current = () =>
-    replay?.frames.findLast((f) => f.time <= flags.at) ?? replay?.frames[0] ?? s.frame()
   // Capture taps at input time, even if released before the next frame.
   const observeKey = (k: string) => {
     if (overlay || replay || s.blocked) return
@@ -268,10 +268,8 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
           : shift
             ? 'rightBlind'
             : 'right'
-    s.observe(view)
-    // Give quick keyboard taps time to reach the glass. A held key still
-    // responds to Shift immediately for a shoulder check.
-    flags.glance = shift ? null : { view, until: s.time + 0.36, pointer: null }
+    // Keep even a short key chord active long enough to see the shoulder.
+    flags.glance = { view, until: s.time + (view.endsWith('Blind') ? 0.55 : 0.36), pointer: null }
   }
   const act = (k: string) => {
     if (k === 'Escape') {
@@ -316,6 +314,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       touchInput.clear()
     }
     reset()
+    if (!ready) return
     const down = (e: KeyboardEvent) => {
       if (portrait && !overlay) return
       if (overlay) {
@@ -350,7 +349,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)
     }
-  }, [overlay, portrait])
+  }, [overlay, portrait, ready])
   useEffect(() => {
     const get = (name: string) => ref.current!.querySelector('canvas.' + name) as HTMLCanvasElement
     const screens = { front: get('front'), parking: get('parking') }
@@ -442,7 +441,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       if (
         tap &&
         tap.pointer === null &&
-        (s.time >= tap.until || (shift && (has('KeyQ') || has('KeyE'))))
+        (s.time >= tap.until || (!tap.view.endsWith('Blind') && shift && (has('KeyQ') || has('KeyE'))))
       )
         flags.glance = null
       const initialView: View =
@@ -491,22 +490,46 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       s.lookUp = pitch.step(s.lookUp, target, elapsed, dragging)
       if (view === 'front' && Math.abs(yaw) > 0.53)
         view = yaw > 0 ? (yaw > 1.5 ? 'rightBlind' : 'right') : yaw < -1.5 ? 'leftBlind' : 'left'
-      s.observe(view)
       s.view = view
       s.look = turn.step(s.look, yaw, elapsed, dragging)
+      // The simulated driver must finish looking in the requested direction,
+      // including when the player watches from the overhead practice camera.
+      if (Math.abs(s.look - yaw) < 0.09 && (!view.endsWith('Blind') || Math.abs(s.look) >= 1.8))
+        s.observe(view)
     }
+    const current = () => (replay ? replayFrame(replay.frames, flags.at) : s.displayFrame(lag))
     function render(now: number) {
       const elapsed = Math.min(0.15, (now - prev) / 1000)
       prev = now
       const paused =
         flags.portrait || !!flags.overlay || !!s.blocked || s.done || (s.yardStep === 2 && s.yard)
-      if (!launched) {
-        if (graphics.failed() || now - preparingSince > 120000) {
-          issue(
-            T('Unity could not load the route. Reload to retry.', 'Unity 未能載入路線，請重新載入。'),
-          )
-          return
+      if (graphics.failed() || (!launched && now - preparingSince > 120000)) {
+        stopVideo()
+        audio.current?.update(s, false)
+        if (launched) {
+          if (!replay) setOverlay('pause')
+          else flags.play = false
         }
+        setReady(false)
+        issue(
+          launched
+            ? T(
+                'Graphics interrupted. Reload the view to continue from here.',
+                '畫面中斷，請重新載入畫面以從原位繼續。',
+              )
+            : replay && !navigator.onLine
+              ? T(
+                  'Your replay is saved. Reconnect to load the route.',
+                  '重播已儲存，請連接網絡以載入路線。',
+                )
+              : T(
+                  'Could not load the route. Check your connection and try again.',
+                  '未能載入路線，請檢查網絡連線後再試。',
+                ),
+        )
+        return
+      }
+      if (!launched) {
         if (!graphics.ready()) {
           id = requestAnimationFrame(render)
           return
@@ -531,9 +554,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       } else if (!paused) {
         input(elapsed)
         lag += elapsed
-        while (lag >= 1 / 120) {
+        while (lag >= physicsInterval) {
           s.step()
-          lag -= 1 / 120
+          lag -= physicsInterval
         }
         if (s.done) {
           finish(s.report())
@@ -555,8 +578,8 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
       graphics.dispose()
       audio.current?.stop()
     }
-  }, [])
-  const f = current(),
+  }, [attempt])
+  const f = replay ? replay.frames[replayIndex(replay.frames, flags.at)] : s.frame(),
     d = s.drive,
     panel = s.blocked ? 'blocked' : s.yard && s.yardStep === 2 ? 'parked' : overlay
   const blink = Math.floor(f.time * 2.5) % 2 === 0
@@ -597,7 +620,6 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button !== 0) return
       e.currentTarget.setPointerCapture(e.pointerId)
-      s.observe(view)
       flags.glance = { view, until: s.time + 0.65, pointer: e.pointerId }
     },
     onLostPointerCapture: (e: React.PointerEvent) => {
@@ -608,7 +630,6 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
     },
     onClick: (e: React.MouseEvent) => {
       if (e.detail !== 0) return
-      s.observe(view)
       flags.glance = { view, until: s.time + 0.65, pointer: null }
     },
   })
@@ -661,7 +682,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
         data-yaw={f.look.toFixed(3)}
         aria-label={T('Drag to look around · release to centre', '拖曳環顧四周，放手回正')}
         onPointerDown={(e) => {
-          if (replay || flags.overhead || flags.drag || e.button !== 0) return
+          if (!ready || replay || flags.overhead || flags.drag || e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
           flags.glance = null
           flags.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: 0, up: 0 }
@@ -687,9 +708,18 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
         <div className="loading">
           {problem || T('Loading Unity Web and route…', '載入 Unity Web 及路線中…')}
           {problem && (
-            <button className="cta" onClick={exit}>
-              OK
-            </button>
+            <div className="loadActions">
+              <button
+                className="cta"
+                onClick={() => {
+                  issue('')
+                  retry((previous) => previous + 1)
+                }}
+              >
+                {T('Retry', '重試')}
+              </button>
+              <button onClick={exit}>{T('Back', '返回')}</button>
+            </div>
           )}
         </div>
       )}
@@ -705,7 +735,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                 <span>
                   {Math.abs(s.drive.speed) >= 0.05 || s.exercise.stage === 6
                     ? T('Stop', '停')
-                    : s.exercise.stage === 3
+                    : s.exercise.stage === 3 || s.exercise.stage === 4
                       ? c.manual
                         ? '1'
                         : 'D'
@@ -833,7 +863,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
               <>
                 {gear(-1, 'R')}
                 {gear(0, 'N')}
-                {d.v.ratios.slice(1).map((_, i) => gear(i + 1, String(i + 1)))}
+                {d.v.ratios
+                  .slice(1, touch && s.yard ? Math.max(3, d.gear + 1) : undefined)
+                  .map((_, i) => gear(i + 1, String(i + 1)))}
               </>
             ) : (
               <>
@@ -992,7 +1024,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                           setOverlay('')
                         }}
                       >
-                        {T('Start road test', '開始路試')}
+                        {s.roadCheckpoint !== undefined
+                          ? T('Return to road checkpoint', '返回路試檢查點')
+                          : T('Start road test', '開始路試')}
                         <ArrowRight />
                       </button>
                     ) : (
@@ -1015,16 +1049,16 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                         ? s.yardStep
                           ? T('Retry parking · assisted', '重試泊位 · 輔助練習')
                           : T('Retry three-point turn · assisted', '重試三手軚 · 輔助練習')
-                        : s.practiceStart !== undefined
-                          ? T('Retry this turn', '重試此彎位')
-                          : T('Retry checkpoint · assisted', '重試 · 輔助練習')}
+                        : s.hazardPractice
+                          ? T('Retry pedestrian practice', '重試行人練習')
+                          : s.practiceStart !== undefined
+                            ? T('Retry this turn', '重試此彎位')
+                            : T('Retry checkpoint · assisted', '重試 · 輔助練習')}
                     </button>
                     {c.mode !== 'mock' && (
                       <button
                         onClick={() => {
-                          s.yardStep = s.yard && s.yardStep ? 0 : 1
-                          s.yard = true
-                          s.reset()
+                          s.practiseYard(s.yard && s.yardStep ? 0 : 1)
                           setOverlay('')
                           refresh()
                         }}
@@ -1040,9 +1074,7 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                     {!s.yard && c.mode !== 'mock' && (
                       <button
                         onClick={() => {
-                          s.yard = true
-                          s.yardStep = 0
-                          s.reset()
+                          s.practiseYard(0)
                           setOverlay('')
                         }}
                       >
@@ -1059,7 +1091,9 @@ export default function DriveScreen({ c, exit, finish, replay, change, practiceS
                         }}
                       >
                         <MapIcon />
-                        {T('Skip to road · assisted', '跳至路試 · 輔助練習')}
+                        {s.roadCheckpoint !== undefined
+                          ? T('Return to road checkpoint · assisted', '返回路試檢查點 · 輔助練習')
+                          : T('Skip to road · assisted', '跳至路試 · 輔助練習')}
                       </button>
                     )}
                     <button onClick={() => finish(s.report())}>

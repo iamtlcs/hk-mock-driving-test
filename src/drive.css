@@ -21,7 +21,19 @@
   z-index: 30;
   background: #0d1119;
   text-align: center;
-  padding: 15%;
+  align-content: center;
+  gap: 20px;
+  padding: 20px;
+}
+.loadActions {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.loadActions button {
+  min-width: 100px;
+  min-height: 46px;
+  justify-content: center;
 }
 .parkingCamera {
   display: none;
@@ -679,7 +691,18 @@
   }
 }
 
-/* Leave the Unity wheel, hands and needles clear from the driving position. */
+@media (max-width: 900px), (pointer: coarse) {
+  .cab:has(.yardMap) .gearbox button {
+    min-width: 44px;
+  }
+}
+@media (orientation: landscape) and (max-height: 395px) and (min-width: 560px) {
+  .cab:has(.yardMap) .guide {
+    max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 365px);
+  }
+}
+
+/* Leave the Unity wheel and needles clear from the driving position. */
 @media (min-width: 901px) and (pointer: fine) {
   .speed {
     left: max(31%, 340px);

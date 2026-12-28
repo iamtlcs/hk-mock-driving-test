@@ -1006,7 +1006,6 @@ def main():
                 "gates",
                 "fences",
                 "poles",
-                "bays",
             )
         }
         for key, row in data.items()

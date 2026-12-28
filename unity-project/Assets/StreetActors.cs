@@ -6,7 +6,8 @@ using UnityEngine;
 static class StreetActors
 {
     const int Car=1, Silver=2, Taxi=3, Van=4, DarkVan=5, Bus=6, School=7,
-              Green=8, Coach=9, Tram=10, Cone=11, Cart=12, Walker=100;
+              Green=8, Coach=9, Tram=10, Cone=11, Cart=12, Keeta=13, Foodpanda=14,
+              Compact=15, CompactSilver=16, Walker=100;
     const int Glass=34, Solid=65;
     const int Ink=0x222833, Pane=0x203342, Alloy=0xa8b2b7, Ivory=0xf4ead5;
     static readonly Dictionary<int,Mesh> cache=new();
@@ -26,12 +27,20 @@ static class StreetActors
             int step=speed<=0 ? 0 : 1+Mathf.FloorToInt(stride*GaitSamples)%GaitSamples;
             model=Walker+Poses*style+step;
         }
+        // Cars and taxis use bits 5/6 for left/right. Blink on simulation
+        // time so pausing or replaying a drive preserves the lamp phase.
+        else if(model>=32 && time%.7f>=.35f) model &= 31;
         return Build(model,dimensions);
     }
 
     static Mesh Build(int model,int dimensions)
     {
         if(cache.TryGetValue(model,out var mesh)) return mesh;
+        int key=model, indicator=0;
+        if(model<Walker && model>=32) {
+            indicator=(model&32)!=0 ? -1 : 1;
+            model &= 31;
+        }
         var b=new Form();
         float w=(dimensions/10000)*.01f, l=(dimensions%10000)*.01f;
         if(model>=Walker) Person(b,(model-Walker)/Poses,(model-Walker)%Poses-1,false);
@@ -51,14 +60,63 @@ static class StreetActors
                 b.Wheel(side*.32f,.6f,.082f);
             }
             b.Box(Ink,0,.94f,-.25f,.62f,.05f,.05f);
-        } else Vehicle(b,model,w,l);
+        } else if(model==Keeta||model==Foodpanda) DeliveryScooter(b,model==Keeta);
+        else if(model==Compact||model==CompactSilver) Vehicle(b,model==Compact?Car:Silver,w,l);
+        else Vehicle(b,model,w,l,indicator);
         mesh=b.Finish();
-        cache.Add(model,mesh);
+        cache.Add(key,mesh);
         return mesh;
     }
 
     static readonly int[] sides={-1,1};
-    static void Vehicle(Form b,int model,float w,float l)
+    static void DeliveryScooter(Form b,bool keeta)
+    {
+        const int paint=0x187c88, denim=0x344258;
+        int jacket=keeta?0xffdd25:0xe51b75, trim=keeta?0x14533d:0x9e124a;
+        b.Box(Ink,0,.22f,.03f,.41f,.09f,1.02f);
+        b.Loft(paint,new(0,.29f,-.28f,.18f,.26f),new(0,.6f,-.38f,.25f,.5f),
+            new(0,.7f,-.4f,.21f,.43f));
+        b.Box(Ink,0,.7f,-.28f,.39f,.09f,.71f);
+        b.Loft(paint,new(0,.29f,.43f,.19f,.1f),new(0,.62f,.56f,.23f,.18f),
+            new(0,1.02f,.46f,.15f,.12f));
+        b.Box(Ivory,0,.8f,.648f,.21f,.1f,.095f);
+        b.Box(Ink,0,1,.46f,.73f,.045f,.045f);
+        b.Box(0xcc3235,0,.58f,-.85f,.27f,.09f,.06f);
+        b.Box(0xffca55,0,.42f,-.866f,.2f,.11f,.025f);
+        b.Box(jacket,0,.79f,-.68f,.59f,.44f,.53f);
+        b.Box(Ivory,0,.824f,-.68f,.6f,.035f,.54f);
+        b.Box(trim,0,1.17f,-.68f,.61f,.038f,.56f);
+        b.Box(jacket,0,1.208f,-.68f,.61f,.052f,.56f);
+        b.CourierLabel(new(-.285f,.88f,-.95f),new(.285f,.88f,-.95f),keeta);
+        foreach(int side in sides){
+            b.CourierLabel(new(side*.3f,.88f,-.68f-side*.255f),
+                new(side*.3f,.88f,-.68f+side*.255f),keeta);
+            b.Box(paint,side*.21f,.45f,-.425f,.062f,.18f,.56f);
+            b.Box(0x63bec0,side*.243f,.56f,-.425f,.01f,.025f,.5f);
+            b.Wheel(side*.035f,.68f,.275f,.13f);
+            b.Wheel(side*.035f,-.68f,.275f,.13f);
+            b.Loft(Alloy,new(side*.105f,.25f,.68f,.025f,.025f),
+                new(side*.105f,.7f,.54f,.03f,.03f));
+            b.Box(Ink,side*.32f,1.02f,.46f,.022f,.185f,.022f);
+            b.Box(Pane,side*.34f,1.17f,.46f,.13f,.08f,.045f);
+            b.Box(Ink,side*.15f,.31f,.19f,.125f,.1f,.275f);
+            b.Loft(denim,new(side*.15f,.39f,.15f,.07f,.07f),new(side*.15f,.74f,.23f,.095f,.11f),
+                new(side*.1f,.88f,-.11f,.11f,.16f));
+            b.Loft(jacket,new(side*.24f,.98f,.16f,.07f,.08f),
+                new(side*.19f,1.27f,.005f,.085f,.09f));
+            b.Loft(jacket,new(side*.24f,.98f,.16f,.07f,.09f),
+                new(side*.27f,1.04f,.435f,.055f,.075f));
+            b.Box(Ink,side*.27f,.975f,.46f,.125f,.1f,.105f);
+        }
+        b.Loft(jacket,new(0,.81f,-.12f,.19f,.155f),new(0,1.22f,0,.25f,.16f),
+            new(0,1.33f,.04f,.14f,.12f));
+        b.Loft(jacket,new(0,1.31f,.09f,.14f,.165f),new(0,1.54f,.09f,.165f,.19f),
+            new(0,1.64f,.09f,.1f,.12f));
+        b.Loft(trim,new(0,1.36f,.09f,.154f,.18f),new(0,1.4f,.09f,.16f,.185f));
+        b.Loft(Pane,new(0,1.39f,.15f,.156f,.16f),new(0,1.53f,.15f,.166f,.15f));
+    }
+
+    static void Vehicle(Form b,int model,float w,float l,int indicator=0)
     {
         bool saloon=model<=Taxi, van=model==Van||model==DarkVan, tram=model==Tram;
         int paint=model switch {
@@ -141,8 +199,13 @@ static class StreetActors
             float y=saloon ? .52f:.665f;
             foreach(int end in sides){
                 b.Box(end>0?0xf7efd5:0xba242b,side*x*.63f,y,end*z,.36f,.14f,.038f);
-                b.Box(0xe39238,side*x*.78f,y+.014f,end*(z+.023f),.074f,.11f,.015f);
+                if(saloon) {
+                    bool lit=side==indicator;
+                    b.Box(lit?0xff9900:0x703b18,side*x*.79f,y,end*(z+.026f),.158f,.148f,.025f);
+                    if(lit) b.Box(0xffec80,side*x*.79f,y+.025f,end*(z+.041f),.122f,.092f,.012f);
+                } else b.Box(0xe39238,side*x*.78f,y+.014f,end*(z+.023f),.074f,.11f,.015f);
             }
+            if(saloon) b.Box(side==indicator?0xffbd15:0x643a25,side*x,.605f,z*.51f,.024f,.074f,.135f);
             b.Box(Ink,0,.284f,side*z,w*.88f,.092f,.067f);
             b.Box(side>0?0xf2efe7:0xe6ad2d,0,.383f,side*z,.47f,.136f,.058f);
         }
@@ -280,6 +343,16 @@ static class StreetActors
             faces.Add(n);faces.Add(n+1);faces.Add(n+2);
             if(c!=d){faces.Add(n);faces.Add(n+2);faces.Add(n+3);}
         }
+        // Top and bottom halves of atlas cell zero, shared by all riders.
+        public void CourierLabel(Vector3 left,Vector3 right,bool keeta)
+        {
+            int n=points.Count;
+            Vector3 up=Vector3.up*.264f;
+            Quad(0xffffff,left,right,right+up,left+up);
+            float v=keeta?0:.0625f;
+            uv[n]=new(.004f,v+.06f);uv[n+1]=new(.246f,v+.06f);
+            uv[n+2]=new(.246f,v+.002f);uv[n+3]=new(.004f,v+.002f);
+        }
         public void Board(float y,float z,float w,float h,int cell)
         {
             float x=Mathf.Sign(z)*w/2;
@@ -308,9 +381,9 @@ static class StreetActors
                 Quad(color,top.Point(c),top.Point(a),top.Point(0),top.Point(0));
             }
         }
-        public void Wheel(float x,float z,float radius)
+        public void Wheel(float x,float z,float radius,float halfRatio=.313f)
         {
-            float side=Mathf.Sign(x),half=radius*.313f;
+            float side=Mathf.Sign(x),half=radius*halfRatio;
             Vector3 Point(int i,float r,float dx){
                 float a=i*Mathf.PI/7;
                 return new(x+side*dx,radius*(1+r*Mathf.Sin(a)),z+radius*r*Mathf.Cos(a));

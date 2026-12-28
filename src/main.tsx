@@ -34,13 +34,33 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/inter/wght.css'
 import { previewEye, lane, vehicle, area, defaults, route, type Config, type Pose } from './world'
+import { pedestrianPractice } from './pedestrians'
 import { ruleGuide, type Report, type Frame } from './sim'
 import { cloud, listDrives, loadFrames, type HistoryEntry } from './cloud'
 import { historyLimit } from './replayCodec'
 import { PendingDrives, type SaveStatus } from './pendingDrives'
 import './style.css'
-const Approach = React.lazy(() => import('./Approach'))
-const DriveScreen = React.lazy(() => import('./DriveScreen'))
+// React.lazy caches a rejected import. Keep setup and history reachable and
+// offer a fresh document so a stale deployment can load its new chunk URLs.
+function ScreenUnavailable({ c, exit }: { c: Config; exit?: () => void }) {
+  return (
+    <div role="alert" className="screenUnavailable">
+      <p>
+        {c.zh
+          ? '未能載入畫面。請檢查網絡連線後重新載入。'
+          : 'Could not load this view. Check your connection and reload.'}
+      </p>
+      <button className="cta" onClick={() => location.reload()}>
+        {c.zh ? '重新載入' : 'Reload page'}
+      </button>
+      {exit && <button onClick={exit}>{c.zh ? '返回' : 'Back'}</button>}
+    </div>
+  )
+}
+const Approach = React.lazy(() => import('./Approach').catch(() => ({ default: ScreenUnavailable })))
+const DriveScreen = React.lazy(() =>
+  import('./DriveScreen').catch(() => ({ default: ScreenUnavailable })),
+)
 export const clock = (t: number) =>
   Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 function getSaved<T>(name: string, fallback: T): T {
@@ -49,6 +69,34 @@ function getSaved<T>(name: string, fallback: T): T {
   } catch {
     return fallback
   }
+}
+function guestHistory(): Report[] {
+  const rows = getSaved<unknown>('history', [])
+  if (!Array.isArray(rows)) return []
+  return rows.filter(
+    (row) =>
+      Number.isFinite(row?.when) &&
+      Number.isFinite(row.time) &&
+      Number.isFinite(row.metres) &&
+      typeof row.c?.van === 'boolean' &&
+      typeof row.c.manual === 'boolean' &&
+      modes.includes(row.c.mode) &&
+      Array.isArray(row.events) &&
+      row.events.every(
+        (event: Report['events'][number]) =>
+          Number.isFinite(event?.time) &&
+          typeof event.text === 'string' &&
+          typeof event.street === 'string' &&
+          typeof event.grade === 'string' &&
+          (event.fix == null || typeof event.fix === 'string'),
+      ),
+  )
+}
+// Serialize the read/merge/write and replay eviction across same-origin tabs.
+// On older browsers the history read and write still run without an await.
+async function withGuestHistory(task: () => Promise<void>) {
+  if (navigator.locks) await navigator.locks.request('hodgson-guest-history', task)
+  else await task()
 }
 function save(name: string, v: unknown) {
   try {
@@ -204,6 +252,14 @@ export function ElevationMap({
         [1687, 'Holly Road arcade', '冬青道騎樓', 0.36],
         [933, 'Blue Pool Road crossing', '藍塘道過路處'],
       ]
+  const drill = pedestrianPractice(c.van)
+  locations.push([
+    drill.crossing,
+    'Pedestrian hazard · ' + (c.van ? 'Caroline Hill Road' : 'Blue Pool Road'),
+    '行人危險預判 · ' + (c.van ? '加路連山道' : '藍塘道'),
+    0,
+    drill.start,
+  ])
   for (const control of path.controls) {
     if (control.kind !== 'give' || control.line) continue
     const leg = path.legs.findLastIndex((l) => l.s <= control.s)
@@ -417,13 +473,17 @@ export function ElevationMap({
             className="turnPractice secondary"
             onClick={() => onPractise(practiseFrom)}
           >
-            {!c.van && practiseFrom === 1808
+            {practiseFrom === drill.start
               ? c.zh
-                ? '練習返回考試中心 · 引導模式'
-                : 'Practise the finish · Guided'
-              : c.zh
-                ? '練習此彎位 · 引導模式'
-                : 'Practise this turn · Guided'}{' '}
+                ? '練習留意橫過馬路的行人 · 引導模式'
+                : 'Practise spotting pedestrians · Guided'
+              : !c.van && practiseFrom === 1808
+                ? c.zh
+                  ? '練習返回考試中心 · 引導模式'
+                  : 'Practise the finish · Guided'
+                : c.zh
+                  ? '練習此彎位 · 引導模式'
+                  : 'Practise this turn · Guided'}{' '}
             <ArrowRight size={16} />
           </button>
         )}
@@ -761,15 +821,17 @@ function VideoNotice({ zh }: { zh: boolean }) {
 }
 
 function DisclaimerCheck({
+  retry,
   zh,
   signedIn,
   onConfirm,
 }: {
   zh: boolean
   signedIn: boolean
+  retry: boolean
   onConfirm: () => void
 }) {
-  const [seconds, setSeconds] = useState(readingSeconds)
+  const [seconds, setSeconds] = useState(retry ? 0 : readingSeconds)
   const [checked, setChecked] = useState(false)
   useEffect(() => {
     if (!seconds) return
@@ -819,6 +881,8 @@ function DisclaimerCheck({
 function App() {
   const [c, setC] = useState(() => ({
     ...defaults,
+    manual: false,
+    traffic: 'low' as const,
     zh: /^zh-(?:HK|TW|Hant)(?:-|$)/i.test(navigator.language),
     ...getSaved<Partial<Config>>('prefs', {}),
   }))
@@ -833,15 +897,23 @@ function App() {
     [driving, setDriving] = useState(false),
     [report, setReport] = useState<Report>(),
     [replay, setReplay] = useState<number>()
-  const [localDrives, setHistory] = useState(() =>
-    getSaved<Report[]>('history', []).slice(0, historyLimit),
-  )
+  const [localDrives, setHistory] = useState(() => guestHistory().slice(0, historyLimit))
   useEffect(() => {
-    const previous = getSaved<Report[]>('history', [])
-    if (previous.length > historyLimit && save('history', previous.slice(0, historyLimit))) {
-      for (const item of previous.slice(historyLimit))
-        void replayStore(item.when, undefined, true).catch(() => {})
+    const sync = () => setHistory(guestHistory().slice(0, historyLimit))
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'history' || e.key === null) sync()
     }
+    window.addEventListener('storage', onStorage)
+    if (guestHistory().length > historyLimit)
+      void withGuestHistory(async () => {
+        const previous = guestHistory()
+        if (previous.length > historyLimit && save('history', previous.slice(0, historyLimit))) {
+          sync()
+          for (const item of previous.slice(historyLimit))
+            await replayStore(item.when, undefined, true).catch(() => {})
+        }
+      }).catch(sync)
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
   const [filter, setFilter] = useState(''),
     [warning, setWarning] = useState('')
@@ -1063,8 +1135,10 @@ function App() {
   useEffect(() => {
     if (driving) return () => leaveDisplay.current?.()
   }, [driving])
+  const acknowledged = useRef(false)
   const confirmStart = () => {
     if (!pendingStart) return
+    acknowledged.current = true
     if (pendingStart.retry) change({ ...pendingStart.retry, sound, zh, ...displaySettings })
     setPracticeStart(pendingStart.distance)
     setPendingStart(undefined)
@@ -1091,19 +1165,23 @@ function App() {
   }
   async function saveGuest(data: Report) {
     setGuestSave({ when: data.when, state: 'saving' })
-    const all = [{ ...data, frames: [] }, ...localDrives.filter((h) => h.when !== data.when)]
-    const updated = all.slice(0, historyLimit)
-    const stored = save('history', updated)
-    setHistory(updated)
     let complete = false
     try {
-      await replayStore(data.when, data.frames)
-      complete = stored
-      if (stored)
+      await withGuestHistory(async () => {
+        const others = guestHistory().filter((h) => h.when !== data.when)
+        const all = [{ ...data, frames: [] }, ...others]
+        const updated = all.slice(0, historyLimit)
+        const stored = save('history', updated)
+        setHistory(updated)
+        if (!stored) return
+        // A failed replay write must not strand the evicted replay on retry.
         for (const item of all.slice(historyLimit))
-          void replayStore(item.when, undefined, true).catch(() => {})
+          await replayStore(item.when, undefined, true).catch(() => {})
+        await replayStore(data.when, data.frames)
+        complete = true
+      })
     } catch {
-      // The current report remains playable even if IndexedDB is unavailable.
+      // The current report remains playable even if local storage is unavailable.
     }
     setGuestSave((last) =>
       last?.when === data.when ? { when: data.when, state: complete ? 'local' : 'failed' } : last,
@@ -1699,7 +1777,12 @@ function App() {
       )}
       {pendingStart && (
         <Modal title={T('Before you drive', '開始駕駛前')} close={() => setPendingStart(undefined)}>
-          <DisclaimerCheck zh={zh} signedIn={!!account} onConfirm={confirmStart} />
+          <DisclaimerCheck
+            retry={!!pendingStart.retry && acknowledged.current}
+            zh={zh}
+            signedIn={!!account}
+            onConfirm={confirmStart}
+          />
         </Modal>
       )}
     </main>

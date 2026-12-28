@@ -52,6 +52,12 @@ export class Batch {
     this.positions.push(...a, ...b, ...c, ...d)
     const rgbv = rgb(color)
     for (let i = 0; i < 4; i++) this.colors.push(rgbv[0] * shade, rgbv[1] * shade, rgbv[2] * shade, 1)
+    // Plain geometry uses StreetActors.Solid. Atlas cell zero now holds
+    // courier labels and must never be sampled by an untextured face.
+    if (tile === 0) {
+      this.uv.push(-65, 0, -65, 0, -65, 0, -65, 0)
+      return
+    }
     if (
       (tile > 0 && tile <= 8) ||
       (tile >= 25 && tile <= 35) ||
@@ -478,7 +484,7 @@ export function bake(c: Pick<Config, 'van'>) {
       b.box(move(post, 0.119), y + 1.1, 0.138, 0.046, 0.016, 'e3ac48')
     }
   }
-  for (const { corners } of geo.bays) {
+  for (const { corners } of path.street.bays) {
     for (let i = 0; i < 4; i++) {
       const [x, z] = corners[i],
         [u, w] = corners[(i + 1) % 4]

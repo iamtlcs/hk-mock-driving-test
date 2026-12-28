@@ -98,6 +98,7 @@ export function yardCue(
   plan: ReturnType<typeof yardPlan>,
   pose: Pose,
   step: number,
+  readyToPark: boolean,
   shifts: number[],
   gear: number,
   speed: number,
@@ -167,23 +168,32 @@ export function yardCue(
   if (step === 2) return cue(6, 0, T('Parking complete', '泊車完成'), '', true)
   if (bayTest(pose, c))
     return cue(6, 0, T('Stop now', '現在停車'), T('Inside the target', '已進入目標範圍'), true)
-  if (gear !== -1 && shifts.at(-1) !== -1) {
-    if (pose.z > plan.pullUp + 0.45)
+  if (shifts.at(-1) !== -1) {
+    if (!readyToPark && gear <= 0)
+      return cue(
+        4,
+        0,
+        stopped ? T('Select ', '轉入') + go : T('Stop before shifting forward', '停車後再轉前進波'),
+        T('Drive forward to the gold dot first', '先向前駛至金色圓點'),
+        true,
+      )
+    if (!readyToPark)
       return cue(
         4,
         0,
         T('Drive past the bay on your left', '直駛越過左邊車位'),
         T('Stop at the gold dot', '駛至金色圓點停車'),
       )
-    return cue(
-      5,
-      -1,
-      stopped
-        ? T('Check behind and select R', '望清車後，轉入 R 波')
-        : T('Stop before reversing', '停車準備倒後'),
-      T('Check both mirrors and blind spots', '望清兩邊車鏡及盲點'),
-      true,
-    )
+    if (gear !== -1)
+      return cue(
+        5,
+        -1,
+        stopped
+          ? T('Check behind and select R', '望清車後，轉入 R 波')
+          : T('Stop before reversing', '停車準備倒後'),
+        T('Check both mirrors and blind spots', '望清兩邊車鏡及盲點'),
+        true,
+      )
   }
   const rotated = angle(pose.a - Math.PI)
   // After the change of lock in S-parking, the heading decreases again.

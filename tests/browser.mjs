@@ -69,12 +69,14 @@ try {
     await page.evaluate(async () => !!(await document.fonts.load('bold 14px HK', '駕駛')).length),
   )
   const traffic = page.locator('.trafficChoice')
+  assert.equal(await traffic.locator('[aria-pressed=true]').innerText(), '低')
   await traffic.getByRole('button', { name: '高' }).click()
   await click('EN')
   assert.equal(await traffic.locator('[aria-pressed=true]').innerText(), 'High')
   await traffic.getByRole('button', { name: 'Low' }).click()
   assert.equal(await traffic.locator('[aria-pressed=true]').innerText(), 'Low')
   await traffic.getByRole('button', { name: 'Medium' }).click()
+  await click('Manual')
   const assist = page.getByRole('checkbox', { name: 'Clutch assist' })
   assert.ok(await assist.isChecked())
   await assist.uncheck()
@@ -112,6 +114,8 @@ try {
       assert.equal(new URL(href).searchParams.get('heading'), heading)
     }
   }
+  await places.selectOption({ label: 'Pedestrian hazard · Caroline Hill Road' })
+  await page.getByText('Practise spotting pedestrians · Guided').waitFor()
   await places.selectOption('779')
   assert.match(await profile.getAttribute('aria-valuetext'), /Leighton Road · 779 m/)
   await page.locator('.approach button').getByText('Overhead').waitFor()
@@ -185,6 +189,15 @@ try {
       await profile.waitFor()
       assert.match(await profile.getAttribute('aria-valuetext'), /Hawthorn Road/)
       await click('Resume')
+      await page.keyboard.press('g')
+      await page.locator('.cab.overhead').waitFor()
+      await page.keyboard.press('Shift+e', { delay: 60 })
+      await page.waitForFunction(() =>
+        document.querySelector('.guide')?.textContent.includes('✓ Blind spot'),
+      )
+      assert.ok(await page.locator('.cab.overhead').isVisible())
+      await page.keyboard.press('g')
+      await page.waitForFunction(() => Number(document.querySelector('canvas.front').dataset.yaw) === 0)
     }
     await page.keyboard.press('c')
     await page.keyboard.down('e')
@@ -210,7 +223,10 @@ try {
     await page.keyboard.press('Escape')
     await click('End drive & view report')
     await click('Retry')
-    await page.getByRole('dialog', { name: 'Before you drive' }).waitFor()
+    const retry = page.getByRole('dialog', { name: 'Before you drive' })
+    await retry.waitFor()
+    assert.ok(await retry.getByRole('checkbox').isEnabled())
+    assert.ok(await retry.locator('button.cta').isDisabled())
     await page.keyboard.press('Escape')
     await click('Replay')
     await page.locator('.playbar').waitFor()
@@ -238,7 +254,9 @@ try {
   await page.getByText('Drive past the bay on your left').waitFor()
   assert.ok((await page.locator('.yardMap svg').boundingBox()).width > 100)
   assert.match(await page.locator('.yardMap').innerText(), /Stop in .* m/)
+  const approach = await page.locator('.yardMap').innerText()
   await page.keyboard.press('Shift+r')
+  await page.getByText('Select 1st gear', { exact: true }).waitFor()
   await page.locator('.reverse .parkingCamera').waitFor()
   const desktop = page.viewportSize()
   for (const size of [desktop, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
@@ -247,7 +265,15 @@ try {
     const camera = await page.locator('.parkingCamera').boundingBox()
     const yard = await page.locator('.yardMap').boundingBox()
     assert.ok(camera.x + camera.width < yard.x, 'parking camera should leave the yard visible')
-    assert.equal(await page.locator('.yardMap polyline').getAttribute('stroke-dasharray'), '1 .45')
+    assert.equal(await page.locator('.yardMap').innerText(), approach)
+    assert.equal(await page.locator('.yardMap polyline').getAttribute('stroke-dasharray'), null)
+    if (size.width <= 844) {
+      const gears = page.locator('.gearbox button')
+      assert.equal(await gears.count(), 4)
+      assert.ok((await gears.first().boundingBox()).width >= 44)
+      const guide = await page.locator('.guide').boundingBox()
+      assert.ok(guide.x + guide.width < (await page.locator('.gearbox').boundingBox()).x)
+    }
   }
   await page.setViewportSize(desktop)
   await page.keyboard.press('Escape')

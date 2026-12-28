@@ -15,12 +15,19 @@ const actorModels = {
   tram: 10,
   cone: 11,
   cart: 12,
+  scooter: 13,
 }
 export function nativeActor(a: Actor) {
-  const model =
-    a.kind === 'walker'
-      ? 100 + ((a.style ?? 0) % walkerStyles)
-      : actorModels[a.kind] + ((a.kind === 'car' || a.kind === 'van') && a.style === 1 ? 1 : 0)
+  let model: number
+  if (a.kind === 'walker') model = 100 + ((a.style ?? 0) % walkerStyles)
+  else {
+    // Meter bays use a narrower body and a separate Unity mesh cache key.
+    model = a.kind === 'car' && a.bay ? 15 : actorModels[a.kind]
+    if (a.style === 1 && (a.kind === 'car' || a.kind === 'van' || a.kind === 'scooter')) model++
+  }
+  // Bits 5 and 6 request the left/right lamp variant in StreetActors.
+  // Keep the nine-float packet and legacy recordings compatible.
+  if (model <= actorModels.taxi && a.indicator) model += a.indicator < 0 ? 32 : 64
   const dimensions = Math.round(a.w * 100) * 10000 + Math.round(a.l * 100)
   return { model, dimensions }
 }

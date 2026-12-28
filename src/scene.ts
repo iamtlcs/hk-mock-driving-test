@@ -14,14 +14,21 @@ import { type Actor, type Frame, actor } from './sim'
 import carSurvey from './generated/car.bytes?url'
 import vanSurvey from './generated/van.bytes?url'
 
+// Keep only the most recently used survey for replay and graphics recovery.
+// Unity copies the bytes into its heap and consumes the label canvas.
+let lastSurvey: { van: boolean; bytes: ArrayBuffer } | undefined
 async function loadRoute(van: boolean, signal: AbortSignal) {
-  const response = await fetch(van ? vanSurvey : carSurvey, { signal })
-  if (!response.ok) throw Error('Missing street survey')
-  const bytes = await response.arrayBuffer()
+  let bytes = lastSurvey?.van === van ? lastSurvey.bytes : undefined
+  if (!bytes) {
+    const response = await fetch(van ? vanSurvey : carSurvey, { signal })
+    if (!response.ok) throw Error('Missing street survey')
+    bytes = await response.arrayBuffer()
+  }
   const length = new DataView(bytes).getUint32(0, true)
   const names = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, length)))
   const survey = new Uint8Array(bytes, 4 + length)
   if (new DataView(bytes, 4 + length).getUint32(0, true) !== 1) throw Error('Unsupported street survey')
+  lastSurvey = { van, bytes }
   return { survey, atlas: atlas(van, names) }
 }
 
@@ -35,6 +42,19 @@ function atlas(van: boolean, names: { name: string; zh: string }[]) {
     ctx.fillRect(x, y, w, h)
   }
   rect(0, 0, 2048, 2048, '#fff')
+  // Cell zero is split into two strips for the rear and sides of delivery boxes.
+  ctx.save()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  rect(0, 0, 512, 128, '#ffdd25')
+  ctx.fillStyle = '#14533d'
+  ctx.font = '900 114px Inter, Arial, sans-serif'
+  ctx.fillText('Keeta', 256, 68, 462)
+  rect(0, 128, 512, 128, '#e51b75')
+  ctx.fillStyle = '#fff'
+  ctx.font = 'bold 98px Inter, Arial, sans-serif'
+  ctx.fillText('foodpanda', 256, 192, 462)
+  ctx.restore()
   // Eight unused cells sit above the shop labels. Resolve the survey
   // names against bilingual route records and share tiles across poles.
   names.forEach(({ name, zh }, index) => {

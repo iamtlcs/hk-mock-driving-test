@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { nativeActor, walkerStyles } from '../src/actorModels'
 import { actor } from '../src/traffic'
+import { Batch } from '../src/surveyBake'
 
 const origin = { x: 0, z: 0, a: 0 }
 
@@ -26,6 +27,7 @@ test('Unity receives exact vehicle dimensions through the float frame buffer', (
     'tram',
     'cone',
     'cart',
+    'scooter',
   ] as const
   const ids = fleet.map((kind) => {
     const vehicle = actor(kind, origin)
@@ -35,7 +37,18 @@ test('Unity receives exact vehicle dimensions through the float frame buffer', (
     assert.equal((packed % 10000) / 100, vehicle.l)
     return model
   })
-  assert.deepEqual(ids, [1, 3, 4, 6, 7, 8, 9, 10, 11, 12])
+  assert.deepEqual(ids, [1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13])
   assert.equal(nativeActor({ ...actor('car', origin), style: 1 }).model, 2)
   assert.equal(nativeActor({ ...actor('van', origin), style: 1 }).model, 5)
+  assert.equal(nativeActor({ ...actor('scooter', origin), style: 1 }).model, 14)
+  assert.deepEqual(nativeActor({ ...actor('car', origin), bay: '918B', w: 1.6 }), {
+    model: 15,
+    dimensions: 1600400,
+  })
+})
+
+test('plain street geometry does not sample the courier label cell', () => {
+  const batch = new Batch()
+  batch.box(origin, 0, 1, 1, 1, 'ffffff')
+  for (let i = 0; i < batch.uv.length; i += 2) assert.equal(batch.uv[i], -65)
 })

@@ -94,8 +94,8 @@ for (const p of routes) {
         assert.notEqual((seg.link ? p.links : p.legs)[seg.leg].name, 'Stadium Path')
       }
     }
-    assert.ok(geo.bays.length > 0)
-    for (const { id, corners } of geo.bays)
+    assert.ok(p.street.bays.length > 0)
+    for (const { id, corners } of p.street.bays)
       for (const [x, z] of corners) assert.ok(p.onRoad({ x, z }), id)
   })
 }

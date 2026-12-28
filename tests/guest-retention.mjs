@@ -6,7 +6,14 @@ try {
   const base = process.env.BASE_URL ?? 'http://localhost:4173/'
   await page.goto(new URL('/learner.svg', base).href)
   await page.evaluate(async () => {
-    const rows = Array.from({ length: 20 }, (_, i) => ({ when: 20 - i }))
+    const rows = Array.from({ length: 20 }, (_, i) => ({
+      when: 20 - i,
+      c: { van: false, manual: false, mode: 'guided' },
+      time: 30,
+      metres: 40,
+      events: [],
+      frames: [],
+    }))
     localStorage.setItem('history', JSON.stringify(rows))
     await new Promise((resolve, reject) => {
       const request = indexedDB.open('hodgson', 1)

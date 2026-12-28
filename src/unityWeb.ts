@@ -6,12 +6,36 @@ declare const createUnityInstance: (canvas: HTMLCanvasElement, options: object) 
 const root = import.meta.env.BASE_URL + 'unity/Web'
 let retiring = Promise.resolve()
 let loading: Promise<void> | undefined
+// Unity fetches all three files again for each new player. Keep a single
+// build in this tab so a local replay or graphics retry can run offline.
+const runtime = new Map<string, Promise<string>>()
+function runtimeUrl(suffix: string) {
+  const cached = runtime.get(suffix)
+  if (cached) return cached
+  const url = fetch(root + suffix, { mode: 'same-origin' })
+    .then(async (response) => {
+      if (!response.ok) throw Error('Missing Unity file ' + suffix)
+      const file = await response.blob()
+      if (!file.size || file.type.startsWith('text/html')) throw Error('Invalid Unity file ' + suffix)
+      return URL.createObjectURL(file)
+    })
+    .catch((e) => {
+      runtime.delete(suffix)
+      throw e
+    })
+  runtime.set(suffix, url)
+  return url
+}
 function loader() {
   return (loading ??= new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = root + '.loader.js'
     script.onload = () => resolve()
-    script.onerror = () => reject(Error('Unity Web build missing'))
+    script.onerror = () => {
+      script.remove()
+      loading = undefined
+      reject(Error('Unity Web build missing'))
+    }
     document.head.append(script)
   }))
 }
@@ -41,6 +65,17 @@ export function unityWeb(
     ready = false
   let width = 0,
     height = 0
+  // Restoring the WebGL context does not restore Unity's render targets.
+  // Discard this instance and let the user reload the scene at the same pose.
+  canvas.addEventListener(
+    'webglcontextlost',
+    (event) => {
+      event.preventDefault()
+      error = true
+      pending = false
+    },
+    { signal: request.signal },
+  )
   let driver: number[] = []
   const bridge = {
     survey: null as Uint8Array | null,
@@ -75,7 +110,7 @@ export function unityWeb(
       return actors
     },
     present() {
-      if (disposed) return
+      if (disposed || error) return
       contexts.forEach((c, i) => {
         if (!c || (i && views !== 5)) return
         const w = i ? width / 3 : width,
@@ -93,16 +128,22 @@ export function unityWeb(
     },
   }
   Object.assign(canvas, { hodgson: bridge })
-  Promise.all([loader(), loadRoute(request.signal)])
-    .then(async ([, route]) => {
+  Promise.all([
+    loader(),
+    loadRoute(request.signal),
+    runtimeUrl('.data'),
+    runtimeUrl('.framework.js'),
+    runtimeUrl('.wasm'),
+  ])
+    .then(async ([, route, dataUrl, frameworkUrl, codeUrl]) => {
       await retiring
       if (disposed) return
       bridge.survey = route.survey
       atlas = route.atlas
       player = await createUnityInstance(canvas, {
-        dataUrl: root + '.data',
-        frameworkUrl: root + '.framework.js',
-        codeUrl: root + '.wasm',
+        dataUrl,
+        frameworkUrl,
+        codeUrl,
         companyName: 'Hodgson',
         productName: 'Route',
         productVersion: '1',
@@ -133,7 +174,11 @@ export function unityWeb(
     dispose() {
       disposed = true
       request.abort()
-      if (player) retiring = player.Quit().finally(() => canvas.remove())
+      if (player)
+        retiring = player
+          .Quit()
+          .catch(console.error)
+          .finally(() => canvas.remove())
       else canvas.remove()
     },
   }

@@ -1,4 +1,4 @@
-import { clamp, dist, forward, lateral, move, type Pose, type Path } from './world'
+import { clamp, dist, forward, lateral, move, type Pose, type Path, type TrafficLevel } from './world'
 import { hawthornParking, type Actor } from './traffic'
 import { walkerStyles } from './actorModels'
 
@@ -104,6 +104,115 @@ export class Pedestrians {
       people.push(crossingWalker(c, j.metres, j.fromRight, j.metres > 0 && j.metres < len))
     }
     return people
+  }
+}
+
+// Unmarked gaps between guard rails with pavement on both sides. Distances
+// are along the route, outside the signal, tram and turning-head exercises.
+const carPractice = { start: 295, crossing: 342 }
+const vanPractice = { start: 1773, crossing: 1828 }
+export const pedestrianPractice = (van: boolean) => (van ? vanPractice : carPractice)
+
+const midblockSites = {
+  car: [406, 460, 572, 744, 877, 190, carPractice.crossing],
+  van: [185, 303, 585, 1710, vanPractice.crossing, 152],
+}
+
+function crossingSite(path: Path, s: number, fromRight: boolean, style: number) {
+  const center = path.at(s)
+  const kerb = (side: number) => {
+    let d = 0
+    while (d < 7 && path.onRoad(move(center, 0, side * d))) d += 0.1
+    return d
+  }
+  const left = kerb(-1),
+    right = kerb(1)
+  const start = move(center, 0, fromRight ? right + 0.7 : -left - 0.7)
+  start.a += ((fromRight ? -1 : 1) * Math.PI) / 2
+  return {
+    s,
+    center,
+    start,
+    length: left + right + 1.4,
+    style,
+    metres: 0,
+    pace: 1.42 + (style % 7) * 0.1,
+  }
+}
+
+// Several people may wait at the kerb, but at most one steps into the
+// road. A blocked approach leaves another opportunity later on the drive.
+export class MidblockCrossing {
+  readonly sites: ReturnType<typeof crossingSite>[]
+  private started = false
+
+  constructor(
+    path: Path,
+    seed: number,
+    traffic: TrafficLevel,
+    parked: Actor[],
+    start: number,
+    preferred?: number,
+  ) {
+    let state = (seed ^ 0xf17539ce) >>> 0
+    const rand = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
+    this.sites = midblockSites[path.van ? 'van' : 'car']
+      .map((s) => ({
+        s,
+        order: rand(),
+        fromRight: rand() < 0.5,
+        style: Math.floor(rand() * walkerStyles),
+      }))
+      .filter(({ s, fromRight }) => {
+        if (s <= start + 45) return false
+        const center = path.at(s)
+        // Keep the departure kerb in view. Parking across the road only
+        // needs to leave room for the pedestrian to reach that pavement.
+        return parked.every((a) => {
+          const sameSide = fromRight ? lateral(center, a) > 0 : lateral(center, a) <= 0
+          return dist(center, a) > (sameSide ? 24 : 12)
+        })
+      })
+      // A guided exercise prioritises a nearby kerb. It still waits for a
+      // clear gap and never forces a pedestrian out in front of traffic.
+      .sort((a, b) => Number(b.s === preferred) - Number(a.s === preferred) || a.order - b.order)
+      .slice(0, traffic === 'low' ? 1 : traffic === 'medium' ? 3 : undefined)
+      .map(({ s, fromRight, style }) => crossingSite(path, s, fromRight, style))
+  }
+
+  step(driver: Pose, speed: number, elapsed: number, traffic: Actor[], people: Actor[]) {
+    const dt = clamp(elapsed, 0, 0.5)
+    for (const site of this.sites) {
+      const { s, center, start, length, style, pace } = site
+      if (dist(driver, center) > 100 && (!site.metres || site.metres >= length)) continue
+      const ahead = forward(driver, center)
+      // Leave a usable observation window even when the stopping distance
+      // exceeds the usual time to reach the crossing.
+      const stopping = Math.max(16, 5 + speed * 1.2 + (speed * speed) / 6)
+      const canStart =
+        !this.started &&
+        dt > 0 &&
+        speed > 1 &&
+        ahead <= stopping + Math.max(6, speed * 1.2) &&
+        ahead >= stopping &&
+        Math.abs(lateral(driver, center)) < Math.max(5, ahead * 0.4) &&
+        Math.cos(driver.a - center.a) > 0.83 &&
+        !traffic.some(
+          (a) =>
+            a.kind !== 'walker' &&
+            Math.abs(lateral(center, a)) < 8 &&
+            Math.abs(forward(center, a)) <
+              a.l / 2 + 4 + (forward(a, center) > 0 ? (a.v * a.v) / 5 + a.v * 0.5 : 0),
+        )
+      if (canStart) this.started = true
+      if (canStart || site.metres > 0) site.metres = Math.min(length, site.metres + dt * pace)
+      const d = site.metres
+      const lift = clamp(0.7 - Math.min(d, length - d), 0, 0.63) * 0.2
+      const a = walker(move(start, d), d > 0 && d < length ? pace : 0, style, lift)
+      // Negative crossing IDs are route metres, distinct from survey IDs.
+      a.crossing = -s
+      people.push(a)
+    }
   }
 }
 

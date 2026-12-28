@@ -309,7 +309,7 @@ for (const path of routes) {
         s.traffic()
         const next = new Set<number>()
         for (const a of s.actors) {
-          if (a.id === undefined || dist(a, gate) > 6 || Math.abs(lateral(gate, a)) > 2.5) continue
+          if (a.id === undefined || dist(a, gate) > 6 || Math.cos(a.a - gate.a) < 0.8) continue
           if (forward(gate, a) < 0) next.add(a.id)
           else if (before.has(a.id)) minutes[Math.floor(i / 600)]++
         }
@@ -326,6 +326,30 @@ for (const path of routes) {
     }
   })
 }
+
+test('Link Road through traffic steers continuously around parking across the 440 m join', () => {
+  const s = new Session({ ...defaults, van: true, traffic: 'high' }, 479, 273924082)
+  const obstacle = s.parked.find((a) => a.parkedAt === 457)!
+  assert.ok(obstacle)
+  const join = s.path.laneAt(440)
+  let last = vehicles(s.actors)
+  const passed = new Set<number>()
+  for (let tick = 1; tick <= 1200; tick++) {
+    s.time = tick / 20
+    s.traffic()
+    const next = vehicles(s.actors)
+    for (const [id, a] of next) {
+      const prev = last.get(id)
+      if (!prev || id > -5 || a.kind === 'scooter' || dist(a, join) > 22) continue
+      assert.ok(Math.abs(lateral(prev, a)) < 0.03, 'slid sideways at the junction')
+      assert.ok(Math.abs(angle(a.a - prev.a)) < 0.04, 'snapped to a new heading')
+      assert.ok(clearance(a, a.w, a.l, obstacle) > 0.4, 'clipped the parked van')
+      if (forward(join, prev) < 0 && forward(join, a) >= 0) passed.add(id)
+    }
+    last = next
+  }
+  assert.ok(passed.size >= 2)
+})
 
 test('Leighton traffic follows the bend and steers around a car parked at 730 m', () => {
   const s = new Session({ ...defaults, van: true, traffic: 'high' }, undefined, 22)
