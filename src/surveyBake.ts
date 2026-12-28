@@ -1,4 +1,5 @@
 // Offline survey compiler. The web player reads only the baked cells.
+import { landmarkModels } from './landmarkModels'
 import { blockProfiles, sideStreets } from './district'
 import { facade } from './facades'
 import { storefronts } from './storefronts'
@@ -57,7 +58,9 @@ export class Batch {
       (tile >= 40 && tile <= 50) ||
       tile === 59 ||
       tile === 60 ||
-      (tile >= 61 && tile <= 64)
+      (tile >= 61 && tile <= 64) ||
+      tile === 67 ||
+      tile === 68
     ) {
       this.uv.push(-tile, 0.001, -tile, repeatX, -tile, repeatX, -tile, 0.001)
       // Repeating façade coordinates are stored independently from vertex tint.
@@ -332,7 +335,9 @@ export function bake(c: Pick<Config, 'van'>) {
   }
   for (const [roof, ring] of [...geo.outerBuildings, ...geo.skyline, ...supplement.buildings])
     envelope(Number(roof), ring as number[][], true)
+  const fitted = landmarkModels(c.van ? 'van' : 'car', batch)
   for (const [id, [ht, ring]] of [...buildings.entries()].sort((a, b) => a[1][0] - b[1][0])) {
+    if (fitted.has(id)) continue
     // Replace the Sing Woo kiosks and canopy shells with open pump lanes.
     if (!c.van && (id === 530 || id === 531 || id === 533)) continue
     // The service cabin has its own fitted model at the Stadium Path end.

@@ -43,9 +43,12 @@ export function stadiumEnd(path: Path, batch: (p: P) => Batch) {
 
   // Netting follows the bamboo scaffold in narrow, slightly bowed sheets.
   // The installed structure is level even though the street falls away.
-  const roof = 34.8
-  for (let i = 0; i < 36; i++) {
-    const s = i - 6
+  // Leave the north bays of Olympic House visible past the access arm.
+  const roof = 34.8,
+    start = -6,
+    end = 18
+  for (let s = start; s < end; s++) {
+    const i = s - start
     const post = at(s, -11.48)
     b.box(post, h(post) - 0.38, 0.057, roof - h(post) + 0.43, 0.057, '7f7659')
     b.box(post, roof, 0.82, 0.055, 0.047, '7e765b')
@@ -70,7 +73,7 @@ export function stadiumEnd(path: Path, batch: (p: P) => Batch) {
     }
     b.box(at(s + 0.5, -11.41), roof - 0.08, 0.56, 0.111, 1.01, '376450')
   }
-  for (const edge of [-6, 30]) {
+  for (const edge of [start, end]) {
     b.box(at(edge, -14.34), 19, 5.9, roof - 19, 0.1, '8d979d')
     for (let j = 0; j < 6; j++) b.box(at(edge, -11.54 - j), 19, 0.06, roof - 18.92, 0.16, '777567')
   }

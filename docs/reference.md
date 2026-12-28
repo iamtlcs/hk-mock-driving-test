@@ -136,6 +136,17 @@ Shop types, names and architectural details are illustrative. The historical ima
 
 To repeat the measurements, run `npx tsx scripts/survey-facades.ts` from a checkout containing commit `9726dc8`. The normal build uses the checked-in measurements. The browser never needs the old façade WebPs. After changing the source geometry, review the footprint indices, shop corners and fitted Greenway Terrace shell before regenerating the route data.
 
+### Individually modelled landmarks
+
+Twelve [Blender models](../ARTWORK.md#blender-landmarks) replace 18 building footprints. The original survey provides locations, heights and massing. The archived WebPs guide the colours and details. Signs and architectural finishes are interpretations of the historical survey.
+
+| Route | Sites | Unity views |
+| --- | --- | --- |
+| Private car | Precious Blood Kindergarten, Precious Blood Primary School, Blue Garden, The Ellipsis, Wong Nai Chung Municipal Services Building and Happy Valley Police Station | The Ellipsis [before](preview/ellipsis-before.jpg) · [after](preview/ellipsis.jpg) and the [municipal entrance](preview/municipal.jpg) |
+| Light goods | Olympic House, Hong Kong Stadium, Road Safety Association, Academy of Innovation, Crowne Plaza and St Margaret’s Church | St Margaret’s [before](preview/church-before.jpg) · [after](preview/church.jpg), [uphill view](preview/church-uphill.jpg) and [Olympic House](preview/olympic-house.jpg) |
+
+At Broadwood Road the simulated bend runs inside the survey outline. The uphill end of the church is pulled back to preserve the view of the traffic lights. The downhill porch still meets the existing steps. On Stadium Path the temporary scaffolding ends just beyond the barrier arm so drivers can see the north bays of Olympic House.
+
 Building models and the corresponding screenshots contain adapted data © Government of the Hong Kong Special Administrative Region, Lands Department, DATA.GOV.HK. See the [source and rights notice](../public/landmarks/NOTICE.txt).
 
 ## Elevation and gradients

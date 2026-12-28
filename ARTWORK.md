@@ -23,6 +23,21 @@ npm run build:unity
 
 The script writes vertex colours, normals and indexed triangles into [Cabin/Resources](unity-project/Assets/Cabin/Resources). Dimensions are metres relative to the driver's eye. Keep the wheel, hand, sleeve and instrument needle pivots aligned with [DriverRig](unity-project/Assets/Cabin/DriverRig.cs). The car and van use the same interior design with different driver heights, seat offsets and cabin proportions.
 
+## Blender landmarks
+
+Open [Hodgson-landmarks.blend](survey/Hodgson-landmarks.blend) in Blender 4.5. Select a building in the `car` or `van` collection and use **Frame Selected** to jump to it. The scene starts at St Margaret’s Church. Each object records its survey sheet and the parts used.
+
+[The generator](scripts/landmark_models.py) pairs the UV triangles in `survey/landmarks` with 11 archived Lands Department WebP sheets. It samples colours on the corresponding faces, groups similar tones and adds site-specific geometry for the entrances, windows, roofs and other details. Coordinates are metres east and north of HK1980 (837000, 814000), with heights in HKPD. Keep the [source and rights notice](public/landmarks/NOTICE.txt) with copies.
+
+To change a model in the game, edit its function in the generator. The Blender file is an editable snapshot. Regeneration overwrites it, so save any manual edits separately. Run these commands from a checkout with Git commit `9726dc8` available. Set `LANDMARK_GIT` to the Git executable if Blender cannot find it on PATH.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/landmark_models.py -- survey/Hodgson-landmarks.blend
+npm run build
+```
+
+Omit `-- survey/Hodgson-landmarks.blend` to regenerate just the geometry and catalog in [survey/architecture](survey/architecture). Regular builds use those checked-in files. The [street compiler](src/landmarkModels.ts) replaces the corresponding footprint IDs and packs the geometry into the existing Unity cells. The browser needs neither Blender nor the source WebPs. Run `npm test` to check placement, road clearance and signal sightlines.
+
 ## Street materials
 
 [CityBlock](unity-project/Assets/CityBlock.cs) builds walls, roofs and window bays. The offline wall survey and historical screenshots use adapted Lands Department data © Government of the Hong Kong Special Administrative Region, DATA.GOV.HK. See the [source and rights notice](public/landmarks/NOTICE.txt). The scene uses repeating ground materials. The asphalt was generated with the built-in image tool and converted to WebP using Sharp.
