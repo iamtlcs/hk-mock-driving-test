@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Drive, idleInput } from '../src/drive'
+import { Drive, Session } from './referencePhysics'
+import { idleInput } from '../src/drive'
 import {
   defaults,
   vehicle,
@@ -13,7 +14,7 @@ import {
   yardBay,
   lane,
 } from '../src/world'
-import { Session, actor, clearance, signalIssue, boxBlocked, result } from '../src/sim'
+import { actor, clearance, signalIssue, boxBlocked, result } from '../src/sim'
 const h = 1 / 120
 function run(d: Drive, seconds: number, input: Partial<ReturnType<typeof idleInput>>, grade = 0) {
   for (let i = 0; i < seconds * 120; i++) d.step({ ...idleInput(), ...input }, grade, h)

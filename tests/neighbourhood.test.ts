@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { insideBox, move, routes, type Pose } from '../src/world'
 import { broadwood } from '../src/broadwood'
 import geometry from '../src/streetMeshes.json'
+import infill from '../src/streetInfill.json'
 
 const valley = routes.find((p) => !p.van)!
 
@@ -30,6 +31,19 @@ test('the Blue Pool crossing arms have a raised island between them', () => {
 
 for (const path of routes) {
   const key = path.van ? 'van' : 'car'
+  test(key + ' keeps additional building footprints off the road and paint on the road', () => {
+    const { buildings, marks } = infill[key]
+    assert.ok(buildings.length > 0 && marks.length > 0)
+    for (const [roof, ring] of buildings as [number, number[][]][]) {
+      assert.ok(roof > 0 && ring.length >= 4)
+      assert.deepEqual(ring[0], ring.at(-1))
+      for (const [x, z] of ring) assert.ok(!path.onRoad({ x, z }))
+    }
+    for (const [, line] of marks as [number, number[][]][]) {
+      assert.ok(line.length >= 2)
+      for (const [x, z] of line) assert.ok(path.onRoad({ x, z }))
+    }
+  })
   test(key + ' has road, building and slope geometry beyond the practice corridor', () => {
     const g = geometry[key]
     const distant = ([x, z]: number[]) => path.nearest({ x, z }).d > 175
@@ -123,5 +137,26 @@ test('paving reaches the Leighton and Wong Nai Chung frontages without grass sea
         )
       }
     }
+  }
+})
+
+test('Broadwood gates separate the elevated private drive from the public lanes', () => {
+  const path = routes.find((p) => p.van)!
+  for (const [x, z] of [
+    [122, 1088],
+    [126, 1093],
+    [126, 1102],
+  ]) {
+    assert.equal(path.onRoad({ x, z }), false)
+  }
+  for (const [x, z] of [
+    [112, 1084],
+    [114, 1088],
+    [113, 1092],
+  ]) {
+    assert.equal(path.onRoad({ x, z }), true)
+  }
+  for (let s = 1370; s <= 1425; s++) {
+    for (const lane of [-1.65, 1.65]) assert.ok(path.onRoad(path.at(s, lane)))
   }
 })

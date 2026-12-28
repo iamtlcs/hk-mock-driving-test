@@ -1,9 +1,11 @@
+import { roadCue, yardPlan, yardCue } from './navigation'
 import type { NativePhysics } from './nativePhysics'
 import { Fleet, actor, clearance, hawthornParking, type Actor } from './traffic'
 export { actor, clearance, type Actor } from './traffic'
-import { streetParking } from './parking'
-import { Pedestrians } from './pedestrians'
-import { Drive, idleInput, advance } from './drive'
+import { meteredParking, streetParking } from './parking'
+import { MidblockCrossing, Pedestrians, pedestrianPractice } from './pedestrians'
+import { TrafficMotion, physicsInterval, trafficInterval } from './trafficMotion'
+import { Drive, idleInput } from './drive'
 import {
   stadiumPoint,
   type Config,
@@ -42,6 +44,7 @@ export type Frame = {
   actors: Actor[]
   yard: boolean
   look: number
+  zoom?: number
   lookUp?: number // radians, absent in older replays
   rpm: number
   steer: number
@@ -61,6 +64,9 @@ export type Report = {
 export type View = 'left' | 'right' | 'back' | 'leftBlind' | 'rightBlind' | 'front'
 // Practice tolerances in seconds. These are simulator settings, not exam rules.
 const standardTiming = { mirror: 5, blind: 4, lead: 0.6, cancel: 0.5 }
+function observation(last: number, now: number, windowSeconds: number) {
+  return last < 0 ? 'missing' : now - last > windowSeconds ? 'stale' : 'recent'
+}
 const passingTiming = { mirror: 9, blind: 8, lead: 0, cancel: 2 }
 type Evidence = {
   timing: typeof standardTiming
@@ -100,7 +106,7 @@ export function result(events: Finding[]) {
   return false
 }
 export class Session {
-  native?: NativePhysics
+  native?: Pick<NativePhysics, 'powertrain' | 'advance' | 'traffic' | 'clearance'>
   distance = clearance
   path
   drive
@@ -117,6 +123,11 @@ export class Session {
   done = false
   yard
   yardStep = 0
+  private reachedPullUp = false
+  private lastMotion = 0
+  roadCheckpoint?: number
+  readonly plan
+  private detourExit?: number
   shifts: number[] = []
   routeAdvice = ''
   signal = 0
@@ -128,6 +139,7 @@ export class Session {
   flash = false
   view: View = 'front'
   look = 0
+  zoom = 1
   lookUp = 0
   checks: Record<View, number> = {
     left: -99,
@@ -152,10 +164,13 @@ export class Session {
   departure = false
   nextActor = 0
   readonly parked: Actor[]
+  readonly metered: Actor[]
   fleet: Fleet
   inView?: (a: Actor) => boolean
   pedestrians = new Pedestrians()
+  midblock: MidblockCrossing
   trafficTick = 0
+  private motion = new TrafficMotion()
   committed?: Evidence
   pendingTurn?: { heading: number; index: number; evidence: Evidence }
   lastIndication = 0
@@ -169,7 +184,16 @@ export class Session {
   ) {
     this.fleet = new Fleet(trafficSeed, c.traffic)
     this.path = route(c)
+    this.plan = yardPlan(c)
     this.parked = streetParking(this.path, trafficSeed, c.traffic, practiceStart)
+    this.metered = meteredParking(this.path, trafficSeed, c.traffic, practiceStart)
+    this.midblock = new MidblockCrossing(
+      this.path,
+      trafficSeed,
+      c.traffic ?? 'medium',
+      this.parked,
+      practiceStart ?? 6,
+    )
     this.drive = new Drive(c)
     this.yard = c.yard
     this.pose = this.yard ? yardLayout(c.van).start : this.path.laneAt(6)
@@ -208,6 +232,28 @@ export class Session {
       this.metres > (this.path.length - (this.practiceStart ?? 0)) * 0.82
     )
   }
+  get hazardPractice() {
+    const drill = pedestrianPractice(this.c.van)
+    return this.practiceStart === drill.start ? drill : undefined
+  }
+  get manoeuvre() {
+    return roadCue(this.path, this.progress, this.c.zh)
+  }
+  private get readyToPark() {
+    return this.reachedPullUp || this.pose.z <= this.plan.pullUp + 0.45
+  }
+  get exercise() {
+    return yardCue(
+      this.c,
+      this.plan,
+      this.pose,
+      this.yardStep,
+      this.readyToPark,
+      this.shifts,
+      this.drive.gear,
+      this.drive.speed,
+    )
+  }
   get tip() {
     const T = this.tr.bind(this)
     if (this.wrong)
@@ -215,6 +261,7 @@ export class Session {
         this.routeAdvice ||
         T('Off route · rejoin the highlighted road safely', '偏離路線，請安全返回標示道路')
       )
+    if (this.yard && this.c.mode !== 'mock') return this.exercise.label
     if (this.yard)
       return this.yardStep === 0
         ? T('1 · Three-point turn beyond the dashed line', '1 · 虛線後三手軚掉頭')
@@ -224,18 +271,12 @@ export class Session {
             : T('2 · Parallel park on the left', '2 · 倒後泊入左邊 S 位')
           : T('Parking complete · join the road test', '泊車完成，開始路試')
     if (this.canFinish) return T('Stop here to finish', '在此停車完成路試')
-    if (!this.next) return T('Return to the centre and stop', '返回考試中心並停車')
-    const d = this.next.dir
-    return T(
-      (d === 1 ? 'Turn right' : d === -1 ? 'Turn left' : 'Continue') + ' onto ' + this.next.name,
-      (d === 1 ? '右轉' : d === -1 ? '左轉' : '直駛') + this.next.zh,
-    )
+    return this.manoeuvre.label
   }
   guide(touch = false) {
     const T = this.tr.bind(this),
       d = this.drive
-    const yardHint = (en: string, zh: string) =>
-      T(en, zh) + (touch ? '' : T(' · G overhead', ' · G 俯視'))
+
     if (!d.running && touch) return T('Hold Clutch and tap Restart engine', '按住極力子，再點按重啟引擎')
     if (!d.running)
       return T('Stalled · hold Shift and press I to restart', '死火 · 按住 Shift 再按 I 重啟')
@@ -257,34 +298,71 @@ export class Session {
       return touch
         ? T('Release Bite and hold Gas', '放開半聯動，按住油門')
         : T('Release B to engage the clutch · hold W to accelerate', '放開 B 接合極力子 · 按住 W 加速')
-    if (!this.moving && this.practiceStart === undefined && this.metres < 1 && this.c.mode !== 'mock')
-      return T('Right mirror, blind spot and signal · any order', '右鏡、右盲點、右燈 · 不限次序')
-    if (this.c.mode !== 'guided') return ''
-    if (this.yard && this.yardStep === 1 && this.shifts.at(-1) !== -1 && d.gear >= 0)
-      return yardHint('Pull past the left bay before reversing', '駛過左邊車位後倒車')
-    if (this.yard)
-      return this.yardStep === 1
-        ? this.c.van
-          ? yardHint('Stop with the entire rear in the yellow strip', '車尾全部停在黃格內')
-          : yardHint('Keep the whole car inside the white lines', '全車泊在白線內')
-        : this.shifts.length === 2 && d.gear < 0
-          ? T('Reverse with left lock · watch the kerb', '左軚倒車 · 留意路壆')
-          : this.shifts.length >= 2
-            ? T('Drive forward to straighten on the return side', '向前駛回左方並回正')
-            : this.pose.z < 2 && this.shifts.length < 2
-              ? yardHint('Drive into the cone lane', '駛入雪糕筒之間')
-              : yardHint('Turn right, reverse left, then drive forward', '先右轉、左軚倒車、再向前')
     if (
-      this.actors.some(
-        (a) =>
-          a.crossing !== undefined &&
-          a.v > 0 &&
-          forward(this.pose, a) > 0 &&
-          forward(this.pose, a) < 30 &&
-          Math.abs(lateral(this.pose, a)) < 9,
-      )
+      !this.yard &&
+      !this.moving &&
+      this.practiceStart === undefined &&
+      this.metres < 1 &&
+      this.c.mode !== 'mock'
+    ) {
+      const mirror = observation(this.checks.right, this.time, standardTiming.mirror)
+      const blind = observation(this.checks.rightBlind, this.time, standardTiming.blind)
+      const items = [
+        [mirror, T('Right mirror', '右鏡'), 'E'],
+        [blind, T('Blind spot', '右盲點'), 'Shift+E'],
+        [this.signal === 1 ? 'recent' : 'missing', T('Signal right', '右燈'), 'C'],
+      ]
+      if (items.every(([status]) => status === 'recent') && d.gear === 1)
+        return touch
+          ? this.c.manual
+            ? T('Hold Bite and Gas to move off', '按住半聯動和油門起步')
+            : T('Press Gas to move off', '按油門起步')
+          : this.c.manual
+            ? T('Hold B + W to move off', '按住 B + W 起步')
+            : T('Press W or ↑ to move off', '按 W 或 ↑ 起步')
+      return items
+        .map(([status, label, key]) => {
+          if (status === 'recent') return '✓ ' + label
+          const cue = status === 'stale' ? T('Recheck ', '再望') : ''
+          return cue + label + (touch ? '' : ' [' + key + ']')
+        })
+        .join(' · ')
+    }
+    if (this.c.mode !== 'guided') return ''
+    if (this.yard) {
+      const { detail, stage } = this.exercise
+      if (!detail) return ''
+      return !touch && (stage === 0 || stage === 4) ? detail + T(' · G overhead', ' · G 俯視') : detail
+    }
+    if (this.wrong) return T('Required route · ', '原定路線 · ') + this.manoeuvre.label
+    const crossing = this.actors.find(
+      (a) =>
+        a.crossing !== undefined &&
+        a.v > 0 &&
+        forward(this.pose, a) > 0 &&
+        forward(this.pose, a) < 40 &&
+        Math.abs(lateral(this.pose, a)) < 9,
     )
-      return T('Pedestrian crossing · slow down and give way', '行人過路 · 減速讓路')
+    if (crossing)
+      return crossing.crossing! < 0
+        ? T('Pedestrian in the road · slow down and give way', '有人突然橫過馬路 · 減速讓路')
+        : T('Pedestrian crossing · slow down and give way', '行人過路 · 減速讓路')
+    const rider = this.actors.find(
+      (a) =>
+        a.kind === 'scooter' &&
+        a.v > d.speed &&
+        Math.cos(this.pose.a - a.a) > 0.9 &&
+        forward(this.pose, a) > -14 &&
+        forward(this.pose, a) < 4 &&
+        Math.abs(lateral(this.pose, a)) > 1.4 &&
+        Math.abs(lateral(this.pose, a)) < 4,
+    )
+    if (rider)
+      return lateral(this.pose, rider) > 0
+        ? T('Scooter on the right · check before moving out', '右方有電單車 · 駛出前望鏡及盲點')
+        : T('Scooter on the left · check before moving over', '左方有電單車 · 靠左前望鏡及盲點')
+    if (this.hazardPractice && this.progress < this.hazardPractice.crossing)
+      return T('Watch both pavements · be ready to stop', '留意兩旁行人 · 準備停車')
     const k = this.control
     if (k && k.s - this.progress < 40) {
       return {
@@ -305,19 +383,22 @@ export class Session {
           Math.abs(lateral(this.pose, b)) < 4,
       )
     )
-      return T('Parked vehicle · check, signal and give way', '前方有停車 · 望鏡、打燈、讓路')
+      return this.time - this.lastMotion > 60
+        ? T('Still blocked? Pause to retry this section', '仍未能通過？可暫停再重試此路段')
+        : T('Parked vehicle · check, signal and give way', '前方有停車 · 望鏡、打燈、讓路')
     if (!this.c.van && !this.wrong && this.signal === -1 && this.next?.dir === -1) {
       if (this.next.name === 'Hawthorn Road' && this.next.s - this.progress < 9)
         return T('Uphill left · look through the turn', '上斜左轉 · 望向出口')
       if (this.next.name === 'Blue Pool Road' && this.next.s - this.progress < 24)
         return T('Tight left · keep the exit clear', '急左彎 · 保持出口暢通')
     }
-    if (this.next && this.next.s - this.progress < 55 && this.next.dir && this.signal !== this.next.dir)
+    const cue = this.manoeuvre
+    if (cue.distance > 0 && cue.distance < 55 && cue.dir && this.signal !== cue.dir)
       return touch
-        ? this.next.dir < 0
+        ? cue.dir < 0
           ? T('Check mirrors · tap ← to signal left', '望鏡 · 點按 ← 打左燈')
           : T('Check mirrors · tap → to signal right', '望鏡 · 點按 → 打右燈')
-        : this.next.dir < 0
+        : cue.dir < 0
           ? T('Check mirrors · Z left indicator', '望鏡 · Z 打左燈')
           : T('Check mirrors · C right indicator', '望鏡 · C 打右燈')
     return ''
@@ -402,17 +483,28 @@ export class Session {
     )
     const side = dir > 0 ? 'right' : 'left',
       blind = dir > 0 ? 'rightBlind' : 'leftBlind'
-    if (
-      observationTime - ev.checks[side] > ev.timing.mirror ||
-      (needBlind && !(dir < 0 && this.c.van) && observationTime - ev.checks[blind] > ev.timing.blind)
-    )
+    const mirrorStatus = observation(ev.checks[side], observationTime, ev.timing.mirror)
+    const blindStatus =
+      needBlind && !(dir < 0 && this.c.van)
+        ? observation(ev.checks[blind], observationTime, ev.timing.blind)
+        : 'recent'
+    if (mirrorStatus !== 'recent' || blindStatus !== 'recent') {
+      const stale = mirrorStatus !== 'missing' && blindStatus !== 'missing'
       this.record(
         'observation',
         'minor',
-        what + ' · ' + T('Check not recorded', '未有記錄觀察動作'),
-        T('Check the mirror and visible blind spot before steering.', '轉向前望鏡及檢查可見盲點。'),
+        what +
+          ' · ' +
+          (stale ? T('Check expired', '觀察已過時') : T('Check not recorded', '未有記錄觀察動作')),
+        stale
+          ? T(
+              'You checked earlier. After waiting, look again just before moving.',
+              '你較早前已觀察過。等候後，請在行動前再望一次。',
+            )
+          : T('Check the mirror and visible blind spot before steering.', '轉向前望鏡及檢查可見盲點。'),
         1,
       )
+    }
   }
   traffic() {
     const a: Actor[] = [],
@@ -425,8 +517,9 @@ export class Session {
         a.push(actor('cone', { x: y.half + 0.18, z: y.z + side * (y.opening / 2 + 0.18), a: 0 }))
     } else {
       const elapsed = this.time - this.trafficTick
+      if (elapsed > 0) this.motion.capture(this.trafficTick, this.actors)
       this.trafficTick = this.time
-      a.push(...this.parked)
+      a.push(...this.parked, ...this.metered)
       if (path.van) {
         // Keep the turning van beyond the assessed finish, leaving the
         // through lanes clear. All three vans take part in collision checks.
@@ -446,6 +539,7 @@ export class Session {
         elapsed,
         this.actors,
       )
+      this.midblock.step(this.pose, this.drive.speed, elapsed, this.actors, people)
       this.fleet.advance(
         path,
         this.pose,
@@ -475,8 +569,13 @@ export class Session {
       0,
     )
   }
-  reset(s?: number) {
-    this.progress = this.yard ? 6 : (s ?? Math.max(6, this.progress - 18))
+  reset(s?: number, checkSpace = s === undefined) {
+    // Retrying the return turn must leave room to choose a lane and stop
+    // before the box, even if the van got halfway round the bend.
+    const turn = this.path.linkReturn
+    const retry =
+      this.progress >= turn - 3 && this.progress <= turn + 22 ? turn - 26 : this.progress - 18
+    this.progress = this.yard ? 6 : (s ?? Math.max(6, retry))
     if (this.yard) {
       const y = yardLayout(this.c.van)
       if (this.yardStep === 2) this.yardStep = 1
@@ -488,8 +587,12 @@ export class Session {
     this.input = idleInput()
     this.blocked = ''
     this.wrong = false
+    this.detourExit = undefined
+    this.routeAdvice = ''
     this.signal = 0
     this.laneBase = lane
+    this.reachedPullUp = false
+    this.lastMotion = this.time
     this.shifts = []
     this.moving = false
     this.departure = this.practiceStart !== undefined && !this.yard
@@ -499,6 +602,15 @@ export class Session {
     this.committed = undefined
     this.headwayTime = 0
     this.pedestrians = new Pedestrians()
+    this.midblock = new MidblockCrossing(
+      this.path,
+      this.trafficSeed,
+      this.c.traffic ?? 'medium',
+      this.parked,
+      this.progress,
+      this.hazardPractice?.crossing,
+    )
+    this.motion = new TrafficMotion()
     this.nextActor = this.time
     this.trafficTick = this.time
     this.fleet = new Fleet(this.trafficSeed, this.c.traffic)
@@ -508,7 +620,7 @@ export class Session {
     this.traffic()
     // A checkpoint 18 m back can land inside the van the learner just passed.
     // Check the reset traffic before placing the learner, leaving room to pull out.
-    if (!this.yard && s === undefined) {
+    if (!this.yard && checkSpace) {
       const { width, length } = this.drive.v
       while (
         this.progress > 6 &&
@@ -521,11 +633,20 @@ export class Session {
       }
     }
   }
+  practiseYard(step: 0 | 1) {
+    if (!this.yard) this.roadCheckpoint = this.progress
+    this.yardStep = step
+    this.yard = true
+    this.reset()
+  }
   roadStart() {
     const helped = this.assisted
-    this.practiceStart = undefined
+    const resume = this.roadCheckpoint
+    this.roadCheckpoint = undefined
     this.yard = false
-    this.reset(6)
+    // Restart stationary on the road, checking for a newly spawned obstruction.
+    this.reset(resume ?? 6, resume !== undefined)
+    if (resume !== undefined && resume > 6) this.departure = true
     this.assisted = helped
   }
 
@@ -539,6 +660,8 @@ export class Session {
       this.intervene(T('Outside the practice lane or bay', '超出練習車道或泊位'))
       return
     }
+    // The first backwards step may already be outside the pull-up tolerance.
+    if (this.yardStep === 1 && this.readyToPark) this.reachedPullUp = true
     const sign = Math.sign(d.speed)
     if (Math.abs(d.speed) > 0.05 && sign !== this.shifts.at(-1)) {
       if (this.yardStep === 0) {
@@ -550,6 +673,9 @@ export class Session {
           this.intervene(T('Use forward, reverse, forward in the cone lane', '在雪糕筒之間兩前一後掉頭'))
           return
         }
+      } else if (sign === -1 && !this.reachedPullUp) {
+        // Let the learner stop and correct an early shift without using the attempt.
+        return
       } else if (this.shifts.at(-1) === -1) {
         this.intervene(T('Reverse into the bay in one attempt', '須一次過倒後泊入車位'))
         return
@@ -586,13 +712,27 @@ export class Session {
     // the marker. Allow braking room along the remaining mapped carriageway.
     const headingError = Math.abs(angle(this.pose.a - k.seg.a))
     const routeWidth = p.widthAt(k.s, k.side) + 0.6
+    // Only advance along this traversal. At shared junctions the closest
+    // piece of asphalt can be over a kilometre earlier or later in the test.
+    // The surveyed Blue Pool hairpin spans 30 m around a 4 m radius.
+    const disconnected = Math.abs(k.s - s) > 40
+    // At the return arrow the through lane and entry to the bend are
+    // close enough for a straight-ahead van to project onto the turn.
+    // Require the near opening before accepting the stadium-bound exit.
+    const turnAt = p.linkReturn
+    const missedReturn =
+      s >= turnAt - 8 &&
+      s < turnAt + 6 &&
+      ((this.pose.x < 147 && this.pose.z >= 1276) || k.s > turnAt + 12)
     this.wrong =
-      k.s === p.length
+      disconnected ||
+      missedReturn ||
+      (k.s === p.length
         ? Math.abs(k.side) > routeWidth ||
           headingError >= Math.PI / 3 ||
           forward(k.seg, this.pose) - k.seg.len > 12 ||
           !p.onRoad(this.pose)
-        : k.d > routeWidth || headingError > 2.23
+        : k.d > routeWidth || headingError > 2.23)
     if (
       all.seg.oneWay &&
       Math.cos(this.pose.a - all.seg.a) < -0.63 &&
@@ -625,10 +765,19 @@ export class Session {
         const link = p.detours[all.seg.leg],
           turn = link.turns.find((t) => t.index >= link.segments.indexOf(all.seg))
         const left = Math.round(dist(this.pose, turn?.p ?? link.end))
+        // Allow an assisted rejoin only for a connector that we entered
+        // here and that rejoins the same leg ahead of the car.
+        if (
+          link.landing !== undefined &&
+          link.landing > s &&
+          link.landing < (this.next?.s ?? p.length) &&
+          dist(p.at(s), link.segments[0]) < 16
+        )
+          this.detourExit = link.landing
         if (turn && left < 50)
           this.routeAdvice =
             (turn.dir < 0 ? T('Turn left', '左轉') : T('Turn right', '右轉')) + ' · ' + left + ' m'
-        else if (link.landing !== undefined)
+        else if (this.detourExit !== undefined && link.landing === this.detourExit)
           this.routeAdvice = T('Continue to rejoin', '沿路返回') + ' · ' + left + ' m'
         else if (left < 60)
           this.routeAdvice = T('Practice boundary ahead · pause to retry', '即將到達邊界 · 暫停重試')
@@ -641,19 +790,33 @@ export class Session {
             45,
           )
       }
+      if (missedReturn)
+        this.routeAdvice = T(
+          'Missed right turn before the island · pause to retry',
+          '錯過安全島前的右轉 · 暫停後重試',
+        )
+      if (!this.routeAdvice) this.routeAdvice = T('Pause to retry this section', '暫停後重試此路段')
       if (this.lost > 1) this.record('route', 'note', T('Off route', '離開路線'), this.tip, 60)
       if (
+        this.detourExit !== undefined &&
         this.lost > 1.2 &&
-        p.nearest(this.pose, this.pose.a).d < half &&
-        Math.abs(angle(p.nearest(this.pose, this.pose.a).seg.a - this.pose.a)) < 1
+        dist(this.pose, p.at(this.detourExit)) < 8
       ) {
-        const u = p.nearest(this.pose, this.pose.a).s
-        this.progress = u
-        this.lost = 0
-        this.laneBase = lane
-        if (u > s + 25) this.assisted = true
+        const exit = p.nearest(this.pose, this.pose.a, this.detourExit)
+        if (
+          Math.abs(exit.s - this.detourExit) < 8 &&
+          exit.d < half &&
+          Math.abs(angle(exit.seg.a - this.pose.a)) < 1
+        ) {
+          this.progress = exit.s
+          this.lost = 0
+          this.laneBase = lane
+          this.assisted = true
+          this.detourExit = undefined
+        }
       }
     } else {
+      this.detourExit = undefined
       this.lost = 0
       this.progress = k.s
       this.side = k.side
@@ -829,8 +992,12 @@ export class Session {
           Math.abs(this.progress - c.s) < 22 &&
           insideBox(nose, c.box.outline) &&
           !insideBox(back, c.box.outline)
-        )
-          checkExit(p.at(c.box.exit, lane))
+        ) {
+          const { turnExit, exit } = c.box
+          if (turnExit && this.progress > exit) checkExit(turnExit)
+          else if (turnExit && lateral(c, nose) > 0) checkExit(p.laneAt(exit))
+          else checkExit(p.at(exit, lane))
+        }
         continue
       }
       const crossing = p.crossings.find((x) => x.stop === c.s && x.kind <= 31)
@@ -925,7 +1092,8 @@ export class Session {
 
   step() {
     if (this.blocked || this.done) return
-    const h = 1 / 120,
+    if (!this.native) throw Error('Driving requires the Unity physics bridge')
+    const h = physicsInterval,
       d = this.drive,
       T = this.tr.bind(this)
     this.time += h
@@ -937,7 +1105,7 @@ export class Session {
     )
       this.assisted = true
     const running = d.running,
-      rate = this.native ? this.native.powertrain(d, this.input, grade, h) : d.step(this.input, grade, h)
+      rate = this.native.powertrain(d, this.input, grade, h)
     if (running && !d.running)
       this.record(
         'stall',
@@ -948,11 +1116,12 @@ export class Session {
     const previousPose = this.pose
     // Wheel speed measures distance along the slope. Map coordinates are horizontal.
     const dt = h / Math.hypot(1, grade)
-    this.pose = this.native
-      ? this.native.advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
-      : advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
+    this.pose = this.native.advance(this.pose, d.v.wheelbase, d.speed * dt, rate * dt)
     this.metres += Math.abs(d.speed) * h
-    if (Math.abs(d.speed) > 0.3) this.moving = true
+    if (Math.abs(d.speed) > 0.3) {
+      this.moving = true
+      this.lastMotion = this.time
+    }
     if (this.signal && this.signal !== 2) {
       this.peak = Math.max(this.peak, this.signal * d.steer)
       // Releasing a steering key briefly centres the wheel between taps.
@@ -971,7 +1140,7 @@ export class Session {
     }
     if (this.time >= this.nextActor) {
       this.traffic()
-      this.nextActor = this.time + 0.05
+      this.nextActor = this.time + trafficInterval
     }
     if (!this.yard) this.assessMotion(this.progress, previousPose)
     else this.assessYard()
@@ -1048,6 +1217,12 @@ export class Session {
       this.nextFrame = this.time + 0.2
     }
   }
+  displayFrame(remainder = 0): Frame {
+    const frame = this.frame()
+    if (!this.yard && !this.blocked && !this.done)
+      frame.actors = this.motion.sample(this.actors, this.trafficTick, this.time + remainder)
+    return frame
+  }
   frame(): Frame {
     return {
       time: this.time,
@@ -1060,6 +1235,7 @@ export class Session {
       yard: this.yard,
       look: this.look,
       lookUp: this.lookUp,
+      zoom: this.zoom === 1 ? undefined : this.zoom,
       rpm: this.drive.rpm,
       steer: this.drive.steer,
     }

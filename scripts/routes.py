@@ -57,12 +57,12 @@ def route(legs,links):
     pts=s.get_coordinates(s.centroid(s.from_wkb(g)))-origin
     result['lights']=pts[s.distance(path,s.points(pts))<16].round(2).tolist()
     return result
-# January 2024 works layout, reconstructed between the surveyed tie-ins.
-# The December centreline takes a much wider loop into the former site.
-turn = [[142.17,1289.16],[143.3,1292.7],[145.9,1295.2],[149.5,1296.1],
-        [153,1295.1],[155.5,1292.2],[156,1288.4],[155.6,1283.4],
-        [155.7,1278.6],[157.5,1271],[161.5,1262.4],[169.35,1252.99],
-        [177.93,1241.72]]
+# At the right arrow, cross the narrow arm of the yellow box before
+# the pedestrian refuge. The outer loop beyond it is not the test turn.
+turn = [[142.75,1269.7],[143.4,1271.82],[145.2,1273.68],[147.6,1274.67],
+        [150.2,1274.95],[153.1,1274.48],[155.55,1273.23],[157.5,1271],
+        [161.5,1262.4],[169.35,1252.99],[177.93,1241.72]]
+skp[5]['points'][-1] = turn[0]
 leg = skp[6]
 assert leg['points'][15] == [179.44,1236.4]
 leg['points'][:15] = turn

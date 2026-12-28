@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bake": "tsx scripts/bake-streets.ts",
+    "predev": "npm run bake",
+    "prebuild": "npm run bake",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/check-player.mjs",
     "build:unity": "node scripts/build-unity.mjs && npm run build",
@@ -18,7 +21,7 @@
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "botid": "^1.5.17",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -30,9 +33,9 @@
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "sharp": "^0.35.6",
-    "supabase": "3.7.0",
+    "supabase": "3.8.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }

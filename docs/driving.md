@@ -15,15 +15,32 @@
 - Cloud history keeps up to 10 reports for 15 days and 3 replays for 7 days from saving. A new drive can replace a replay before its expiry date. To keep a video, open **Replay**, choose **Record clip**, then **Stop & save**. Reports remain readable after their replays expire.
 - Desktop is the primary input target. Touch controls are experimental. For a wheel, use **Controls → Controller** to map axes exposed by the browser. Hardware compatibility and force feedback are not guaranteed.
 
+## Finding the return turn
+
+The small map rotates with the vehicle. Follow the yellow arrows. Grey roads include streets you have already driven. Near the end, look for the green finish flag.
+
+- **Light goods** — go straight through the box at Broadwood Road onto Link Road. Downhill on Link Road, take the lane marked with a [right arrow](preview/link-arrow.jpg). Turn right **before the pedestrian island**, across the narrow part of the yellow box, onto Caroline Hill Road towards the stadium. The straight lane leads back towards Leighton Road.
+- **Private car** — take the sharp left onto Blue Pool Road on the first visit. On the return along Sing Woo Road [turn right onto Holly Road](preview/holly-return.jpg) and then left onto Hawthorn Road.
+
+To rehearse either approach, open **Route & parking → Street landmarks** and select **Link Road → Caroline Hill Road** or **Return right · Holly Road**. Choose **Practise this turn · Guided**.
+
+If you miss a turn, the orange marker shows where you left the route. Progress pauses until you rejoin the required section. You can pause and choose **Retry checkpoint · assisted** or **Retry this turn** when practising a specific turn. A mapped detour that rejoins the same leg before the next turn can also count as assisted.
+
+## Practise spotting pedestrians
+
+Open **Route & parking → Street landmarks**. Select **Pedestrian hazard** on Blue Pool Road for the private car or Caroline Hill Road for light goods. Choose **Practise spotting pedestrians · Guided**. Release the handbrake and watch both pavements. You start 47 m before the crossing location in the car or 55 m before it in the van. The pedestrian waits if traffic blocks the way. To try the approach again, pause and choose **Retry pedestrian practice**.
+
 ## Practise the test centre manoeuvres
 
-Select **Guided practice → Route & parking** and tick the centre’s three-point turn and parking option. Confirm the route and start driving. The practice map highlights the active area in green. Press **G** for an overhead view. Mock tests hide both aids.
+Select **Guided practice → Route & parking** and tick the centre’s three-point turn and parking option. Confirm the route and start driving. The [practice map](preview/parking.jpg) shows the car in red, the active area in green and the next target as a gold dot. The yellow line is solid for forward travel and dashed for reverse. Watch the distance count down on straight approaches. The dot guides the centre of the vehicle. The test checks the whole vehicle when you park. Press **G** or tap the camera for an overhead view. Mock tests hide the map, overhead view and step-by-step hints.
 
-1. Drive past the dashed line into the cone lane. Turn right, reverse with left steering, then drive forward to straighten on the return side. Stay inside the kerbs. The prompt changes to parking when the simulator recognises the turn.
-2. Drive past the opening on your left and reverse into the designated bay. You can pause while reversing. Driving forward again ends the attempt.
-   - **Happy Valley · private car** — reverse parallel to the lane into the S-bay. Stop with the whole car inside the white lines.
-   - **So Kon Po · light goods** — reverse into the perpendicular left L-bay. Keep both sides inside the lines and the entire rear edge in the one-metre yellow strip.
+1. Drive past the dashed line into the cone lane. At the dot, turn right across the lane. Stop, select reverse and steer left. Stop again, select a forward gear and steer right to straighten on the return side. Stay inside the kerbs. The prompt changes to parking when the simulator recognises the turn.
+2. Drive past the opening on your left to the gold dot. If you select R too early, stop and select D or first gear to finish the approach. At the dot, check behind and reverse into the designated bay. You can pause while reversing. Driving forward again ends the attempt.
+   - **Happy Valley · private car** — steer left as you reverse, then steer right to bring the front into the S-bay. Stop with the whole car inside the white lines.
+   - **So Kon Po · light goods** — reverse left, then straighten and back into the perpendicular L-bay. Keep both sides inside the lines and the entire rear edge in the one-metre yellow strip.
 3. Stop to complete parking and select **Start road test**. For separate parking practice, press **Esc** in guided or free practice and select the parking exercise. **Retry parking** resets just that exercise and marks the run assisted.
+
+If you entered the yard during a drive, **Return to road checkpoint** takes you back near where you paused. The simulator can place you slightly farther back to avoid an obstruction. The vehicle starts stationary with the handbrake on. Your earlier assessment notes stay with the drive. Manual touch controls in the yard show R, N, 1 and 2. All forward gears return on the road.
 
 The [Transport Department guide, pages 10–11](https://www.td.gov.hk/filemanager/en/publication/guide%20to%20private%20car%20and%20light%20goods%20vehicle%20driving%20test_eng_202511.pdf#page=10) describes the manoeuvres and stopping criteria. [Fai Sir’s chapters 80 and 81](https://www.hkfaisir665.com/members/video?ecbc848c_page=4) identify the S and L exercises. [Tak On Driving School](https://www.driving.com.hk/exam-routes-hongkong) describes the So Kon Po sequence.
 
@@ -31,13 +48,15 @@ The practice yards are separate, level reconstructions. The bay positions, width
 
 ## Driving
 
-For moving off (開車), moving out (駛出) and moving back in (駛入), tap the side mirror, visible blind spot and indicator in any order. Use the right side for starting and moving out, and the left for moving back. The van does not require a left blind-spot check for scoring. There is no minimum hold or signal lead time for these three checks. You can stay in overhead view. On phones, drive in landscape. If automatic rotation is unavailable, turn the phone sideways to continue. Tap a blind-spot button for a quick glance or hold it to keep looking. Hold the mirror to enlarge it. In overhead view, use the mirror buttons.
+For moving off (開車), moving out (駛出) and moving back in (駛入), tap the side mirror, blind-spot and indicator buttons in any order. Use the right side for starting and moving out, and the left for moving back. The van does not require a left blind-spot check for scoring. A short tap completes a glance automatically. Let the driver finish turning before requesting another check. Selecting another view too quickly can interrupt the first glance before it counts.
 
-Complete the taps before the simulator scores the movement. Mirror and blind-spot checks remain valid for 5 and 4 seconds when starting, or 7 and 6 seconds when passing. Passing also accepts taps during the initial lateral movement. Junction turns have separate timing rules. These are simulator settings.
+On phones, drive in landscape. If automatic rotation is unavailable, turn the phone sideways to continue. Use your left thumb to steer on the horizontal bar. Slide farther from the centre to turn more sharply. Release to straighten. Use your right thumb on Gas or Brake at the same time. Press low for gentle pressure, slide up for more, then lift to release. Tap a mirror or blind-spot button for a quick glance or hold it to keep looking. The centre mirror button sits beside the sound control. In overhead view the side buttons register checks while the camera stays overhead.
+
+Complete the checks before the simulator scores the movement. Mirror and blind-spot checks remain valid for 5 and 4 seconds when starting, or 7 and 6 seconds when passing. Passing also accepts taps during the initial lateral movement. Junction turns have separate timing rules. These are simulator settings.
 
 On the return to the test centre, slow down as the remaining distance counts down. When the flag and **Stop here to finish** appear, stop on the road to open the drive report. The finish area starts 10 m before the route endpoint and extends up to 12 m beyond it, limited by the mapped road. To end a drive early, press **Esc** and choose **End drive & view report**.
 
-The [Hiace](hiace-mirrors.jpg), Echo and Prius C have a centred wheel and instruments, equal-sized side mirrors and a live centre mirror. Hold **Q**, **E** or **X**, or press and hold a mirror, to [enlarge the view](left-mirror-mobile.jpg). Selecting **R** changes the live centre mirror to a reversing camera with parking guides.
+In the cockpit, press **Q** to look towards the [left door mirror](preview/left-mirror.jpg), **E** for the [right door mirror](preview/right-mirror.jpg) or **X** for the [centre mirror](preview/rear-mirror.jpg). The driver turns a little farther towards the passenger side. The door mirrors stay to either side, and a glance up brings the centre mirror into view. Release to look ahead. On phones the mini-map hides during right mirror checks to keep the glass clear. Selecting **R** opens a separate reversing camera with parking guides. It moves out of the way during a mirror or shoulder check.
 
 | Input | Action |
 | --- | --- |
@@ -47,7 +66,7 @@ The [Hiace](hiace-mirrors.jpg), Echo and Prius C have a centred wheel and instru
 | B + W | Hold the bite point with gentle throttle. Release B and keep W held to pull away |
 | 1–6, N, R, P | Manual gears, neutral, reverse, automatic park. 1 selects Drive on an automatic |
 | Space, I | Handbrake, restart after stalling |
-| Q, E, X | Left, right and centre mirror. Hold X to enlarge the centre mirror while facing forward. |
+| Q, E, X | Left, right and centre mirror. Hold to stay focused on the mirror. |
 | Shift + Q / E | Shoulder check. Both vehicles turn about 111° to either side |
 | Drag the windscreen | Look around with a mouse or touch. Release to centre. |
 | Page Up / Page Down | Look up or down. A standard gamepad’s right stick also works if its vertical axis is free. |

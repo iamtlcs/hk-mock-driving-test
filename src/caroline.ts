@@ -1,4 +1,4 @@
-import type { Batch, XYZ } from './scene'
+import type { Batch, XYZ } from './surveyBake'
 import { dist, move, type Path, type P, type Pose } from './world'
 
 // Last two cells on the local street-sign atlas.

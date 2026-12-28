@@ -1,4 +1,4 @@
-import type { Batch, XYZ } from './scene'
+import type { Batch, XYZ } from './surveyBake'
 import { dist, move, type P, type Path, type Pose } from './world'
 
 // Local HK1980 metres, east and north. The car route shares the van
@@ -181,23 +181,14 @@ export function hawthornEnd(path: Path, batch: (p: P) => Batch) {
     const width = 1.72 - 1.38 * t
     for (const side of [-1, 1]) {
       const bush = move(p, 0, side * width * 0.42)
-      for (const a of [0.26, 1.67]) {
-        const radius = 0.72 - 0.32 * t,
-          l = move({ ...bush, a }, 0, -radius),
-          r = move({ ...bush, a }, 0, radius)
-        const y = h(p) + 1.05 + 0.095 * Math.sin(i * 2.8)
-        b.quad(ground(l, -0.15), ground(r, -0.15), vertex(r, y), vertex(l, y), 'bbce91', 30)
-        b.mapFace(1, 1, [
-          [0.19, 0.54],
-          [0.81, 0.54],
-          [0.81, 0.01],
-          [0.19, 0.01],
-        ])
-      }
+      const radius = 0.72 - 0.32 * t,
+        l = move(bush, 0, -radius),
+        r = move(bush, 0, radius)
+      const y = h(p) + 1.05 + 0.095 * Math.sin(i * 2.8)
+      b.quad(ground(l, -0.15), ground(r, -0.15), vertex(r, y), vertex(l, y), 'bbce91', 30)
     }
   }
   // Fill the lower bank between the taller tree crowns and the kerb.
-  // Vary the leaf sample and height to break up the repeating silhouette.
   for (let i = 0; i < 43; i++) {
     const x = 334 + 0.96 * i
     const z = 16.64 + Math.max(0, x - 347) * 0.54
@@ -206,13 +197,6 @@ export function hawthornEnd(path: Path, batch: (p: P) => Batch) {
       r = move(p, 0, 2.4)
     const top = h(p) + 2.5 + 1.3 * Math.cos(i * 1.62)
     b.quad(ground(l, -1), ground(r, -1), vertex(r, top), vertex(l, top), '839974', 30)
-    const u = 0.085 * (i % 4)
-    b.mapFace(1, 1, [
-      [u, 0.61],
-      [u + 0.71, 0.61],
-      [u + 0.71, 0.01],
-      [u, 0.01],
-    ])
   }
   panels(
     [

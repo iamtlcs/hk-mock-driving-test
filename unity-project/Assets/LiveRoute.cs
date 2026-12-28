@@ -5,32 +5,23 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// One instance per Hodgson session. Scene geometry crosses the boundary once
-// on entry to the working set. Subsequent frames carry only cameras and poses.
+// One survey per Unity instance. Only the chassis and live actors cross the
+// browser boundary each frame. The same clock drives playback and live views.
 public class LiveRoute : MonoBehaviour
 {
     [DllImport("__Internal")] static extern int LiveRead([Out] float[] data,int capacity);
-    [DllImport("__Internal")] static extern void LiveGeometry(int id,[Out] Vector3[] vertices,
-        [Out] Vector2[] coords,[Out] Color[] colors,[Out] int[] triangles);
     [DllImport("__Internal")] static extern void LiveImage(int id,[Out] byte[] pixels);
     [DllImport("__Internal")] static extern void LivePresent();
 
-    class Part {
-        public Transform pose;
-        public Mesh mesh;
-        public Material material;
-        public Texture2D texture;
-        public int seen, revision;
-    }
-    readonly Dictionary<int,Part> parts=new();
-    readonly List<int> remove=new();
-    readonly Camera[] views=new Camera[4];
+    RouteSurvey survey;
+    readonly List<MeshFilter> actors=new();
+    readonly Camera[] views=new Camera[5];
     readonly float[] data=new float[65536];
     Material street;
-    int frame;
+    DriverRig driver;
     bool present;
 
-    readonly Plane[][] planes={new Plane[6],new Plane[6],new Plane[6],new Plane[6]};
+    readonly Plane[][] planes={new Plane[6],new Plane[6],new Plane[6],new Plane[6],new Plane[6]};
     int visibleViews;
     bool Visible(double[] v)
     {
@@ -47,7 +38,7 @@ public class LiveRoute : MonoBehaviour
         WebGLInput.captureAllKeyboardInput=false;
         VehiclePhysics.Install(Visible);
         street=new Material(Shader.Find("Hodgson/Street"));
-        foreach(string tex in new[]{"asphalt","tree","blocks","shops","traffic","fleet","sides","concrete","stone","grass"})
+        foreach(string tex in new[]{"asphalt","concrete","stone","grass","foliage"})
             street.SetTexture("_"+tex,Resources.Load<Texture2D>(tex));
         RenderSettings.fog=true;
         RenderSettings.fogMode=FogMode.Exponential;
@@ -65,17 +56,19 @@ public class LiveRoute : MonoBehaviour
         sun.shadowNormalBias=.15f;
         QualitySettings.shadowDistance=80;
         QualitySettings.shadowCascades=2;
-        for(int i=0;i<4;i++){
+        for(int i=0;i<views.Length;i++){
             var cam=views[i]=i==0 ? GetComponent<Camera>() : new GameObject("Mirror "+i).AddComponent<Camera>();
-            cam.depth=i;
+            cam.depth=i==0?4:i;
+            if(i>0) cam.cullingMask &= ~(1<<MountedMirrors.Layer);
             cam.nearClipPlane=.09f;
             // The skyline beyond the racecourse uses simplified, separately culled meshes.
             cam.farClipPlane=i==0 ? 1050 : 195;
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.backgroundColor=RenderSettings.fogColor;
-            cam.rect=i==0 ? new Rect(0,.2f,1,.8f) : new Rect((i-1)/3f,0,1/3f,.2f);
+            cam.rect=i==0 ? new Rect(0,.2f,1,.8f) : i==4 ? new Rect(0,0,1/3f,.2f) : new Rect(0,0,1,1);
             cam.enabled=false;
         }
+        driver=new DriverRig(views);
         StartCoroutine(Present());
     }
 
@@ -89,22 +82,24 @@ public class LiveRoute : MonoBehaviour
         }
     }
 
-    Part Create(int id,int n,int k,bool survey)
+    // Reuse the renderer in each active slot even as a walker changes pose.
+    void DrawActor(int index,float time,ref int at)
     {
-        var p=new Vector3[n];
-        var uv=new Vector2[n];
-        var colors=new Color[n];
-        var indices=new int[k];
-        LiveGeometry(id,p,uv,colors,indices);
-        var mesh=new Mesh { indexFormat=IndexFormat.UInt32, vertices=p, uv=uv, colors=colors, triangles=indices };
-        mesh.RecalculateNormals();
-        mesh.UploadMeshData(true);
-        var obj=new GameObject("Hodgson "+id);
-        obj.AddComponent<MeshFilter>().sharedMesh=mesh;
-        var material=survey ? new Material(street) : street;
-        if(survey) material.SetFloat("_Building",1);
-        obj.AddComponent<MeshRenderer>().sharedMaterial=material;
-        return new Part { pose=obj.transform, mesh=mesh, material=material };
+        int model=(int)data[at++], dimensions=(int)data[at++];
+        var position=Read3(ref at);
+        var orientation=Quaternion.Euler(Read3(ref at)*Mathf.Rad2Deg);
+        float speed=data[at++];
+        if(index==actors.Count) {
+            var obj=new GameObject("Street actor");
+            actors.Add(obj.AddComponent<MeshFilter>());
+            obj.AddComponent<MeshRenderer>().sharedMaterial=street;
+        }
+        var filter=actors[index];
+        var mesh=StreetActors.Pose(model,dimensions,time,speed,out float scale);
+        if(filter.sharedMesh!=mesh) filter.sharedMesh=mesh;
+        filter.transform.SetPositionAndRotation(position,orientation);
+        filter.transform.localScale=Vector3.one*scale;
+        if(!filter.gameObject.activeSelf) filter.gameObject.SetActive(true);
     }
 
     Texture2D Image(int id,int size)
@@ -125,48 +120,25 @@ public class LiveRoute : MonoBehaviour
             foreach(var cam in views) cam.enabled=false;
             return;
         }
-        frame++;
         present=false;
-        if(frame==1) street.SetTexture("_Atlas",Image(0,2048));
+        if(survey==null) {
+            street.SetTexture("_Atlas",Image(0,2048));
+            survey=new RouteSurvey(street);
+        }
         visibleViews=(int)data[0];
         int at=1;
-        for(int i=0;i<4;i++){
+        driver.Draw(data,ref at);
+        bool yard=data[at++]>0;
+        float radius=data[at++];
+        survey.Draw(driver.Center,driver.Van,yard,radius,driver.Time);
+        for(int i=0;i<views.Length;i++){
             var cam=views[i];
             cam.enabled=i<data[0];
-            cam.transform.SetPositionAndRotation(Read3(ref at),Quaternion.Euler(Read3(ref at)*Mathf.Rad2Deg));
-            cam.fieldOfView=data[at++]*Mathf.Rad2Deg;
             if(cam.enabled) GeometryUtility.CalculateFrustumPlanes(cam,planes[i]);
         }
-        for(int j=0;j<count;j++){
-            int id=(int)data[at++], n=(int)data[at++], k=(int)data[at++];
-            int size=(int)data[at++], revision=(int)data[at++];
-            if(!parts.TryGetValue(id,out var part)) parts.Add(id,part=Create(id,n,k,size>0));
-            if(size>0 && part.revision!=revision){
-                if(part.texture) Destroy(part.texture);
-                part.texture=Image(id,size);
-                part.material.SetTexture("_Atlas",part.texture);
-                part.revision=revision;
-            }
-            part.seen=frame;
-            part.pose.gameObject.SetActive(true);
-            part.pose.SetPositionAndRotation(Read3(ref at),Quaternion.Euler(Read3(ref at)*Mathf.Rad2Deg));
-            part.pose.localScale=Read3(ref at);
-        }
+        for(int j=0;j<count;j++) DrawActor(j,driver.Time,ref at);
+        for(int j=count;j<actors.Count;j++) actors[j].gameObject.SetActive(false);
         present=true;
-        remove.Clear();
-        foreach(var pair in parts){
-            var part=pair.Value;
-            if(part.seen==frame) continue;
-            part.pose.gameObject.SetActive(false);
-            // Keep recently hidden lamps and pedestrian gait frames available.
-            if(frame-part.seen<90 && !part.texture) continue;
-            remove.Add(pair.Key);
-            Destroy(part.mesh);
-            if(part.texture) Destroy(part.texture);
-            if(part.material!=street) Destroy(part.material);
-            Destroy(part.pose.gameObject);
-        }
-        foreach(int id in remove) parts.Remove(id);
     }
 }
 #endif
