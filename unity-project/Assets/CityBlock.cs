@@ -38,7 +38,9 @@ public sealed class CityBlock
                 Mathf.RoundToInt(-codes[i].x), Mathf.RoundToInt(codes[i+1].y),
                 survey[i], Mathf.RoundToInt(survey[i+2].a),
                 Mathf.RoundToInt(codes[i].y), codes[i+2].y,
-                Mathf.RoundToInt(codes[i+3].y),survey[i+1]);
+                Mathf.RoundToInt(codes[i+3].y),survey[i+1],
+                Mathf.RoundToInt(codes[i+1].x),Mathf.RoundToInt(codes[i+2].x),
+                Mathf.RoundToInt(codes[i+3].x),survey[i+2],survey[i+3]);
         mesh.Clear();
         mesh.SetVertices(block.vertices);
         mesh.SetUVs(0, block.uv);
@@ -62,7 +64,8 @@ public sealed class CityBlock
 
     void Wall(Vector3 p, Vector3 q, float roof, Vector3 center, int style, int detail,
               Color finish, int label, int measuredColumns, float storey,
-              int treatment, Color shadow)
+              int treatment, Color shadow, int frontage, int strips, int openings,
+              Color band, Color frame)
     {
         Vector3 right = q - p;
         right.y = 0;
@@ -109,7 +112,10 @@ public sealed class CityBlock
         Color stone = Color.Lerp(finish,Frames[family],.34f);
         Color metal = Color.Lerp(Frames[family],treatment>0 ? shadow : Glass,.45f);
         bool near = detail >= 3 && span >= 2.4f;
-        float podium = near ? Mathf.Min(roof, Mathf.Max(p.y,q.y)+3.8f) : baseY;
+        // Keep a flush base on steep or narrow streets where projecting
+        // fittings would enter the road. Stacked towers start above it.
+        float podium = detail == 1 ? baseY :
+            Mathf.Min(roof, Mathf.Max(p.y,q.y) + (near ? 3.8f : 2.95f));
         int floors = Mathf.RoundToInt((roof-podium)/(storey >= 2.75f ? storey : 3.2f));
         int bays = Mathf.Max(1, Mathf.RoundToInt(span/(style == 3 ? 2 : 3.25f)));
         if (measuredColumns > 0) bays = measuredColumns;
@@ -122,7 +128,11 @@ public sealed class CityBlock
         if (roof > podium)
             Quad(origin + up*podium, end + up*podium, end + up*roof, origin + up*roof,
                  finish, floors > 0 && span > 1.5f ? upper : 65, bays, floors);
-        if (!near) return;
+        if (!near) {
+            if (podium > baseY)
+                Quad(origin+up*baseY,end+up*baseY,end+up*podium,origin+up*podium,stone,69,bays);
+            return;
+        }
 
         // Give the window surrounds real depth. Four open-backed faces form
         // each projecting sill, jamb or canopy against the envelope.
@@ -136,95 +146,186 @@ public sealed class CityBlock
             Quad(a+top, a+front+top, b+front+top, b+top, color);
             Quad(a, b, b+front, a+front, color*.68f);
         }
-        bool shops = detail == 4 && label >= 9 && label <= 16;
-        Color accent = shops ? Fascia[label-9] : finish;
-        Color cream = new Color32(251,225,174,255);
-        // Keep a clear fitting plane behind the independent shop furniture.
-        // Lobby glazing, recessed stone bays and bronze grilles vary between
-        // buildings. The separate entrance pane remains clear at the door.
-        int lobby = shops ? 67 : upper==3 || upper==8 ? 68 : family%3+67;
-        if (school || garden) lobby=69;
-        Quad(origin + up*baseY, end + up*baseY, end + up*podium, origin + up*podium,
-             lobby==69 ? stone : metal, lobby, bays);
-        TrimBox(0, podium-.26f, span, .26f, shops ? .85f : .35f, shops ? finish : stone);
-        if (!shops && span > 3.5f)
-            TrimBox(0,podium-.32f,span,.062f,.37f,metal);
-        if (shops) {
-            // Only surveyed retail faces receive a sign. Atlas cells contain
-            // lettering; the fascia, canopy, frames and doors are geometry.
-            TrimBox(0, podium-1.12f, span, .86f, .23f, accent);
-            TrimBox(0, podium-1.16f, span, .055f, .29f, cream);
-            float w = Mathf.Min(3.15f, span-.28f);
-            Vector3 a = origin + right*((span+w)*.5f) + up*(podium-1.08f) + outward*.26f;
-            Vector3 b = a-right*w, top = up*.78f;
-            int first = uv.Count;
-            Quad(a,b,b+top,a+top,Color.white);
-            float u = label%4*.25f+.002f, v = label/4*.125f+.002f;
-            uv[first] = new(u,v+.121f);
-            uv[first+1] = new(u+.246f,v+.121f);
-            uv[first+2] = new(u+.246f,v);
-            uv[first+3] = new(u,v);
-        }
         float width = span/bays;
-        for (int j=0; j<bays; j++) {
-            float x = j*width;
-            float sill = Mathf.Lerp(p.y,q.y,(j+.5f)/bays)+.28f;
-            bool entry = j == bays/2 && width > 1.35f;
-            float plinth = !shops && !entry && lobby != 68 ? .48f : 0;
-            TrimBox(x, baseY, width, sill-baseY-(entry ? .2f : 0)+plinth, .08f, stone);
-            TrimBox(x, baseY, !shops && lobby==69 ? .32f : .19f,
-                    podium-baseY, .16f, shops ? finish : stone);
-            if (entry) {
-                TrimBox(x, sill+2.18f, width, .12f, .14f, Trim);
-                TrimBox(x+width*.5f, sill-.2f, .065f, 2.38f, .09f, Trim);
-                for (int side=-1; side<=1; side+=2)
-                    TrimBox(x+width*.5f+side*.15f, sill+.61f, .036f, .44f, .11f,
-                            new Color32(201,177,133,255));
-                if (!shops) {
-                    Vector3 a = origin+right*(x+.19f)+up*(sill-.18f)+outward*.025f;
-                    Vector3 b = a+right*(width-.19f);
-                    Quad(a,b,b+up*2.36f,a+up*2.36f,metal,68);
-                    TrimBox(x,sill+2.32f,width,.18f,.79f,stone);
-                    TrimBox(x,sill+2.47f,width,.054f,.80f,metal);
-                    // Shallow illuminated soffit, entirely above head height.
-                    Vector3 c = a+up*2.49f+outward*.4f;
-                    Vector3 d = c+right*(width-.24f);
-                    Quad(c,d,d+outward*.11f,c+outward*.11f,cream,35);
+        Color cream = new Color32(251,225,174,255);
+        // Secondary streets get a continuous ground storey and silhouette
+        // details without the close-up door hardware on the driving route.
+        bool secondary = detail == 5;
+        bool profiled = frontage > 0 && !school && !garden;
+        bool retail = profiled && frontage >= 2;
+        bool bright = frontage == 3;
+        if (profiled) {
+            // Keep the local sign colour while lifting shadows in the old photos.
+            if (!bright) band = Color.Lerp(band,retail ? (Color)Fascia[family] : stone,.18f);
+            frame = Color.Lerp(frame, stone, .34f);
+        }
+        if (secondary) {
+            TrimBox(0, roof-.23f, span, .24f, .19f, stone);
+            // Balcony edges, sunshades and deep window spines affect how the
+            // next block reads in a side street, especially at grazing angles.
+            if (treatment == 2) {
+                for (int j=1; j<=Mathf.Min(5,floors); j++) {
+                    float level=podium+(roof-podium)*j/floors;
+                    TrimBox(0,level-.17f,span,.17f,.52f,stone);
+                }
+            } else if (floors>2 && span>5 && (upper==7 || upper==8 || upper==3)) {
+                int piers=Mathf.Clamp(bays/3,1,4);
+                for (int k=0;k<piers;k++)
+                    TrimBox((k+.5f)*span/piers-.1f,podium,.2f,roof-podium,.29f,stone);
+            }
+        }
+        if (profiled || secondary) {
+            // The archive records dark openings in up to 16 strips across
+            // each lower wall. Fit the pattern to this building's own width.
+            int count=Mathf.Clamp(Mathf.RoundToInt(span/2.95f),1,16);
+            float step=span/count;
+            float signHeight=retail ? .74f : .36f;
+            Color surround=profiled ? frame : stone;
+            Color trim=profiled ? band : metal;
+            float rail=podium-signHeight-.22f;
+            Quad(origin+up*baseY,end+up*baseY,end+up*podium,origin+up*podium,surround,69,count);
+            TrimBox(0,rail,span,signHeight,.18f,trim);
+            TrimBox(0,podium-.22f,span,.22f,retail ? .69f : .36f,stone);
+            TrimBox(0,rail-.06f,span,.06f,.26f,retail ? cream : metal);
+            int door=count/2;
+            for(int j=0;j<count;j++) {
+                float x=j*step;
+                float sill=Mathf.Lerp(p.y,q.y,(j+.5f)/count)+.17f;
+                bool open=profiled ? (openings & (1 << (j*strips/count)))!=0 : j%3!=0;
+                bool entry=j==door;
+                float pier=retail ? .115f : .21f;
+                TrimBox(x,baseY,pier,rail-baseY,.2f,stone);
+                float bottom=entry ? sill-.08f : sill+(retail ? .29f : .58f);
+                if(rail-bottom<.48f)continue;
+                float glassWidth=step-pier;
+                Vector3 a=origin+right*(x+pier)+up*bottom+outward*.04f;
+                Vector3 b=a+right*glassWidth, h=up*(rail-bottom-.06f);
+                int surface=entry ? 68 : open ? (retail ? 72 : 67) : retail ? 73 : 69;
+                Color pane = surface==72 ? Color.Lerp(metal,trim,(j%4)*.17f) : metal;
+                Quad(a,b,b+h,a+h,open || entry ? pane : surround,surface);
+                if (!open && !entry && !retail) continue;
+                TrimBox(x+pier,bottom-.11f,glassWidth,.11f,.17f,surround);
+                if(entry || open) {
+                    TrimBox(x+pier+glassWidth*.5f,bottom,.055f,rail-bottom,.12f,metal);
+                    if(!secondary)TrimBox(x+pier,rail-.42f,glassWidth,.054f,.14f,stone);
+                }
+                if (entry && !secondary) {
+                    for(int side=-1;side<=1;side+=2)
+                        TrimBox(x+pier+glassWidth*.5f+.14f*side,bottom+.7f,.04f,.53f,.15f,cream);
+                    TrimBox(x+pier,rail-.13f,glassWidth,.12f,.77f,trim);
+                    Vector3 light=a+up*(rail-bottom-.14f)+outward*.48f+right*.15f;
+                    Vector3 tip=light+right*(glassWidth-.3f);
+                    Quad(light,tip,tip+outward*.11f,light+outward*.11f,cream,35);
+                }
+                if (retail && open && !entry && !secondary && family%3!=1) {
+                    // Angled fabric hood above the lit display and its valance.
+                    Vector3 start=origin+right*(x+pier)+up*rail+outward*.22f;
+                    Vector3 drop=outward*.55f-up*.26f;
+                    Vector3 across=right*glassWidth;
+                    Quad(start,start+across,start+across+drop,start+drop,trim);
+                    TrimBox(x+pier,rail-.4f,glassWidth,.14f,.77f,trim);
+                    TrimBox(x+pier,rail-.42f,glassWidth,.03f,.78f,cream);
                 }
             }
-            else if (shops && width > 1.25f) {
-                float left = x+.22f, display = width-.26f;
-                TrimBox(left, sill, display, .32f, .12f, accent);
-                if (label == 9 || label == 12 || label == 13) {
-                    // Restaurant windows have a striped valance and menu case.
-                    for (int stripe=0; stripe<7; stripe++)
-                        TrimBox(left+display*stripe/7, podium-1.4f, display/7, .24f, .57f,
-                            stripe%2==0 ? accent : cream);
-                    if (j == bays/2-1) {
-                        float menu = left+display-.73f;
-                        TrimBox(menu, sill+.57f, .65f, .98f, .095f, Trim);
-                        TrimBox(menu+.04f, sill+.61f, .57f, .90f, .11f, cream);
-                        for (int row=0; row<5; row++)
-                            TrimBox(menu+.1f, sill+.76f+row*.14f, .40f, .043f, .13f, Glass);
-                    } else {
-                        TrimBox(left, sill+.56f, display, .043f, .085f, cream);
-                        TrimBox(left+display*.5f, sill, .055f, podium-1.4f-sill, .07f, Trim);
+            if (retail && count>=2 && !secondary) {
+                // A double-sided projecting light box at the shop entrance.
+                float x=door*step;
+                TrimBox(x,rail-.31f,.15f,1.1f,.84f,metal);
+                TrimBox(x-.012f,rail-.25f,.174f,.98f,.78f,trim);
+                int bars=2+family%3;
+                for(int k=0;k<bars;k++)
+                    TrimBox(x-.024f,rail-.12f+k*.73f/bars,.198f,.115f,k%2==0 ? .62f : .43f,cream);
+            }
+            if (secondary) return;
+        } else {
+            bool shops = detail == 4 && label >= 9 && label <= 16;
+            Color accent = shops ? Fascia[label-9] : finish;
+            // Keep a clear fitting plane behind the independent shop furniture.
+            // Lobby glazing, recessed stone bays and bronze grilles vary between
+            // buildings. The separate entrance pane remains clear at the door.
+            int lobby = shops ? 67 : upper==3 || upper==8 ? 68 : family%3+67;
+            if (school || garden) lobby=69;
+            Quad(origin + up*baseY, end + up*baseY, end + up*podium, origin + up*podium,
+                 lobby==69 ? stone : metal, lobby, bays);
+            TrimBox(0, podium-.26f, span, .26f, shops ? .85f : .35f, shops ? finish : stone);
+            if (!shops && span > 3.5f)
+                TrimBox(0,podium-.32f,span,.062f,.37f,metal);
+            if (shops) {
+                // Only surveyed retail faces receive a sign. Atlas cells contain
+                // lettering; the fascia, canopy, frames and doors are geometry.
+                TrimBox(0, podium-1.12f, span, .86f, .23f, accent);
+                TrimBox(0, podium-1.16f, span, .055f, .29f, cream);
+                float w = Mathf.Min(3.15f, span-.28f);
+                Vector3 a = origin + right*((span+w)*.5f) + up*(podium-1.08f) + outward*.26f;
+                Vector3 b = a-right*w, top = up*.78f;
+                int first = uv.Count;
+                Quad(a,b,b+top,a+top,Color.white);
+                float u = label%4*.25f+.002f, v = label/4*.125f+.002f;
+                uv[first] = new(u,v+.121f);
+                uv[first+1] = new(u+.246f,v+.121f);
+                uv[first+2] = new(u+.246f,v);
+                uv[first+3] = new(u,v);
+            }
+            for (int j=0; j<bays; j++) {
+                float x = j*width;
+                float sill = Mathf.Lerp(p.y,q.y,(j+.5f)/bays)+.28f;
+                bool entry = j == bays/2 && width > 1.35f;
+                float plinth = !shops && !entry && lobby != 68 ? .48f : 0;
+                TrimBox(x, baseY, width, sill-baseY-(entry ? .2f : 0)+plinth, .08f, stone);
+                TrimBox(x, baseY, !shops && lobby==69 ? .32f : .19f,
+                        podium-baseY, .16f, shops ? finish : stone);
+                if (entry) {
+                    TrimBox(x, sill+2.18f, width, .12f, .14f, Trim);
+                    TrimBox(x+width*.5f, sill-.2f, .065f, 2.38f, .09f, Trim);
+                    for (int side=-1; side<=1; side+=2)
+                        TrimBox(x+width*.5f+side*.15f, sill+.61f, .036f, .44f, .11f,
+                                new Color32(201,177,133,255));
+                    if (!shops) {
+                        Vector3 a = origin+right*(x+.19f)+up*(sill-.18f)+outward*.025f;
+                        Vector3 b = a+right*(width-.19f);
+                        Quad(a,b,b+up*2.36f,a+up*2.36f,metal,68);
+                        TrimBox(x,sill+2.32f,width,.18f,.79f,stone);
+                        TrimBox(x,sill+2.47f,width,.054f,.80f,metal);
+                        // Shallow illuminated soffit, entirely above head height.
+                        Vector3 c = a+up*2.49f+outward*.4f;
+                        Vector3 d = c+right*(width-.24f);
+                        Quad(c,d,d+outward*.11f,c+outward*.11f,cream,35);
                     }
-                } else {
-                    // Shallow display shelves behind a light metal frame.
-                    for (int row=0; row<3; row++) {
-                        float shelf = sill+.36f+row*.42f;
-                        TrimBox(left, shelf, display, .055f, .15f, Trim);
-                        for (int item=0; item<5; item++) {
-                            int variant = (row*7+item+j+label)%3;
-                            TrimBox(left+(item+.12f)*display/5, shelf+.055f, display*.15f,
-                                .18f+variant*.054f, .083f, variant==0 ? cream : variant==1 ? finish : accent);
-                        }
-                    }
-                    TrimBox(left+display*.5f, sill, .05f, podium-1.16f-sill, .17f, Trim);
                 }
-            } else if (sill+plinth < podium-.3f && lobby!=69)
-                TrimBox(x+width*.5f, sill+plinth, .055f, podium-.3f-sill-plinth, .06f, metal);
+                else if (shops && width > 1.25f) {
+                    float left = x+.22f, display = width-.26f;
+                    TrimBox(left, sill, display, .32f, .12f, accent);
+                    if (label == 9 || label == 12 || label == 13) {
+                        // Restaurant windows have a striped valance and menu case.
+                        for (int stripe=0; stripe<7; stripe++)
+                            TrimBox(left+display*stripe/7, podium-1.4f, display/7, .24f, .57f,
+                                stripe%2==0 ? accent : cream);
+                        if (j == bays/2-1) {
+                            float menu = left+display-.73f;
+                            TrimBox(menu, sill+.57f, .65f, .98f, .095f, Trim);
+                            TrimBox(menu+.04f, sill+.61f, .57f, .90f, .11f, cream);
+                            for (int row=0; row<5; row++)
+                                TrimBox(menu+.1f, sill+.76f+row*.14f, .40f, .043f, .13f, Glass);
+                        } else {
+                            TrimBox(left, sill+.56f, display, .043f, .085f, cream);
+                            TrimBox(left+display*.5f, sill, .055f, podium-1.4f-sill, .07f, Trim);
+                        }
+                    } else {
+                        // Shallow display shelves behind a light metal frame.
+                        for (int row=0; row<3; row++) {
+                            float shelf = sill+.36f+row*.42f;
+                            TrimBox(left, shelf, display, .055f, .15f, Trim);
+                            for (int item=0; item<5; item++) {
+                                int variant = (row*7+item+j+label)%3;
+                                TrimBox(left+(item+.12f)*display/5, shelf+.055f, display*.15f,
+                                    .18f+variant*.054f, .083f, variant==0 ? cream : variant==1 ? finish : accent);
+                            }
+                        }
+                        TrimBox(left+display*.5f, sill, .05f, podium-1.16f-sill, .17f, Trim);
+                    }
+                } else if (sill+plinth < podium-.3f && lobby!=69)
+                    TrimBox(x+width*.5f, sill+plinth, .055f, podium-.3f-sill-plinth, .06f, metal);
+            }
         }
         if (floors == 0) return;
         float pitch = (roof-podium)/floors;

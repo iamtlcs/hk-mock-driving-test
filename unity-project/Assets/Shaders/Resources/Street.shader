@@ -128,6 +128,48 @@ SubShader {
             float fade=smoothstep(.11,.49,max(aa.x,aa.y));
             c=lerp(c,t.rgb*(office ? .58 : .72),fade);
         }
+        // Recessed shelves behind street-level glazing. Vary the spacing
+        // by shop rather than attaching another texture or object per item.
+        if(id==72) {
+            float2 aa=max(fwidth(v),.001);
+            float seed=frac(dot(t.rgb,float3(17,13,31)));
+            float3 eye=normalize(_WorldSpaceCameraPos-p);
+            float offset=dot(eye.xz,float2(-n.z,n.x))*.052;
+            float2 unit=float2(v.x+offset,v.y)*float2(6+floor(seed*5),4);
+            float2 box=frac(unit);
+            float variant=frac(dot(floor(unit),float2(.398,.763))+seed);
+            float stocked=step(.105,variant)*step(.10,box.x)*step(box.x,.91)*
+                step(.13,box.y)*step(box.y,.54+.39*variant)*step(v.y,.76);
+            float3 goods=lerp(float3(.8,.35,.2),float3(.90,.79,.54),variant);
+            if(variant<.33)goods=float3(.26,.54,.52);
+            if(box.y>.43 && box.y<.55)goods=float3(.95,.87,.69);
+            float shelf=1-smoothstep(.025,.058+aa.y*2,min(box.y,1-box.y));
+            float3 inside=lerp(float3(.14,.115,.098),goods,stocked);
+            inside=lerp(inside,float3(.61,.52,.42),shelf);
+            if(seed>.42) {
+                // Two suspended prints or a grid of small backlit listings.
+                float2 grid=seed>.71 ? float2(2,1) : float2(4,3);
+                float2 cell=float2(v.x+offset,(v.y-.15)*1.42)*grid;
+                float2 local=frac(cell);
+                float2 edge=min(local,1-local);
+                float variation=frac(dot(floor(cell),float2(.36,.615))+seed);
+                float3 card=lerp(float3(.23,.43,.48),float3(.78,.31,.16),variation);
+                card*=.71+.29*step(.31,local.y+local.x*.48);
+                if(local.y<.31 || min(edge.x,edge.y)<.12)card=float3(.93,.84,.67);
+                if(abs(local.y-.21)<.024 && abs(local.x-.5)<.29)card*=.48;
+                float visible=step(.08,min(edge.x,edge.y))*step(.15,v.y)*step(v.y,.85);
+                inside=lerp(t.rgb*.4,card,visible);
+            }
+            float3 reflected=glazing(p,n,v,aa,c,seed,false,true);
+            c=lerp(inside,reflected,.24+.6*smoothstep(.012,.045,aa.x));
+            c+=float3(.77,.63,.39)*step(.91,v.y)*step(v.y,.94);
+        }
+        if(id==73) {
+            float2 seam=abs(frac(v*float2(3,29))-.5);
+            float detail=1-smoothstep(.012,.035,fwidth(v.y));
+            c=lerp(c,float3(.44,.45,.46),.44)*(.8+.24*v.y);
+            c*=1-detail*.38*step(.38,seam.y)-.21*step(.487,seam.x);
+        }
         if(id==66) {
             float radius=length((v-.5)*float2(1.25,1));
             float fan=1-smoothstep(.39,.435,radius);
@@ -140,13 +182,22 @@ SubShader {
             float seed=frac(floor(v.x)*.329+t.r*4.5);
             float3 glass=glazing(p,n,bay,aa,c,seed,id==68,true);
             float seam=1-smoothstep(.008,.014+aa.y,abs(bay.y-.79));
-            float plinth=1-smoothstep(.44,.45,bay.y);
+            float sill=id==68 ? .08 : .20;
+            float plinth=1-smoothstep(sill,sill+.01,bay.y);
             c=lerp(glass,t.rgb*.74,max(seam,plinth));
+            if(id==68) {
+                float x=abs(bay.x-.5);
+                float jamb=step(.445,x)+1-smoothstep(.007,.015+aa.x,x);
+                c=lerp(c,t.rgb*.71,saturate(jamb));
+                float handle=1-smoothstep(.008,.013+aa.x,abs(x-.054));
+                c=lerp(c,float3(.81,.75,.61),handle*step(.28,bay.y)*step(bay.y,.46));
+            }
         }
         if(id==69) {
             float2 edge=abs(frac(v*float2(2,9))-.5);
             float seam=smoothstep(.464,.495,max(edge.x,edge.y));
-            float vent=step(.27,abs(frac(v.x)-.5))*step(.48,v.y)*step(v.y,.82);
+            float vent=step(.57,frac(floor(v.x)*.387+t.r*3.13))*
+                step(abs(frac(v.x)-.5),.24)*step(.58,v.y)*step(v.y,.79);
             float grain=tex2D(_concrete,v*.7).r;
             c*=lerp(.77+.38*grain-.23*seam,.36+.27*step(.6,frac(v.y*45)),vent);
         }

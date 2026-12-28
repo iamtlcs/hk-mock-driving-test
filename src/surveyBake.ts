@@ -1,4 +1,5 @@
 // Offline survey compiler. The web player reads only the baked cells.
+import { blockProfiles, sideStreets } from './district'
 import { facade } from './facades'
 import { storefronts } from './storefronts'
 import { frontages } from './frontages'
@@ -259,6 +260,7 @@ export function bake(c: Pick<Config, 'van'>) {
   const buildings = buildingData[c.van ? 'van' : 'car'] as [number, number[][]][]
   // A podium and its tower sometimes share a street-facing wall. Stack
   // those faces in height order. Opposite-facing party walls stay distinct.
+  const profiles = blockProfiles(path)
   const wallTops = new Map<string, number>()
   function envelope(ht: number, ring: number[][], background: boolean, id = -1) {
     const pts = ring.map(([x, z]) => ({ x, z }))
@@ -277,6 +279,7 @@ export function bake(c: Pick<Config, 'van'>) {
       center,
       pts,
     )
+    const profile = background ? undefined : profiles(id, center, ring)
     if (!background && frontage === -1) storefronts(path, id, pts, batch)
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1],
@@ -287,28 +290,43 @@ export function bake(c: Pick<Config, 'van'>) {
       const nearest = background ? undefined : path.nearest(p, undefined, undefined, true)
       const near = nearest && nearest.d < 28
       const shop = i === frontage
+      const block = profile?.(i)
+      const upper = edges[i] ?? block?.upper
+      const detail = background || sill !== undefined ? 1 : shop ? 4 : near ? 3 : block?.clear ? 5 : 2
       // The third vertex alpha stores a label cell for Unity's CityBlock.
       b.quad(
         [p.x, background ? ground : (sill ?? path.height(p)), p.z],
         [q.x, background ? ground : (sill ?? path.height(q)), q.z],
         [q.x, roof, q.z],
         [center.x, roof, center.z],
-        edges[i]?.[0] ?? finish,
+        upper?.[0] ?? finish,
         style,
         1,
-        background || sill !== undefined ? 1 : shop ? 4 : near ? 3 : 2,
+        detail,
         shop ? label : 0,
       )
       // Edge metadata travels in spare components of the four-vertex
       // descriptor. CityBlock expands it before the mesh reaches the GPU.
-      if (edges[i]) {
-        const [, shadow, bays, storey, treatment] = edges[i]
-        const uv = b.uv.length
+      const uv = b.uv.length
+      if (upper) {
+        const [, shadow, bays, storey, treatment] = upper
         b.uv[uv - 7] = bays
         b.uv[uv - 3] = storey
         b.uv[uv - 1] = treatment
         const tint = rgb(shadow)
         for (let j = 0; j < 3; j++) b.colors[b.colors.length - 12 + j] = tint[j]
+      }
+      if (block?.base && block.clear && (detail === 3 || detail === 5)) {
+        const [band, frame, strips, openings, vivid] = block.base
+        // CityBlock reads these three positive U values before expanding
+        // the wall. Negative U values retain the default frontage.
+        b.uv[uv - 6] = block.commercial && (vivid || openings) ? (vivid ? 3 : 2) : 1
+        b.uv[uv - 4] = strips
+        b.uv[uv - 2] = openings
+        for (let j = 0; j < 3; j++) {
+          b.colors[b.colors.length - 8 + j] = rgb(band)[j]
+          b.colors[b.colors.length - 4 + j] = rgb(frame)[j]
+        }
       }
     }
   }
@@ -649,9 +667,7 @@ export function bake(c: Pick<Config, 'van'>) {
             path.nearest(move(drain, 0, -0.38), undefined, undefined, true).d
               ? 1
               : -1
-          const grate = move(drain, 0, 0.34 * sign)
-          surface(b, grate, 0.025, 0.39, 0.68, '343638')
-          for (let m = -3; m <= 3; m++) surface(b, move(grate, m * 0.085), 0.029, 0.35, 0.025, '676963')
+          drainGrate(b, move(drain, 0, 0.34 * sign))
           distance = 0
         }
       }
@@ -835,12 +851,7 @@ export function bake(c: Pick<Config, 'van'>) {
     b.round(move(p, 0.21), y + 0.57, 0.077, 0.077, 0.045, 'b8aca0', 'z')
     b.round(move(p, 0.255), y + 0.57, 0.05, 0.05, 0.03, '585551', 'z', 0, 6)
   }
-  for (const [x, z] of geo.lamps) {
-    const pos = { x, z },
-      k = path.nearest(pos, undefined, undefined, true)
-    const p = { x, z, a: k.seg.a },
-      i = c.van && dist(pos, move(start, 11.2, 8.9)) < 0.5 ? -Math.sign(k.side) : Math.sign(k.side)
-    if (inJunction(p) || cuts.some((c) => dist(p, c) < 1.2)) continue
+  function streetLamp(p: Pose, i: number) {
     const b = batch(p),
       g = path.height(p)
     b.box(p, g, 0.175, 1.28, 0.175, '656e70')
@@ -849,6 +860,19 @@ export function bake(c: Pick<Config, 'van'>) {
     b.box(move(p, 0, -i * 2), g + 7.55, 0.91, 0.16, 0.4, '727c83')
     b.box(move(p, 0, -i * 2), g + 7.5, 0.78, 0.06, 0.32, 'edece1')
   }
+  for (const [x, z] of geo.lamps) {
+    const pos = { x, z },
+      k = path.nearest(pos, undefined, undefined, true)
+    const p = { x, z, a: k.seg.a },
+      i = c.van && dist(pos, move(start, 11.2, 8.9)) < 0.5 ? -Math.sign(k.side) : Math.sign(k.side)
+    if (inJunction(p) || cuts.some((c) => dist(p, c) < 1.2)) continue
+    streetLamp(p, i)
+  }
+  function drainGrate(b: Batch, grate: Pose) {
+    surface(b, grate, 0.025, 0.39, 0.68, '343638')
+    for (let m = -3; m <= 3; m++) surface(b, move(grate, m * 0.085), 0.029, 0.35, 0.025, '676963')
+  }
+  for (const p of sideStreets(path, batch, streetLamp)) drainGrate(batch(p), p)
   if (c.van) {
     caroline(path, batch)
     broadwood(path, batch, plant)

@@ -121,7 +121,18 @@ The street compiler uses `src/facadeSurvey.json` for 248 private car and 209 lig
 
 The [32 additional shopfronts](../src/storefronts.ts) include a tea house and bank on [Sing Woo Road](preview/sing-woo-shops.jpg), a market on [Leighton Road](preview/leighton-shops.jpg) and property listings on [Wong Nai Chung Road](preview/wong-nai-chung-shops.jpg). The shop displays use recessed doors, lights, shelving and merchandise. On [Sing Woo Road](preview/sing-woo-stations.jpg), open pump lanes run behind the kiosks. [Caroline Hill Road](preview/caroline-hill.jpg) has a mix of glazed towers and pale horizontal bands. At shared wall edges the tower starts at the podium roof so the two surfaces do not flicker. The [street checks](map-review.md#current-checks) informed the [boundary walls and gates](../src/streetside.ts) on both routes.
 
-Shop types, names and architectural details are illustrative. The historical imagery does not establish current tenants.
+### Street level and neighbouring blocks
+
+The same script samples the 95 archived WebP sheets from 0.5 to 3.75 metres above the pavement. It records fascia and wall colours and a pattern of dark openings in `src/podiumSurvey.json`. It rejects flat placeholders. The measurements cover 738 private car and 793 light goods wall faces. Some face courtyards, share a wall with a tower or already have a fitted shop, so only a subset receive new street-level fittings.
+
+The [district compiler](../src/district.ts) uses a 135 m distance from the route as an approximation for one or two blocks. For unmeasured walls it looks for a measured example on the same building or a nearby building of similar height, then fits the window spacing to the wall width and orientation. Building footprints and roof heights stay fixed. Unity draws shop displays, entrance doors and shutters, with simpler details further from the route. Kerbs and streetlights follow the surrounding road and pavement meshes.
+
+| Route | Same camera before and after | Neighbouring street in Unity |
+| --- | --- | --- |
+| Private car | Sing Woo Road [before](preview/sing-woo-before.jpg) · [after](preview/sing-woo-block.jpg) | [127 m from the route](preview/sing-woo-side.jpg) |
+| Light goods | Leighton Road [before](preview/leighton-before.jpg) · [after](preview/leighton-block.jpg) | [107 m from the route near Wong Nai Chung Road](preview/wong-nai-chung-side.jpg) |
+
+Shop types, names and architectural details are illustrative. The historical imagery does not establish current tenants. The side streets are scenery and do not extend the driving test.
 
 To repeat the measurements, run `npx tsx scripts/survey-facades.ts` from a checkout containing commit `9726dc8`. The normal build uses the checked-in measurements. The browser never needs the old façade WebPs. After changing the source geometry, review the footprint indices, shop corners and fitted Greenway Terrace shell before regenerating the route data.
 
