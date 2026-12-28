@@ -65,7 +65,9 @@ Omit `-- survey/Hodgson-landmarks.blend` to regenerate just the geometry and cat
 
 ## Happy Valley traffic
 
-Unity builds original low-poly street models in `unity-project/Assets/StreetActors.cs`. Each vehicle uses a continuous shell with shaped glazing, separate lamps, trim, mirrors and wheel geometry. Warm neutrals, blue-grey glass and saturated transport liveries distinguish vehicle classes. Route lettering and taxi signs use the bilingual sign atlas. The vehicles represent fictional operators.
+Unity builds original low-poly street models in `unity-project/Assets/StreetActors.cs`. Each vehicle uses a continuous shell with shaped glazing, separate lamps, trim, mirrors and wheel geometry. Warm neutrals, blue-grey glass and saturated transport liveries distinguish vehicle classes. Route lettering and taxi signs use the bilingual sign atlas. The bus and taxi operators are fictional.
+
+Both delivery scooters have teal bodywork. The Keeta rider uses yellow and green, and the foodpanda rider wears pink. Each insulated box has a reflective stripe and plain text on its back and sides. The lettering comes from two strips in cell zero of the shared sign atlas. Plain street faces use solid material 65. Both rider designs share the same simulated driving behaviour.
 
 Pedestrians share a library of 24 clothing and body variations. Their 20-pose gait uses planted feet, bent knees and opposing arm swings. Unity caches one mesh per requested style and pose for reuse across the street and mirrors.
 

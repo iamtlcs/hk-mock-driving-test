@@ -22,18 +22,26 @@ The road mesh extends up to 225 m from each route, roughly two or three blocks. 
 
 ## Junctions and traffic
 
-Choose **Low**, **Medium** (default) or **High** under [04 Traffic](traffic-settings.webp) before driving. This changes the spacing and arrival times of moving vehicles and the number of parked vehicles on both routes. Your browser remembers the setting. A new drive varies the vehicle mix and parking spots. Retrying a checkpoint keeps the same parked vehicles. The test centre exercises stay in place.
+Choose **Low** (default), **Medium** or **High** under [04 Traffic](traffic-settings.webp) before driving. This changes the spacing and arrival times of moving vehicles and the number of parked vehicles on both routes. Your browser remembers the setting. A new drive varies the vehicle mix and parking spots. Retrying a checkpoint keeps the same parked vehicles. The test centre exercises stay in place.
 
-Cars and taxis circulate in the learner’s direction around Blue Pool Road and Sing Woo Road, and around Leighton Road, Wong Nai Chung Road, Broadwood Road and Link Road. The streams slow at signals, crossings and queues. Select **High** for peak traffic practice. Stadium Path and the manoeuvring yards stay outside these loops.
+A pedestrian may step out between crossings on Sing Woo Road, Blue Pool Road, Caroline Hill Road or Leighton Road. The simulation checks 13 gaps between railings with pavement on both sides. High traffic allows more people to wait for a safe opening, including early in the drive. At most one pedestrian makes this unsignalled crossing per attempt. They wait if a vehicle is too close to stop. Once they step out, traffic in both directions, including filtering scooters, gives way until they reach the far pavement. In Guided mode, watch for the pedestrian cue and warnings about scooters passing on either side. Mock mode leaves these checks to you.
+
+Delivery scooters can come up alongside you or other vehicles on sections of Blue Pool Road, Sing Woo Road, Caroline Hill Road, Leighton Road and Wong Nai Chung Road. High traffic includes more riders, who can filter past the early queues on Sing Woo Road and Caroline Hill Road. Riders check for slower traffic and space to pass. The side they use depends on the available road width, parked vehicles and tram tracks. They merge back into traffic as the gap narrows. See the staged Unity views of a [Keeta rider and parked cars](courier-keeta.jpg), a [foodpanda rider](courier-foodpanda.jpg) and a [pedestrian crossing Blue Pool Road](midblock.jpg).
+
+Extra parking uses the [Transport Department metered parking inventory](https://data.gov.hk/en-data/dataset/hk-td-msd_1-metered-parking-spaces-data/resource/40ff6aca-cb3f-4b17-8910-7bc967ec18f6), checked against the 27 December 2026 [space information CSV](https://resource.data.one.gov.hk/td/psiparkingspaces/spaceinfo/parkingspaces.csv). The simulation uses the painted bay corners on Sing Woo Road (2996B–2998A), Stadium Path (913B, 915B and 918A/B) and the Caroline Hill Road branch (901B, 904A, 905B and 907B). On Hawthorn Road it uses the distance along the street at 2800B and 2801A/B and aligns the vehicle to the modelled kerb. Occupancy is simulated. Other kerbside obstacles are practice scenarios and do not indicate permitted parking.
+
+Cars, taxis and scooters circulate in the learner’s direction around Blue Pool Road and Sing Woo Road, and around Leighton Road, Wong Nai Chung Road, Broadwood Road and Link Road. In free-flowing traffic, cars and taxis in these loops aim for roughly 30–36 km/h. They slow at bends, signals, crossings and queues. On Sing Woo Road and Wong Nai Chung Road, cars and taxis may move into a neighbouring lane when there is room. Each move spans about 30 metres. Drivers signal about 85% of the time, with a separate decision for the return. Check the vehicle’s movement as well as its indicators. In this Sing Woo Road sequence, the taxi [signals right](indicator.jpg), [crosses the divider](changing-lanes.jpg) and [settles into the next lane](next-lane.jpg).
+
+Select **High** for peak traffic practice. Stadium Path and the manoeuvring yards stay outside these loops.
 
 The [Transport Department’s 2025 Sing Woo Road station sheet](https://atc.td.gov.hk/pdf/2025/S1016.pdf) records 730 southbound and 240 northbound vehicles from 09:00 to 10:00 on weekdays. At Leighton Road and Caroline Hill Road West, [the 2021 morning counts on page 113](https://www.tpb.gov.hk/en/plan_application/A_H7_188/A_H7_188_Annex%20G%20Approved%20Traffic%20Review%20Report.pdf#page=113) total 690 westbound passenger car units per hour. These weighted units only give a rough indication of vehicle numbers. The [2025 census, appendix C](https://atc.td.gov.hk/pdf/2025/ATC2025-AppendixC.pdf) also reports 5,810 vehicles per day at Caroline Hill Road station 2608 and an estimated 15,900 at Leighton Road station 2036. The daily totals cover the whole day and both directions.
 
-The simulator uses approximate arrival intervals. It does not reproduce live traffic or individual turning counts. The table shows vehicles crossing a line in the learner’s direction over five simulated minutes with the learner at the start, using seed 12 in `tests/traffic.test.ts`.
+The simulator uses approximate arrival intervals. It does not reproduce live traffic or individual turning counts. The table shows vehicles crossing a line across all lanes in the learner’s direction over five simulated minutes with the learner at the start, using seed 12 in `tests/traffic.test.ts`.
 
 | Simulated count location | Low | Medium | High |
 | --- | ---: | ---: | ---: |
-| Sing Woo Road, 1,100 m along the route | 21 | 38 | 56 |
-| Leighton Road, 602 m along the route | 18 | 34 | 43 |
+| Sing Woo Road, 1,100 m along the route | 23 | 45 | 63 |
+| Leighton Road, 602 m along the route | 21 | 39 | 56 |
 
 For the two connected junctions on western Caroline Hill Road, choose **Light goods → Route & parking → Street landmarks** and select an approach. **Practise this turn · Guided** starts a short distance before it. The [cockpit view](caroline-guided.jpg) shows the approach to the left slip.
 

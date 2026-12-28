@@ -9,9 +9,13 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 
 ## Gameplay
 
-![Right-hand driving position with the Unity dashboard and live mirrors](docs/preview/cockpit.jpg)
+[![A delivery scooter overtakes on the right, followed by a before-and-after view of Leighton Road](docs/preview/four-drives.webp)](docs/preview/four-drives.mp4?raw=true)
 
-The driver sits on the right. Press **Q** for the [left mirror](docs/preview/left-mirror.jpg), **E** for the [right mirror](docs/preview/right-mirror.jpg) or **X** for the [centre mirror](docs/preview/rear-mirror.jpg). The door mirrors stay to either side as you glance towards them. A quick glance up shows the centre mirror with the road still in view. Hold the key to keep looking.
+**[Watch the four-drive montage](docs/preview/four-drives.mp4?raw=true)** · 1:11 · 720p · MP4 · 34 MB
+
+Compare the streets and cockpits before and after the Unity overhaul across two 1A private car drives and two 2A light goods drives. At **0:26**, watch the scooters overtake from above and from the driver’s seat.
+
+The [driver’s seat](docs/preview/cockpit.jpg) is on the right. Press **Q** for the [left mirror](docs/preview/left-mirror.jpg), **E** for the [right mirror](docs/preview/right-mirror.jpg) or **X** for the [centre mirror](docs/preview/rear-mirror.jpg). The door mirrors stay to either side as you glance towards them. A quick glance up shows the centre mirror with the road still in view. Hold the key to keep looking.
 
 During a [blind-spot check](docs/preview/shoulder-van.png), the camera turns independently of the dashboard. The wheel and gauge needles respond to the vehicle. Enable reduced motion on your device to disable road vibration, cornering lean and brake dive.
 
@@ -35,11 +39,17 @@ The following clips and route screenshots show the previous cockpit and streets.
 
 ## Start driving
 
-Choose **Guided practice** for prompts, **Free practice** for retries or **Mock test** for a simulated assessment. Pick low, medium or high traffic. Open **Route & parking** to preview the streets or practise parking and three-point turns.
+New players start in **Guided practice** with automatic transmission and low traffic. The simulator remembers your selections. Choose **Free practice** for retries or **Mock test** for a simulated assessment. Open **Route & parking** to preview the streets or practise parking and three-point turns.
+
+Before moving off, check the right mirror with **E**, check the right blind spot with **Shift + E** and signal with **C** in any order. Let each glance finish before starting the next one. Once all three checks are complete, the guide shows how to move off. If you wait too long, it tells you which check to repeat.
 
 Use **W / S** to accelerate or brake, **A / D** to steer and **Space** for the handbrake. Signal with **Z / C** and cancel with **V**. Drag the windscreen to look around or hold **Page Up** to see a [nearby traffic light](docs/broadwood-signal.webp).
 
 Press **Esc** to pause or end the drive. Guest reports and replays stay in your browser. See the [driving guide](docs/driving.md) for manual gears, touch controls and gamepads.
+
+For a short exercise, open **Route & parking → Street landmarks → Pedestrian hazard** and choose **Practise spotting pedestrians · Guided**. [See how to retry or return to your road checkpoint](docs/driving.md#practise-spotting-pedestrians).
+
+If the graphics stop, choose **Retry** to restore the view, then **Resume drive**. You can replay the most recently loaded route offline in the same tab. Reloading the page or switching routes may require a connection.
 
 > **For familiarisation only.** Hodgson is unofficial and cannot replace professional driving lessons. The techniques shown may differ from your instructor’s teaching, and the scoring criteria may differ from those your examiner applies. A simulated score cannot predict or guarantee a pass.
 >
@@ -55,6 +65,8 @@ npm run dev
 ```
 
 Open the address printed by Vite, usually [localhost:5173](http://localhost:5173). Run `npm test` for the simulation tests and `npm run build` to create the deployable `dist/` folder. See [Unity Web build and verification](unity-project/README.md) when changing the player.
+
+The [chaos test report](docs/playtest.md) includes the traffic sweeps, browser interruptions and commands for reproducing them.
 
 ## Deployment
 
