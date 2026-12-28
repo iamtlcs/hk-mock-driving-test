@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability privately · 私下通報保安漏洞
+    url: https://github.com/iamtlcs/hk-mock-driving-test/security/advisories/new
+    about: Use a private report for exposed data, credentials or account access issues.
+  - name: Driving guide · 駕駛指南
+    url: https://github.com/iamtlcs/hk-mock-driving-test/blob/main/docs/driving.md
+    about: Check the controls, parking instructions and practice routes.

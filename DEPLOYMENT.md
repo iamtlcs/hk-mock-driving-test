@@ -35,7 +35,7 @@ Review the staged changes, including the player files if Unity changed. Check th
 
 ## 3. Deploy to Vercel
 
-Connect the repository to Vercel with root `./`, production branch `main` and the Vite preset. Leave overrides off so [vercel.json](vercel.json) controls installation, build, output and headers. A push to `main` triggers production deployment. Verify the commit in Vercel’s Deployments tab.
+Connect the repository to Vercel with root `./`, production branch `main` and the Vite preset. Leave overrides off so [vercel.json](vercel.json) controls installation, build, output and headers. Merging a pull request into [protected `main`](.github/rulesets/README.md) triggers production deployment. Verify the commit in Vercel’s Deployments tab.
 
 Web Analytics and Speed Insights require their dashboard settings. Managed bot protection is configured in the Vercel Firewall. The installed BotID package has no server endpoint to verify in this static app. No environment variables are required for driving. The optional `VITE_GOOGLE_MAPS_EMBED_KEY` enables inline Street View on builds that receive it.
 
@@ -49,7 +49,7 @@ Open the deployed site, start a drive and check the road, mirrors and buildings.
 | Player fails to initialise | Check the four files came from the same build. Verify the response bodies are not HTML error pages. |
 | Missing landmarks | Check that requests under `/landmarks/` return the expected files. |
 
-To roll back, restore a known-good deployment in Vercel or revert the affected commits on `main`.
+To roll back, restore a known-good deployment in Vercel or open a pull request reverting the affected commits on `main`.
 
 ## Optional Google login and cloud history
 

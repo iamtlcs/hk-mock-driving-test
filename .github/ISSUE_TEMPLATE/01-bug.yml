@@ -1,0 +1,40 @@
+name: Bug report · 回報問題
+description: Report a problem with driving, traffic, controls, loading or saved drives.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Traditional Chinese are welcome. 歡迎用繁體中文回報。
+        This report is public. Remove personal details and account information from screenshots.
+        [Report security issues privately](https://github.com/iamtlcs/hk-mock-driving-test/security/advisories/new).
+  - type: dropdown
+    id: vehicle
+    attributes:
+      label: Vehicle · 車種
+      options:
+        - 1A · Private car, automatic
+        - 1 · Private car, manual
+        - 2A · Light goods, automatic
+        - 2 · Light goods, manual
+        - Multiple vehicles or outside a drive
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it? · 如何重現？
+      description: Include the mode, traffic level, street and next turn if relevant.
+      placeholder: In guided practice with high traffic, turn onto Blue Pool Road and stop behind the parked van.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect? · 實際及預期結果
+      description: Include how often it happens. A cropped screenshot or short recording is optional.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Device, browser and controls · 裝置、瀏覽器及操作方式
+      placeholder: iPhone, Safari, landscape touch controls

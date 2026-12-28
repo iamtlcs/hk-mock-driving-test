@@ -1,0 +1,38 @@
+name: Route or street correction · 路線或街景修正
+description: Flag a missing landmark, incorrect turn, lane marking, signal or pavement gap.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Traditional Chinese are welcome. 歡迎用繁體中文回報。
+        Use public landmarks to describe the location. Please leave out private addresses and personal details.
+  - type: dropdown
+    id: route
+    attributes:
+      label: Route · 路線
+      options:
+        - Happy Valley · 跑馬地 (1 / 1A)
+        - So Kon Po · 掃桿埔 (2 / 2A)
+        - Both routes · 兩條路線
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Street and direction of travel · 街道及行車方向
+      placeholder: Downhill on Link Road, approaching the right turn onto Caroline Hill Road
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What needs correcting? · 需要修正甚麼？
+      description: Describe the simulator view and the layout you expected. Include the next-turn distance if visible.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Supporting reference · 參考資料
+      description: A public map link, a dated observation or a cropped in-game screenshot helps us verify the location.
