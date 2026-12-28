@@ -7,6 +7,12 @@ Practise two Hong Kong driving test routes in your browser. Hodgson uses **Unity
 | Class 1 · Private car | Happy Valley | Manual or automatic |
 | Class 2 · Light goods vehicle | So Kon Po and Broadwood Road | Manual or automatic |
 
+## Contributing · 參與貢獻
+
+[Report a bug, correct a route or suggest a feature](https://github.com/iamtlcs/hk-mock-driving-test/issues/new/choose) in English or Traditional Chinese. 歡迎用繁體中文回報問題、修正路線或提出建議。
+
+Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md) before opening a PR. Please [report security issues privately](SECURITY.md).
+
 ## Gameplay
 
 [![A delivery scooter overtakes on the right, followed by a before-and-after view of Leighton Road](docs/preview/four-drives.webp)](docs/preview/four-drives.mp4?raw=true)
