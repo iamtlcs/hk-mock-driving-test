@@ -122,3 +122,21 @@ Guests keep 10 reports with full replays on this device until replaced or site d
 With [Google sign-in configured](DEPLOYMENT.md#optional-google-login-and-cloud-history), cloud history retains the latest 10 reports for up to 15 days and the latest 3 replays for up to 7 days. Each limit applies across both routes. Save a video before the replay expires or a new drive replaces it.
 
 Open a report, select **Replay**, move to the desired start time and choose **Record clip**. Keep the tab visible and choose **Stop & save** or let the replay finish. Supported browsers download a silent WebM or MP4 of the main camera in real time. Cockpit recordings include the dashboard and mounted mirrors. The on-screen controls and separate parking camera are excluded.
+
+## License
+
+The [MIT License](LICENSE) covers Hodgson’s original source code, including the web app, Unity scripts and shaders, database migrations, tests and build tools. Keep the copyright and license notice with copies or substantial portions of that code.
+
+The code license excludes artwork, models, textures, recordings, survey data and generated maps. See the [artwork credits](ARTWORK.md), [building notice](public/landmarks/NOTICE.txt) and [terrain notice](public/scene/NOTICE.txt). Check the applicable permissions before reusing these materials.
+
+The compiled player in `public/unity/` includes the Unity runtime and bundled assets. Unity, third-party packages, fonts and brand marks retain their own terms.
+
+### Vercel and Supabase
+
+| Package | Use in Hodgson | Package license |
+| --- | --- | --- |
+| `@vercel/analytics` | Web Analytics | MIT |
+| `@vercel/speed-insights` | Browser performance metrics | Apache-2.0 |
+| `@supabase/supabase-js` | Authentication, drive history and replay storage | MIT |
+
+The MIT license covers Hodgson’s own integration code, SQL migrations and replay function. Keep the applicable third-party notices when distributing builds. Hosting and cloud features are governed separately by the [Vercel terms](https://vercel.com/legal/terms) and [Supabase terms](https://supabase.com/terms). Use your own projects and credentials when [deploying a fork](DEPLOYMENT.md).

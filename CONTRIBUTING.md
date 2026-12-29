@@ -10,6 +10,10 @@ For driving feedback, tell us where you were, which way you were travelling and 
 
 Issues and PRs are public. Remove account details, private links and identifiable bystanders from attachments. [Report security vulnerabilities privately](SECURITY.md).
 
+## Licensing contributions
+
+Please submit original source code under the [MIT License](LICENSE). For artwork, recordings, data or third-party material, identify the source and applicable terms in your PR. Include only material you have permission to contribute. See the [license scope](README.md#license).
+
 ## Make a change
 
 1. Fork the repository, clone your fork and create a branch from the latest upstream `main`. For a large change, consider discussing the approach in an issue first.

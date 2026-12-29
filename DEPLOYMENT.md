@@ -37,7 +37,7 @@ Review the staged changes, including the player files if Unity changed. Check th
 
 Connect the repository to Vercel with root `./`, production branch `main` and the Vite preset. Leave overrides off so [vercel.json](vercel.json) controls installation, build, output and headers. Merging a pull request into [protected `main`](.github/rulesets/README.md) triggers production deployment. Verify the commit in Vercel’s Deployments tab.
 
-Web Analytics and Speed Insights require their dashboard settings. Managed bot protection is configured in the Vercel Firewall. The installed BotID package has no server endpoint to verify in this static app. No environment variables are required for driving. The optional `VITE_GOOGLE_MAPS_EMBED_KEY` enables inline Street View on builds that receive it.
+Web Analytics and Speed Insights require their dashboard settings. Managed bot protection is configured in the Vercel Firewall. No environment variables are required for driving. The optional `VITE_GOOGLE_MAPS_EMBED_KEY` enables inline Street View on builds that receive it.
 
 ## 4. Verify and recover
 
