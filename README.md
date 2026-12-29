@@ -138,6 +138,5 @@ The compiled player in `public/unity/` includes the Unity runtime and bundled as
 | `@vercel/analytics` | Web Analytics | MIT |
 | `@vercel/speed-insights` | Browser performance metrics | Apache-2.0 |
 | `@supabase/supabase-js` | Authentication, drive history and replay storage | MIT |
-| `botid` | Installed but unused by the static app | [Vercel BotID terms](https://www.npmjs.com/package/botid?activeTab=code) in the package’s `LICENSE.md`. No standalone redistribution. |
 
 The MIT license covers Hodgson’s own integration code, SQL migrations and replay function. Keep the applicable third-party notices when distributing builds. Hosting and cloud features are governed separately by the [Vercel terms](https://vercel.com/legal/terms) and [Supabase terms](https://supabase.com/terms). Use your own projects and credentials when [deploying a fork](DEPLOYMENT.md).
